@@ -2923,7 +2923,6 @@ a {
   .whiteboard-surface .react-flow__minimap { display: none; }
 }
 
-.ai-assistant-notice { margin-bottom: 16px; }
 .ai-chat-card .ant-card-body { padding: 0; }
 .ai-chat-messages {
   display: flex;
@@ -3012,6 +3011,22 @@ a {
 .ai-chat-messages-compact { flex: 1; min-height: 0; max-height: none; padding: 14px; }
 .ai-chat-messages-compact .ai-chat-message { max-width: 94%; }
 .ai-chat-messages-compact .ai-chat-bubble { padding: 8px 11px; font-size: 13px; }
+.ai-chat-suggestions { display: grid; gap: 7px; width: min(100%, 340px); margin-top: 5px; }
+.ai-chat-suggestions button {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--brand) 5%, var(--surface));
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+.ai-chat-suggestions button:hover:not(:disabled) { border-color: var(--brand); color: var(--brand-dark); }
+.ai-chat-suggestions button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.ai-chat-suggestions button:disabled { cursor: not-allowed; opacity: 0.55; }
 .ai-chat-composer-compact { padding: 10px 12px; }
 .ai-chat-composer-compact .ant-btn { flex: 0 0 auto; width: 38px; min-width: 38px; padding-inline: 0; }
 .ai-chat-widget-footnote { padding: 0 14px 10px; color: var(--muted); font-size: 10px; text-align: center; }

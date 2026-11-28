@@ -16,6 +16,32 @@ import type { AiChatMessage, AiProvider } from "@/modules/ai-chat/domain/types";
 type DisplayMessage = AiChatMessage & { id: string };
 export type ProviderAvailability = Record<AiProvider, boolean>;
 
+const suggestedQuestions = [
+  "¿Cuánto vendimos este mes?",
+  "¿Cuáles fueron las ventas de hoy?",
+  "¿Qué ventas tienen saldo pendiente?",
+  "¿Qué facturas están pendientes de pago?",
+  "¿Qué guías transportista están pendientes?",
+  "¿Qué documentos electrónicos fueron rechazados?",
+  "¿Cuáles son las facturas emitidas más recientes?",
+  "¿Qué boletas se emitieron esta semana?",
+  "¿Cómo se registra una venta en LKINNOVA?",
+  "¿Cómo se emite una guía transportista?",
+  "¿Qué documentos se han guardado en el servidor?",
+  "¿Cómo guardo el XML de una factura en el servidor?",
+  "¿Cómo consulto el estado de un comprobante SUNAT?",
+  "¿Cuál es el flujo para emitir una factura?",
+] as const;
+
+function pickSuggestedQuestions() {
+  const shuffled = [...suggestedQuestions];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const target = Math.floor(Math.random() * (index + 1));
+    [shuffled[index], shuffled[target]] = [shuffled[target], shuffled[index]];
+  }
+  return shuffled.slice(0, 2 + Math.floor(Math.random() * 2));
+}
+
 async function requestAnswer(provider: AiProvider, messages: AiChatMessage[]) {
   const response = await fetch("/api/v1/ai-chat", {
     method: "POST",
@@ -47,8 +73,8 @@ function useAiConversation(availableProviders: ProviderAvailability) {
     reset();
   };
 
-  const send = async () => {
-    const content = draft.trim();
+  const send = async (suggestedContent?: string) => {
+    const content = (suggestedContent ?? draft).trim();
     if (!content || loading || !configured) return;
     const userMessage: DisplayMessage = { id: crypto.randomUUID(), role: "user", content };
     const nextMessages = [...apiMessages, { role: "user" as const, content }].slice(-12);
@@ -107,7 +133,15 @@ function ProviderSelect({
   />;
 }
 
-function ConversationMessages({ conversation, compact = false }: { conversation: Conversation; compact?: boolean }) {
+function ConversationMessages({
+  conversation,
+  suggestions,
+  compact = false,
+}: {
+  conversation: Conversation;
+  suggestions: readonly string[];
+  compact?: boolean;
+}) {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -124,9 +158,17 @@ function ConversationMessages({ conversation, compact = false }: { conversation:
       image={Empty.PRESENTED_IMAGE_SIMPLE}
       description={<Space direction="vertical" size={4}>
         <Typography.Text strong>¿Qué deseas consultar?</Typography.Text>
-        <Typography.Text type="secondary">
-          Prueba: “¿Cuánto vendimos este mes?” o “¿Qué guías transportista están pendientes?”
-        </Typography.Text>
+        <Typography.Text type="secondary">Puedes comenzar con una de estas preguntas:</Typography.Text>
+        <div className="ai-chat-suggestions">
+          {suggestions.map((question) => <button
+            type="button"
+            key={question}
+            disabled={!conversation.configured || conversation.loading}
+            onClick={() => void conversation.send(question)}
+          >
+            {question}
+          </button>)}
+        </div>
       </Space>}
     /> : null}
     {conversation.messages.map((message) => <div
@@ -180,23 +222,28 @@ function ChatComposer({ conversation, compact = false }: { conversation: Convers
 
 export function AiAssistantWorkspace({ availableProviders }: { availableProviders: ProviderAvailability }) {
   const conversation = useAiConversation(availableProviders);
+  const [suggestions, setSuggestions] = useState<readonly string[]>(() => suggestedQuestions.slice(0, 3));
+
+  const resetConversation = () => {
+    conversation.reset();
+    setSuggestions(pickSuggestedQuestions());
+  };
 
   return <div className="ai-assistant-page">
     <div className="page-heading">
-      <ModuleHeadingIntro title="Asistente IA" eyebrow="Comercial" description="Consulta ventas, facturas, boletas y guías con acceso de solo lectura." />
+      <ModuleHeadingIntro title="Asistente IA" eyebrow="Comercial" description="Consulta ventas, facturas, boletas, documentos y guías." />
       <Space wrap className="module-actions">
         <ProviderSelect availableProviders={availableProviders} conversation={conversation} />
-        <Button icon={<DeleteOutlined />} disabled={!conversation.messages.length || conversation.loading} onClick={conversation.reset}>
+        <Button icon={<DeleteOutlined />} disabled={!conversation.messages.length || conversation.loading} onClick={resetConversation}>
           Nueva conversación
         </Button>
       </Space>
     </div>
 
     {!conversation.configured ? <Alert type="warning" showIcon message="El asistente todavía no está configurado" description="Agrega OPENAI_API_KEY o ANTHROPIC_API_KEY en las variables privadas del servidor. Las claves nunca se envían al navegador." /> : null}
-    <Alert className="ai-assistant-notice" type="info" showIcon message="Datos y documentación, en modo de solo lectura" description="El asistente consulta registros autorizados y documentación funcional con fuentes. Envía al proveedor seleccionado únicamente el contexto necesario para responder. Verifica los importes y estados críticos antes de tomar una decisión." />
 
     <Card className="section-card ai-chat-card" title={<Space><RobotOutlined />Conversación<Tag>{conversation.providerLabel}</Tag></Space>}>
-      <ConversationMessages conversation={conversation} />
+      <ConversationMessages conversation={conversation} suggestions={suggestions} />
       <ChatComposer conversation={conversation} />
     </Card>
   </div>;
@@ -204,7 +251,18 @@ export function AiAssistantWorkspace({ availableProviders }: { availableProvider
 
 export function AiAssistantWidget({ availableProviders }: { availableProviders: ProviderAvailability }) {
   const [open, setOpen] = useState(false);
+  const [suggestions, setSuggestions] = useState<readonly string[]>(() => suggestedQuestions.slice(0, 2));
   const conversation = useAiConversation(availableProviders);
+
+  const openChat = () => {
+    setSuggestions(pickSuggestedQuestions());
+    setOpen(true);
+  };
+
+  const resetConversation = () => {
+    conversation.reset();
+    setSuggestions(pickSuggestedQuestions());
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -222,7 +280,7 @@ export function AiAssistantWidget({ availableProviders }: { availableProviders: 
       aria-label="Abrir asistente IA"
       aria-expanded="false"
       aria-controls="ai-chat-widget"
-      onClick={() => setOpen(true)}
+      onClick={openChat}
     >
       <RobotOutlined aria-hidden />
       <span>Asistente IA</span>
@@ -233,7 +291,7 @@ export function AiAssistantWidget({ availableProviders }: { availableProviders: 
     <div className="ai-chat-widget-header">
       <div className="ai-chat-widget-title">
         <span className="ai-chat-widget-logo"><RobotOutlined /></span>
-        <span><strong>Asistente IA</strong><small>Consultas en modo lectura</small></span>
+        <span><strong>Asistente IA</strong><small>Ventas, documentos y guías</small></span>
       </div>
       <Space size={2}>
         <Tooltip title="Nueva conversación">
@@ -242,7 +300,7 @@ export function AiAssistantWidget({ availableProviders }: { availableProviders: 
             icon={<DeleteOutlined />}
             aria-label="Nueva conversación"
             disabled={!conversation.messages.length || conversation.loading}
-            onClick={conversation.reset}
+            onClick={resetConversation}
           />
         </Tooltip>
         <Tooltip title="Cerrar">
@@ -253,7 +311,6 @@ export function AiAssistantWidget({ availableProviders }: { availableProviders: 
 
     <div className="ai-chat-widget-toolbar">
       <ProviderSelect availableProviders={availableProviders} conversation={conversation} compact />
-      <Tag color="green">Solo lectura</Tag>
     </div>
 
     {!conversation.configured ? <Alert
@@ -263,7 +320,7 @@ export function AiAssistantWidget({ availableProviders }: { availableProviders: 
       message="Configura OpenAI o Claude para comenzar."
     /> : null}
 
-    <ConversationMessages conversation={conversation} compact />
+    <ConversationMessages conversation={conversation} suggestions={suggestions} compact />
     <ChatComposer conversation={conversation} compact />
     <div className="ai-chat-widget-footnote">Puede consultar datos autorizados y documentación funcional.</div>
   </aside>;
