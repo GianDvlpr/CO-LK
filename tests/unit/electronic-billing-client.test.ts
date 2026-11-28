@@ -76,6 +76,37 @@ describe("ElectronicBillingClient", () => {
     expect(fetcher.mock.calls[1][1]?.headers).toMatchObject({ "Idempotency-Key": "sale-789" });
   });
 
+  it("no reintenta escrituras sin clave idempotente", async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({
+      estado: "error",
+      mensaje: "Error temporal",
+    }), { status: 503, headers: { "content-type": "application/json" } }));
+    const client = new ElectronicBillingClient(config, fetcher as typeof fetch, async () => undefined);
+
+    await expect(client.createBranch({ nombre: "Sucursal norte" })).rejects.toMatchObject({ retryable: true });
+
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(fetcher.mock.calls[0][1]?.headers).not.toHaveProperty("Idempotency-Key");
+  });
+
+  it("mantiene los reintentos automáticos para lecturas", async () => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ estado: "error", mensaje: "Temporal" }), {
+        status: 503,
+        headers: { "content-type": "application/json" },
+      }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ estado: "exito", mensaje: "OK", datos: [] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }));
+    const client = new ElectronicBillingClient(config, fetcher as typeof fetch, async () => undefined);
+
+    await expect(client.getBranches()).resolves.toEqual([]);
+
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
   it("sincroniza las series activas usando las credenciales del servidor", async () => {
     const fetcher = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({
       estado: "exito",
@@ -182,5 +213,40 @@ describe("ElectronicBillingClient", () => {
     expect(file.fileName).toBe("registro-ventas.pdf");
     expect(fetcher.mock.calls[0]?.[0]).toBe(`http://127.0.0.1:8000/api/v1/reportes/registro-ventas?${query}`);
     expect(fetcher.mock.calls[1]?.[0]).toContain("formato=pdf");
+  });
+
+  it("archiva documentos con multipart sin fijar manualmente el content-type", async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({
+      estado: "exito",
+      mensaje: "Guardado",
+      datos: { id: "vault-1", source_type: "lkinnova.electronic-document", source_id: "doc-1", artifact_type: "xml", title: "F004-1 · XML", file_name: "F004-1.xml", mime_type: "application/xml", size_bytes: 20, sha256: "a".repeat(64), index_status: "indexed", created_at: "2026-11-28T10:00:00Z", updated_at: "2026-11-28T10:00:00Z" },
+    }), { status: 201, headers: { "content-type": "application/json" } }));
+    const client = new ElectronicBillingClient(config, fetcher as typeof fetch, async () => undefined);
+
+    const result = await client.archiveDocument({
+      bytes: new TextEncoder().encode("<Invoice>1</Invoice>").buffer,
+      contentType: "application/xml",
+      fileName: "F004-1.xml",
+      sourceType: "lkinnova.electronic-document",
+      sourceId: "doc-1",
+      artifactType: "xml",
+      title: "F004-1 · XML",
+      idempotencyKey: "archive-doc-1-xml",
+    });
+
+    expect(result.id).toBe("vault-1");
+    const init = fetcher.mock.calls[0]?.[1];
+    expect(init?.body).toBeInstanceOf(FormData);
+    expect(init?.headers).toMatchObject({ "X-Api-Key": "key-test", "Idempotency-Key": "archive-doc-1-xml" });
+    expect(init?.headers).not.toHaveProperty("Content-Type");
+  });
+
+  it("busca documentos archivados codificando el texto de consulta", async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ estado: "exito", mensaje: "OK", datos: [] }), { status: 200, headers: { "content-type": "application/json" } }));
+    const client = new ElectronicBillingClient(config, fetcher as typeof fetch, async () => undefined);
+
+    await client.searchArchivedDocuments("orden OC-458", 5);
+
+    expect(fetcher.mock.calls[0]?.[0]).toBe("http://127.0.0.1:8000/api/v1/documentos-archivo/buscar?q=orden+OC-458&limit=5");
   });
 });

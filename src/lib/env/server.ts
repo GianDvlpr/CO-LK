@@ -40,6 +40,12 @@ export const serverEnvSchema = z.object({
   SUNAT_BILLING_PERCEPTION_SERIES: optionalText,
   SUNAT_BILLING_PURCHASE_SETTLEMENT_SERIES: optionalText,
   SUNAT_BILLING_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(120_000).default(45_000),
+  OPENAI_API_KEY: optionalSecret,
+  OPENAI_MODEL: z.string().trim().min(1).default("gpt-5-mini"),
+  ANTHROPIC_API_KEY: optionalSecret,
+  ANTHROPIC_MODEL: z.string().trim().min(1).default("claude-sonnet-4-5-20250929"),
+  AI_CHAT_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(180_000).default(60_000),
+  AI_CHAT_MAX_TOOL_ROUNDS: z.coerce.number().int().min(1).max(8).default(4),
   WORKER_SECRET: optionalSecret,
 });
 
@@ -70,6 +76,7 @@ export function getEnvironmentReadiness() {
         env.SUNAT_BILLING_API_SECRET &&
         env.SUNAT_BILLING_COMPANY_RUC,
     ),
+    aiChat: Boolean(env.OPENAI_API_KEY || env.ANTHROPIC_API_KEY),
   };
 
   return {

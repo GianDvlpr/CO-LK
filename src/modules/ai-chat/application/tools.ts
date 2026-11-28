@@ -1,0 +1,329 @@
+import type { PrismaClient } from "@prisma/client";
+import Decimal from "decimal.js";
+import { z } from "zod";
+import { paymentSummary, saleTotals } from "@/modules/sales/domain/sale-calculations";
+import { searchFunctionalKnowledge } from "@/modules/ai-chat/application/knowledge-search";
+import { searchArchivedElectronicDocuments } from "@/modules/electronic-billing/application/electronic-document-service";
+import type { AiToolDefinition } from "@/modules/ai-chat/domain/types";
+
+const isoDate = /^\d{4}-\d{2}-\d{2}$/;
+const optionalDate = z.string().regex(isoDate).optional();
+const saleStatuses = ["DRAFT", "ISSUED", "VOIDED"] as const;
+const paymentStatuses = ["PENDING", "PARTIAL", "PAID"] as const;
+const documentKinds = ["INVOICE", "RECEIPT", "CREDIT_NOTE", "DEBIT_NOTE", "SENDER_GUIDE", "CARRIER_GUIDE", "RETENTION", "PERCEPTION", "PURCHASE_SETTLEMENT", "DAILY_SUMMARY", "VOIDED_DOCUMENT", "REVERSION"] as const;
+const documentStatuses = ["SUBMITTING", "PENDING", "SENT", "PROCESSING", "ACCEPTED", "ACCEPTED_WITH_OBSERVATION", "REJECTED", "ERROR", "VOIDED"] as const;
+
+const summarySchema = z.object({
+  dateFrom: optionalDate,
+  dateTo: optionalDate,
+  status: z.enum(saleStatuses).optional(),
+  paymentStatus: z.enum(paymentStatuses).optional(),
+});
+
+const searchSalesSchema = summarySchema.extend({
+  query: z.string().trim().max(100).optional(),
+  limit: z.number().int().min(1).max(10).default(10),
+});
+
+const searchDocumentsSchema = z.object({
+  query: z.string().trim().max(100).optional(),
+  dateFrom: optionalDate,
+  dateTo: optionalDate,
+  kind: z.enum(documentKinds).optional(),
+  status: z.enum(documentStatuses).optional(),
+  limit: z.number().int().min(1).max(25).default(10),
+});
+
+const searchKnowledgeSchema = z.object({
+  query: z.string().trim().min(3).max(300),
+  limit: z.number().int().min(1).max(8).default(5),
+});
+
+const searchArchiveSchema = z.object({
+  query: z.string().trim().min(3).max(200),
+  limit: z.number().int().min(1).max(20).default(8),
+});
+
+const commonDateProperties = {
+  dateFrom: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$", description: "Fecha inicial inclusiva, en formato YYYY-MM-DD." },
+  dateTo: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$", description: "Fecha final inclusiva, en formato YYYY-MM-DD." },
+};
+
+export const aiToolDefinitions: AiToolDefinition[] = [
+  {
+    name: "search_knowledge",
+    description: "Busca en la documentación funcional vigente de LKINNOVA. Úsala para preguntas sobre procedimientos, permisos, reglas de negocio, estados, importaciones y uso de módulos. No la uses para obtener datos transaccionales actuales.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Pregunta o conceptos funcionales que se deben buscar." },
+        limit: { type: "integer", minimum: 1, maximum: 8, default: 5 },
+      },
+      required: ["query"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "search_document_archive",
+    description: "Busca texto y metadatos en los archivos privados que el usuario guardó en el servidor, como XML, CDR, PDF y adjuntos de comprobantes. Los PDF o imágenes sin OCR pueden aparecer solo por título y metadatos.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Número, cliente, orden de compra o texto que debe aparecer en el archivo." },
+        limit: { type: "integer", minimum: 1, maximum: 20, default: 8 },
+      },
+      required: ["query"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "get_sales_summary",
+    description: "Obtiene cantidad de ventas, importes, cobros y saldos por moneda para un periodo. Úsala para totales y resúmenes.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...commonDateProperties,
+        status: { type: "string", enum: saleStatuses },
+        paymentStatus: { type: "string", enum: paymentStatuses },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "search_sales",
+    description: "Busca ventas por código, número de comprobante o cliente y devuelve sus líneas, pagos y estado fiscal.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...commonDateProperties,
+        query: { type: "string", description: "Código de venta, comprobante, RUC o nombre del cliente." },
+        status: { type: "string", enum: saleStatuses },
+        paymentStatus: { type: "string", enum: paymentStatuses },
+        limit: { type: "integer", minimum: 1, maximum: 10, default: 10 },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "search_electronic_documents",
+    description: "Busca facturas, boletas, notas, guías remitente o transportista y otros documentos electrónicos con su estado local/SUNAT.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...commonDateProperties,
+        query: { type: "string", description: "Número, serie, correlativo, código de venta o cliente." },
+        kind: { type: "string", enum: documentKinds },
+        status: { type: "string", enum: documentStatuses },
+        limit: { type: "integer", minimum: 1, maximum: 25, default: 10 },
+      },
+      additionalProperties: false,
+    },
+  },
+];
+
+function dateRange(dateFrom?: string, dateTo?: string) {
+  if (!dateFrom && !dateTo) return undefined;
+  return {
+    ...(dateFrom ? { gte: new Date(`${dateFrom}T00:00:00.000Z`) } : {}),
+    ...(dateTo ? { lte: new Date(`${dateTo}T23:59:59.999Z`) } : {}),
+  };
+}
+
+function dateText(value: Date | null | undefined) {
+  return value?.toISOString().slice(0, 10) ?? null;
+}
+
+function saleFinancials(sale: {
+  lines: { quantity: Decimal.Value; unitPrice: Decimal.Value }[];
+  discountRate: Decimal.Value;
+  taxRate: Decimal.Value;
+  exchangeRate: Decimal.Value;
+  payments: { amount: Decimal.Value }[];
+}) {
+  const totals = saleTotals(sale.lines, sale.discountRate, sale.taxRate, sale.exchangeRate);
+  const payments = paymentSummary(totals.total, sale.payments);
+  return {
+    subtotal: totals.subtotal.toFixed(2),
+    tax: totals.tax.toFixed(2),
+    total: totals.total.toFixed(2),
+    totalPen: totals.totalPen.toFixed(2),
+    paid: payments.paid.toFixed(2),
+    balance: payments.balance.toFixed(2),
+  };
+}
+
+export async function executeAiTool(database: PrismaClient, companyId: string, name: string, input: unknown) {
+  if (name === "search_knowledge") {
+    const parsed = searchKnowledgeSchema.parse(input);
+    const results = searchFunctionalKnowledge(parsed.query, parsed.limit);
+    return {
+      query: parsed.query,
+      count: results.length,
+      results: results.map(({ source, title, heading, content }) => ({
+        source,
+        title,
+        section: heading,
+        content,
+        citation: `${source} — ${heading}`,
+      })),
+      note: results.length ? "Cita las fuentes y secciones utilizadas en la respuesta." : "No se encontraron fragmentos suficientemente relacionados.",
+    };
+  }
+
+  if (name === "search_document_archive") {
+    const parsed = searchArchiveSchema.parse(input);
+    try {
+      const results = await searchArchivedElectronicDocuments(database, companyId, parsed.query, parsed.limit);
+      return {
+        query: parsed.query,
+        count: results.length,
+        results: results.map((document) => ({
+          id: document.id,
+          title: document.title,
+          fileName: document.file_name,
+          artifactType: document.artifact_type,
+          mimeType: document.mime_type,
+          indexStatus: document.index_status,
+          excerpt: document.excerpt ?? null,
+          metadata: document.metadata ?? null,
+          citation: `${document.title} (${document.file_name})`,
+        })),
+      };
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : "No se pudo consultar el repositorio documental." };
+    }
+  }
+
+  if (name === "get_sales_summary") {
+    const parsed = summarySchema.parse(input);
+    const sales = await database.sale.findMany({
+      where: {
+        companyId,
+        issueDate: dateRange(parsed.dateFrom, parsed.dateTo),
+        status: parsed.status,
+        paymentStatus: parsed.paymentStatus,
+      },
+      select: {
+        status: true,
+        paymentStatus: true,
+        discountRate: true,
+        taxRate: true,
+        exchangeRate: true,
+        currency: { select: { code: true, symbol: true } },
+        lines: { select: { quantity: true, unitPrice: true } },
+        payments: { select: { amount: true } },
+      },
+    });
+    const byCurrency = new Map<string, { symbol: string; sales: number; total: Decimal; paid: Decimal; balance: Decimal }>();
+    for (const sale of sales) {
+      const financials = saleFinancials(sale);
+      const current = byCurrency.get(sale.currency.code) ?? { symbol: sale.currency.symbol, sales: 0, total: new Decimal(0), paid: new Decimal(0), balance: new Decimal(0) };
+      current.sales += 1;
+      current.total = current.total.add(financials.total);
+      current.paid = current.paid.add(financials.paid);
+      current.balance = current.balance.add(financials.balance);
+      byCurrency.set(sale.currency.code, current);
+    }
+    return {
+      filters: parsed,
+      salesCount: sales.length,
+      statusCounts: Object.fromEntries(saleStatuses.map((status) => [status, sales.filter((sale) => sale.status === status).length])),
+      paymentStatusCounts: Object.fromEntries(paymentStatuses.map((status) => [status, sales.filter((sale) => sale.paymentStatus === status).length])),
+      currencies: [...byCurrency.entries()].map(([currency, value]) => ({ currency, symbol: value.symbol, sales: value.sales, total: value.total.toFixed(2), paid: value.paid.toFixed(2), balance: value.balance.toFixed(2) })),
+    };
+  }
+
+  if (name === "search_sales") {
+    const parsed = searchSalesSchema.parse(input);
+    const query = parsed.query;
+    const sales = await database.sale.findMany({
+      where: {
+        companyId,
+        issueDate: dateRange(parsed.dateFrom, parsed.dateTo),
+        status: parsed.status,
+        paymentStatus: parsed.paymentStatus,
+        ...(query ? { OR: [
+          { number: { contains: query, mode: "insensitive" } },
+          { documentSeries: { contains: query, mode: "insensitive" } },
+          { documentNumber: { contains: query, mode: "insensitive" } },
+          { customer: { name: { contains: query, mode: "insensitive" } } },
+          { customer: { code: { contains: query, mode: "insensitive" } } },
+          { customer: { taxId: { contains: query, mode: "insensitive" } } },
+        ] } : {}),
+      },
+      orderBy: [{ issueDate: "desc" }, { createdAt: "desc" }],
+      take: parsed.limit,
+      include: {
+        customer: { select: { code: true, name: true, taxId: true } },
+        currency: { select: { code: true, symbol: true } },
+        lines: { include: { productVariant: { include: { product: { select: { code: true, name: true } }, size: { select: { name: true } }, color: { select: { name: true } } } } } },
+        payments: { select: { amount: true, paymentDate: true, method: true, reference: true } },
+        electronicDocuments: { select: { kind: true, status: true, number: true, remoteStatus: true, sunatDescription: true, lastCheckedAt: true }, orderBy: { createdAt: "desc" } },
+      },
+    });
+    return {
+      filters: parsed,
+      count: sales.length,
+      items: sales.map((sale) => ({
+        id: sale.id,
+        code: sale.number,
+        documentType: sale.documentType,
+        documentNumber: [sale.documentSeries, sale.documentNumber].filter(Boolean).join("-") || null,
+        status: sale.status,
+        paymentStatus: sale.paymentStatus,
+        issueDate: dateText(sale.issueDate),
+        dueDate: dateText(sale.dueDate),
+        customer: sale.customer,
+        currency: sale.currency,
+        financials: saleFinancials(sale),
+        lines: sale.lines.slice(0, 50).map((line) => ({ sku: line.productVariant.sku, productCode: line.productVariant.product.code, product: line.productVariant.product.name, size: line.productVariant.size.name, color: line.productVariant.color.name, quantity: line.quantity.toString(), unitPrice: line.unitPrice.toString() })),
+        linesTruncated: sale.lines.length > 50,
+        payments: sale.payments.map((payment) => ({ ...payment, amount: payment.amount.toString(), paymentDate: dateText(payment.paymentDate) })),
+        electronicDocuments: sale.electronicDocuments.map((document) => ({ ...document, lastCheckedAt: document.lastCheckedAt?.toISOString() ?? null })),
+      })),
+    };
+  }
+
+  if (name === "search_electronic_documents") {
+    const parsed = searchDocumentsSchema.parse(input);
+    const query = parsed.query;
+    const documents = await database.electronicDocument.findMany({
+      where: {
+        companyId,
+        createdAt: dateRange(parsed.dateFrom, parsed.dateTo),
+        kind: parsed.kind,
+        status: parsed.status,
+        ...(query ? { OR: [
+          { number: { contains: query, mode: "insensitive" } },
+          { series: { contains: query, mode: "insensitive" } },
+          { correlativo: { contains: query, mode: "insensitive" } },
+          { businessKey: { contains: query, mode: "insensitive" } },
+          { sale: { number: { contains: query, mode: "insensitive" } } },
+          { sale: { customer: { name: { contains: query, mode: "insensitive" } } } },
+        ] } : {}),
+      },
+      orderBy: { createdAt: "desc" },
+      take: parsed.limit,
+      select: {
+        id: true, kind: true, status: true, number: true, series: true, correlativo: true,
+        remoteStatus: true, sunatCode: true, sunatDescription: true, lastError: true,
+        submittedAt: true, acceptedAt: true, lastCheckedAt: true, createdAt: true,
+        sale: { select: { number: true, issueDate: true, customer: { select: { code: true, name: true, taxId: true } } } },
+      },
+    });
+    return {
+      filters: parsed,
+      count: documents.length,
+      items: documents.map((document) => ({
+        ...document,
+        createdAt: document.createdAt.toISOString(),
+        submittedAt: document.submittedAt?.toISOString() ?? null,
+        acceptedAt: document.acceptedAt?.toISOString() ?? null,
+        lastCheckedAt: document.lastCheckedAt?.toISOString() ?? null,
+        sale: document.sale ? { ...document.sale, issueDate: dateText(document.sale.issueDate) } : null,
+      })),
+    };
+  }
+
+  throw new Error(`Herramienta no permitida: ${name}`);
+}

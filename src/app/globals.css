@@ -2922,3 +2922,31 @@ a {
   .whiteboard-meta { gap: 3px; }
   .whiteboard-surface .react-flow__minimap { display: none; }
 }
+
+.ai-assistant-notice { margin-bottom: 16px; }
+.ai-chat-card .ant-card-body { padding: 0; }
+.ai-chat-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 420px;
+  max-height: 62vh;
+  padding: 20px;
+  overflow-y: auto;
+}
+.ai-chat-messages > .ant-empty { margin: auto; }
+.ai-chat-message { display: flex; align-items: flex-start; gap: 10px; max-width: 86%; }
+.ai-chat-message-user { align-self: flex-end; flex-direction: row-reverse; }
+.ai-chat-bubble { min-width: 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.ai-chat-message-user .ai-chat-bubble { border-color: color-mix(in srgb, var(--brand) 35%, var(--line)); background: color-mix(in srgb, var(--brand) 9%, var(--surface)); }
+.ai-chat-bubble .ant-typography { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ai-chat-composer { display: flex; align-items: flex-end; gap: 10px; padding: 16px 20px; border-top: 1px solid var(--line); }
+.ai-chat-composer .ant-input-textarea-affix-wrapper,
+.ai-chat-composer .ant-input-textarea { flex: 1; }
+
+@media (max-width: 760px) {
+  .ai-chat-messages { min-height: 52vh; padding: 14px; }
+  .ai-chat-message { max-width: 96%; }
+  .ai-chat-composer { align-items: stretch; flex-direction: column; padding: 12px 14px; }
+  .ai-chat-composer .ant-btn { min-height: 40px; }
+}

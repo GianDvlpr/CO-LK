@@ -1,6 +1,6 @@
 # Contexto técnico para continuar LK INNOVACION
 
-Actualizado: 06/11/2026.
+Actualizado: 28/11/2026.
 
 ## 1. Qué es el sistema
 
@@ -78,6 +78,7 @@ La separación modular todavía es pragmática: varios módulos tienen Route Han
 | Cotizaciones | `/dashboard/quotations` | `/api/v1/quotations` |
 | Pedidos | `/dashboard/orders` | `/api/v1/orders` |
 | Ventas | `/dashboard/sales` | `/api/v1/sales` |
+| Asistente IA | `/dashboard/ai-assistant` | `/api/v1/ai-chat` |
 | Pick & Pack | `/dashboard/pick-pack` | `/api/v1/pick-pack` |
 | Calendario | `/dashboard/calendar` | `/api/v1/calendar` |
 | Pizarra | `/dashboard/whiteboard` | `/api/v1/whiteboard` |
@@ -168,6 +169,7 @@ Copiar `.env.example` a `.env.local`. Variables principales:
 - `NEXT_PUBLIC_PUSHER_KEY`, `NEXT_PUBLIC_PUSHER_CLUSTER`.
 - `SUNAT_RUC_API_TOKEN_1`, `SUNAT_RUC_API_TOKEN_2` y URLs de consulta.
 - `WORKER_SECRET` para el procesador outbox programado.
+- `OPENAI_API_KEY`/`OPENAI_MODEL` y `ANTHROPIC_API_KEY`/`ANTHROPIC_MODEL` para habilitar los proveedores del asistente sin exponer credenciales al navegador.
 - Variables `SEED_*` únicamente durante bootstrap.
 
 No copiar valores reales en prompts, logs, documentación o commits. La clave pública de Pusher y el identificador del proyecto Neon pueden estar documentados; las URLs con contraseña y los secretos no.
@@ -211,6 +213,7 @@ El sistema ya implementa:
 - producción por pedido, talla, color, formulaciones C1/C2, máquina, turnos, componentes, reserva, consumo, merma real al cierre y entrada terminada;
 - Excel y PDF de la orden de producción;
 - cotizaciones con PDF, aprobación y conversión a pedido; pedidos, Pick & Pack, despacho y ventas con pagos parciales;
+- facturación electrónica SUNAT y asistente IA de solo lectura para datos comerciales y documentación funcional citada;
 - maquinaria y mantenimientos;
 - analítica, calendario, Kanban, biblioteca de pizarras compartidas y notificaciones;
 - plantillas, reportes e importaciones Excel para Compras, Almacén, Recetas, Productos y Pedidos.
@@ -231,7 +234,7 @@ No asumir que una plantilla binaria antigua de `docs/phase-0/excel-templates/` c
 
 ## 10. Riesgos y límites conocidos
 
-- No hay contabilidad general, planilla ni facturación electrónica; Ventas registra documentos internos y pagos, pero no envía comprobantes a SUNAT.
+- No hay contabilidad general ni planilla. La facturación electrónica se integra mediante la API SUNAT y conserva su propia fuente de verdad tributaria.
 - DNI/RUC depende de un proveedor externo y debe permitir ingreso manual si falla.
 - El outbox necesita un programador externo en producción para operar sin usuarios conectados.
 - Las pruebas E2E pueden fallar en sandboxes Windows que bloquean procesos; documentar la limitación sin omitir las demás comprobaciones.

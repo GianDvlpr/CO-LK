@@ -1,6 +1,6 @@
 "use client";
 
-import { CloudSyncOutlined, DownOutlined, DownloadOutlined, EyeOutlined, InfoCircleOutlined, PlusOutlined, RedoOutlined, ReloadOutlined, SendOutlined, StopOutlined } from "@ant-design/icons";
+import { CloudSyncOutlined, DownOutlined, DownloadOutlined, EyeOutlined, InfoCircleOutlined, PlusOutlined, RedoOutlined, ReloadOutlined, SaveOutlined, SendOutlined, StopOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, DatePicker, Dropdown, Empty, Form, Modal, Segmented, Select, Space, Tabs, Tag, Tooltip, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
@@ -114,6 +114,11 @@ export function ElectronicBillingWorkspace({ permissions, isSuperadmin }: { perm
     onSuccess: async () => { toast.success("Documento reenviado a la plataforma SUNAT."); await queryClient.invalidateQueries({ queryKey: ["electronic-documents"] }); },
     onError: (error) => toast.error(error.message),
   });
+  const archive = useMutation({
+    mutationFn: ({ id, artifact }: { id: string; artifact: "pdf" | "xml" | "cdr" }) => api(`/api/v1/electronic-billing/documents/${id}/archive`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ artifact }) }),
+    onSuccess: () => toast.success("Archivo guardado en el servidor privado."),
+    onError: (error) => toast.error(error.message),
+  });
   const confirmResend = (id: string) => Modal.confirm({
     title: "¿Reenviar este documento?",
     content: "Se realizará un nuevo intento con el mismo documento y numeración.",
@@ -169,6 +174,10 @@ export function ElectronicBillingWorkspace({ permissions, isSuperadmin }: { perm
         menu={{ items: pdfFormats.map((format) => ({ key: format.value, label: <a href={`/api/v1/electronic-billing/documents/${item.id}/pdf?format=${format.value}`}>{format.label}</a> })) }}
       ><Button size="small" icon={<DownloadOutlined />}>PDF <DownOutlined /></Button></Dropdown> : null}
       {item.remoteId ? (["xml", "cdr"] as const).map((artifact) => <Button key={artifact} size="small" icon={<DownloadOutlined />} href={`/api/v1/electronic-billing/documents/${item.id}/${artifact}`}>{artifact.toUpperCase()}</Button>) : null}
+      {item.remoteId && permissions.includes("sales.print") ? <Dropdown
+        trigger={["click"]}
+        menu={{ items: (["pdf", "xml", "cdr"] as const).map((artifact) => ({ key: artifact, label: `${artifact.toUpperCase()}${artifact === "xml" ? " · consultable por chat" : ""}`, onClick: () => archive.mutate({ id: item.id, artifact }) })) }}
+      ><Button size="small" icon={<SaveOutlined />} loading={archive.isPending && archive.variables?.id === item.id}>Guardar en servidor <DownOutlined /></Button></Dropdown> : null}
     </Space> },
   ];
 

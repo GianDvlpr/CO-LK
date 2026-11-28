@@ -44,6 +44,7 @@ export type RemoteDocument = {
   id_anulacion?: string | number;
   voided_id?: string | number;
   identifier?: string;
+  tipo_documento?: string;
   serie?: string;
   correlativo?: string | number;
   numero_completo?: string;
@@ -184,6 +185,23 @@ export type BinaryDocument = {
   bytes: ArrayBuffer;
   contentType: string;
   fileName?: string;
+};
+
+export type StoredRemoteDocument = {
+  id: string;
+  source_type: string;
+  source_id: string;
+  artifact_type: "pdf" | "xml" | "cdr" | "attachment" | "image" | "other";
+  title: string;
+  file_name: string;
+  mime_type: string;
+  size_bytes: number;
+  sha256: string;
+  index_status: "stored" | "indexed" | "failed";
+  metadata?: Record<string, unknown> | null;
+  excerpt?: string | null;
+  created_at: string;
+  updated_at: string;
 };
 
 export type BillingPdfFormat = "a4" | "a5" | "ticket-80" | "ticket-58";

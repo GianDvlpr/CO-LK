@@ -11,6 +11,9 @@ Esta integración conecta LKINNOVA con la API de facturación mediante el servid
 - Liquidaciones de compra.
 - Resúmenes diarios, comunicaciones de baja y reversiones.
 - Consulta de estado y descarga de PDF, XML y CDR cuando la API los tenga disponibles.
+- Archivo privado opcional de PDF, XML y CDR mediante **Guardar en servidor**. Los XML archivados pueden consultarse desde el Asistente IA.
+
+El repositorio documental vive en la API del Ubuntu y nunca expone rutas físicas al navegador. PDF y CDR se conservan como binarios; XML queda indexado textualmente. Hasta incorporar OCR/extracción de PDF, el asistente solo puede usar el título y metadatos de un PDF archivado.
 
 La factura usa la serie `F004`. El correlativo lo asigna la API de facturación. Las demás series deben existir primero en la plataforma SUNAT y configurarse solo cuando se vayan a utilizar.
 

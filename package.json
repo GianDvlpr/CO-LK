@@ -11,8 +11,9 @@
   "scripts": {
     "dev": "next dev",
     "postinstall": "prisma generate",
-    "prebuild": "prisma generate",
+    "prebuild": "npm run knowledge:index && prisma generate",
     "build": "next build",
+    "knowledge:index": "node scripts/build-knowledge-index.mjs",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",

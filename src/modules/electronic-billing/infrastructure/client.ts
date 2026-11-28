@@ -16,6 +16,7 @@ import type {
   RemotePaymentSummary,
   RemoteSeries,
   SunatServiceMonitor,
+  StoredRemoteDocument,
 } from "@/modules/electronic-billing/domain/types";
 import type { ElectronicBillingConfig } from "@/modules/electronic-billing/infrastructure/config";
 
@@ -27,6 +28,7 @@ type RequestOptions = {
   body?: unknown;
   idempotencyKey?: string;
   retries?: number;
+  formData?: FormData;
 };
 
 const defaultSleep: SleepImplementation = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -65,7 +67,8 @@ export class ElectronicBillingClient {
 
   private async execute(path: string, options: RequestOptions = {}) {
     const method = options.method ?? "GET";
-    const retries = options.retries ?? 3;
+    const canRetry = method === "GET" || Boolean(options.idempotencyKey);
+    const retries = canRetry ? (options.retries ?? 3) : 0;
     let lastError: unknown;
 
     for (let attempt = 0; attempt <= retries; attempt += 1) {
@@ -74,8 +77,8 @@ export class ElectronicBillingClient {
       try {
         const response = await this.fetcher(`${this.config.baseUrl}/${path.replace(/^\/+/, "")}`, {
           method,
-          headers: this.headers(options.idempotencyKey, options.body !== undefined),
-          body: options.body === undefined ? undefined : JSON.stringify(options.body),
+          headers: this.headers(options.idempotencyKey, options.body !== undefined && !options.formData),
+          body: options.formData ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
           signal: controller.signal,
           cache: "no-store",
         });
@@ -290,6 +293,32 @@ export class ElectronicBillingClient {
   downloadArtifact(resource: string, remoteId: string, artifact: "pdf" | "xml" | "cdr", format?: BillingPdfFormat) {
     const query = artifact === "pdf" && format ? `?format=${encodeURIComponent(format)}` : "";
     return this.download(`${resource}/${encodeURIComponent(remoteId)}/${artifact}${query}`);
+  }
+
+  archiveDocument(input: {
+    bytes: ArrayBuffer;
+    contentType: string;
+    fileName: string;
+    sourceType: string;
+    sourceId: string;
+    artifactType: "pdf" | "xml" | "cdr" | "attachment" | "image" | "other";
+    title: string;
+    metadata?: Record<string, unknown>;
+    idempotencyKey: string;
+  }) {
+    const formData = new FormData();
+    formData.append("file", new Blob([input.bytes], { type: input.contentType }), input.fileName);
+    formData.append("source_type", input.sourceType);
+    formData.append("source_id", input.sourceId);
+    formData.append("artifact_type", input.artifactType);
+    formData.append("title", input.title);
+    if (input.metadata) formData.append("metadata", JSON.stringify(input.metadata));
+    return this.request<StoredRemoteDocument>("documentos-archivo", { method: "POST", formData, idempotencyKey: input.idempotencyKey });
+  }
+
+  searchArchivedDocuments(query: string, limit = 8) {
+    const search = new URLSearchParams({ q: query, limit: String(limit) });
+    return this.request<StoredRemoteDocument[]>(`documentos-archivo/buscar?${search.toString()}`);
   }
 
   getFiscalReport(report: FiscalReportName, query: string) {

@@ -97,6 +97,14 @@ export const appModules = [
     phase: 5,
   },
   {
+    key: "ai-assistant",
+    label: "Asistente IA",
+    href: "/dashboard/ai-assistant",
+    description: "Consulta ventas, comprobantes y guías usando OpenAI o Claude.",
+    permission: "sales.read",
+    phase: 5,
+  },
+  {
     key: "electronic-billing",
     label: "Comprobantes SUNAT",
     href: "/dashboard/electronic-billing",
@@ -210,7 +218,7 @@ export const moduleNavigationGroups = [
   {
     key: "commercial",
     label: "Comercial",
-    moduleKeys: ["quotations", "orders", "sales", "electronic-billing"],
+    moduleKeys: ["quotations", "orders", "sales", "electronic-billing", "ai-assistant"],
   },
   {
     key: "management",

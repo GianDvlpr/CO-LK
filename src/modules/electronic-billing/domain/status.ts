@@ -1,4 +1,4 @@
-import type { ElectronicDocumentStatus, RemoteDocument } from "@/modules/electronic-billing/domain/types";
+import type { ElectronicDocumentKind, ElectronicDocumentStatus, RemoteDocument } from "@/modules/electronic-billing/domain/types";
 
 export function normalizeRemoteStatus(value: unknown): ElectronicDocumentStatus {
   const status = String(value ?? "").trim().toLowerCase();
@@ -20,6 +20,12 @@ export function remoteStatusValue(remote: RemoteDocument) {
     return String((sunat as { estado?: unknown }).estado ?? "");
   }
   return String(remote.sunat_status ?? remote.estado_sunat ?? remote.estado ?? remote.status ?? "pendiente");
+}
+
+export function remoteDocumentKind(collectionKind: ElectronicDocumentKind, remote: RemoteDocument): ElectronicDocumentKind {
+  if (collectionKind === "SENDER_GUIDE" && String(remote.tipo_documento ?? "09") === "31") return "CARRIER_GUIDE";
+  if (collectionKind === "VOIDED_DOCUMENT" && String(remote.identifier ?? "").startsWith("RR-")) return "REVERSION";
+  return collectionKind;
 }
 
 export function isFinalElectronicStatus(status: ElectronicDocumentStatus) {

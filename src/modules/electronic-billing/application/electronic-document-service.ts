@@ -3,8 +3,8 @@ import { nextBusinessCode } from "@/lib/database/business-code";
 import { ElectronicBillingError } from "@/modules/electronic-billing/application/errors";
 import type { CreateElectronicDocumentInput } from "@/modules/electronic-billing/application/schemas";
 import { mapSaleToBillingPayload } from "@/modules/electronic-billing/application/sale-mapper";
-import { isFinalElectronicStatus, nextPollingDate, normalizeRemoteStatus, remoteStatusValue } from "@/modules/electronic-billing/domain/status";
-import type { BillingPdfFormat, CreditOrDebitNotePayload, ElectronicDocumentKind, FiscalReportName, InvoicePayload, OfficialCpeResult, RemoteDocument, RemotePaymentSummary, RemoteSeries, SunatServiceMonitor } from "@/modules/electronic-billing/domain/types";
+import { isFinalElectronicStatus, nextPollingDate, normalizeRemoteStatus, remoteDocumentKind, remoteStatusValue } from "@/modules/electronic-billing/domain/status";
+import type { BillingPdfFormat, CreditOrDebitNotePayload, ElectronicDocumentKind, FiscalReportName, InvoicePayload, OfficialCpeResult, RemoteDocument, RemotePaymentSummary, RemoteSeries, StoredRemoteDocument, SunatServiceMonitor } from "@/modules/electronic-billing/domain/types";
 import { ElectronicBillingClient } from "@/modules/electronic-billing/infrastructure/client";
 import { readElectronicBillingConfig } from "@/modules/electronic-billing/infrastructure/config";
 
@@ -326,12 +326,6 @@ function extractRemotePage(value: unknown) {
   };
 }
 
-function remoteKind(collectionKind: ElectronicDocumentKind, remote: RemoteDocument): ElectronicDocumentKind {
-  if (collectionKind === "SENDER_GUIDE" && String(remote.tipo_documento ?? "09") === "31") return "CARRIER_GUIDE";
-  if (collectionKind === "VOIDED_DOCUMENT" && String(remote.identifier ?? "").startsWith("RR-")) return "REVERSION";
-  return collectionKind;
-}
-
 const remoteCollections: Array<{ kind: ElectronicDocumentKind; resource: string }> = [
   { kind: "INVOICE", resource: "facturas" },
   { kind: "RECEIPT", resource: "boletas" },
@@ -363,7 +357,7 @@ export async function syncRemoteElectronicDocuments(database: PrismaClient, comm
         const remotePage = extractRemotePage(value);
         lastPage = Math.max(remotePage.lastPage, 1);
         for (const remote of remotePage.items) {
-          const kind = remoteKind(collection.kind, remote);
+          const kind = remoteDocumentKind(collection.kind, remote);
           const remoteId = remoteDocumentId(remote);
           const existing = await database.electronicDocument.findFirst({ where: { companyId: command.companyId, kind, remoteId } });
           const fields = documentFields(remote, existing?.attempts ?? 0, false, existing ?? undefined);
@@ -858,4 +852,52 @@ export async function downloadElectronicArtifact(database: PrismaClient, company
   if (!document?.remoteId) throw new ElectronicBillingError("BILLING_DOCUMENT_NOT_FOUND", "El archivo solicitado todavía no está disponible.", 404, false);
   const { client } = billingClient(document.company.taxId);
   return client.downloadArtifact(resources[document.kind], document.remoteId, artifact, format);
+}
+
+export async function archiveElectronicArtifact(database: PrismaClient, command: {
+  companyId: string;
+  userId: string;
+  documentId: string;
+  artifact: "pdf" | "xml" | "cdr";
+}): Promise<StoredRemoteDocument> {
+  const document = await database.electronicDocument.findFirst({
+    where: { id: command.documentId, companyId: command.companyId },
+    include: { company: { select: { taxId: true } } },
+  });
+  if (!document?.remoteId) throw new ElectronicBillingError("BILLING_DOCUMENT_NOT_FOUND", "El archivo solicitado todavía no está disponible.", 404, false);
+  const { client } = billingClient(document.company.taxId);
+  const file = await client.downloadArtifact(resources[document.kind], document.remoteId, command.artifact);
+  const fileName = file.fileName ?? `${document.number ?? document.id}.${command.artifact}`;
+  const reportedType = file.contentType.split(";", 1)[0]?.trim().toLowerCase();
+  const contentType = !reportedType || reportedType === "application/octet-stream"
+    ? command.artifact === "pdf" ? "application/pdf" : command.artifact === "cdr" ? "application/zip" : "application/xml"
+    : reportedType;
+  const archived = await client.archiveDocument({
+    bytes: file.bytes,
+    contentType,
+    fileName,
+    sourceType: "lkinnova.electronic-document",
+    sourceId: document.id,
+    artifactType: command.artifact,
+    title: `${document.number ?? document.kind} · ${command.artifact.toUpperCase()}`,
+    metadata: { kind: document.kind, number: document.number, remoteId: document.remoteId },
+    idempotencyKey: `lkinnova:archive:${document.id}:${command.artifact}:${document.updatedAt.getTime()}`,
+  });
+  await database.auditLog.create({ data: {
+    companyId: command.companyId,
+    userId: command.userId,
+    module: "electronic-billing",
+    entity: "ElectronicDocument",
+    entityId: document.id,
+    action: "ARCHIVE_ARTIFACT",
+    afterData: { artifact: command.artifact, storedDocumentId: archived.id, sha256: archived.sha256 },
+  } });
+  return archived;
+}
+
+export async function searchArchivedElectronicDocuments(database: PrismaClient, companyId: string, query: string, limit = 8) {
+  const company = await database.company.findUnique({ where: { id: companyId }, select: { taxId: true } });
+  if (!company) throw new ElectronicBillingError("BILLING_COMPANY_NOT_FOUND", "La empresa no está disponible.", 404, false);
+  const { client } = billingClient(company.taxId);
+  return client.searchArchivedDocuments(query, limit);
 }
