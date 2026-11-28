@@ -218,7 +218,7 @@ export const moduleNavigationGroups = [
   {
     key: "commercial",
     label: "Comercial",
-    moduleKeys: ["quotations", "orders", "sales", "electronic-billing", "ai-assistant"],
+    moduleKeys: ["quotations", "orders", "sales", "electronic-billing"],
   },
   {
     key: "management",

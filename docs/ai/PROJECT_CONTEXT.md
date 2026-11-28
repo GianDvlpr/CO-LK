@@ -78,7 +78,7 @@ La separación modular todavía es pragmática: varios módulos tienen Route Han
 | Cotizaciones | `/dashboard/quotations` | `/api/v1/quotations` |
 | Pedidos | `/dashboard/orders` | `/api/v1/orders` |
 | Ventas | `/dashboard/sales` | `/api/v1/sales` |
-| Asistente IA | `/dashboard/ai-assistant` | `/api/v1/ai-chat` |
+| Asistente IA | Widget flotante global; respaldo en `/dashboard/ai-assistant` | `/api/v1/ai-chat` |
 | Pick & Pack | `/dashboard/pick-pack` | `/api/v1/pick-pack` |
 | Calendario | `/dashboard/calendar` | `/api/v1/calendar` |
 | Pizarra | `/dashboard/whiteboard` | `/api/v1/whiteboard` |
@@ -213,7 +213,7 @@ El sistema ya implementa:
 - producción por pedido, talla, color, formulaciones C1/C2, máquina, turnos, componentes, reserva, consumo, merma real al cierre y entrada terminada;
 - Excel y PDF de la orden de producción;
 - cotizaciones con PDF, aprobación y conversión a pedido; pedidos, Pick & Pack, despacho y ventas con pagos parciales;
-- facturación electrónica SUNAT y asistente IA de solo lectura para datos comerciales y documentación funcional citada;
+- facturación electrónica SUNAT y asistente IA flotante de solo lectura para datos comerciales y documentación funcional citada;
 - maquinaria y mantenimientos;
 - analítica, calendario, Kanban, biblioteca de pizarras compartidas y notificaciones;
 - plantillas, reportes e importaciones Excel para Compras, Almacén, Recetas, Productos y Pedidos.
