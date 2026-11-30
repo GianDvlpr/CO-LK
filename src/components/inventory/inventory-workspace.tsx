@@ -1,8 +1,8 @@
 "use client";
 
-import { AppstoreOutlined, DeleteOutlined, EditOutlined, HistoryOutlined, MoreOutlined, PlusOutlined, ReloadOutlined, ShopOutlined, TableOutlined, UploadOutlined } from "@ant-design/icons";
+import { AppstoreOutlined, DeleteOutlined, EditOutlined, FilterOutlined, HistoryOutlined, MoreOutlined, PlusOutlined, ReloadOutlined, ShopOutlined, TableOutlined, UploadOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, AutoComplete, Avatar, Button, Card, Checkbox, DatePicker, Dropdown, Empty, Form, Image, Input, InputNumber, Modal, Popconfirm, Segmented, Select, Space, Tag, Tooltip, Upload } from "antd";
+import { Alert, AutoComplete, Avatar, Button, Card, Checkbox, DatePicker, Drawer, Dropdown, Empty, Form, Image, Input, InputNumber, Modal, Popconfirm, Segmented, Select, Space, Tag, Tooltip, Upload } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import dayjs, { type Dayjs } from "dayjs";
 import Decimal from "decimal.js";
@@ -47,6 +47,7 @@ export function InventoryWorkspace({ permissions, canCreate, canOpenStock, canMa
   const [quickWarehouseOpen, setQuickWarehouseOpen] = useState(false);
   const [viewMode, setViewMode] = useState<"items" | "layout">("items");
   const [search, setSearch] = useState("");
+  const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [typeFilter, setTypeFilter] = useState<string>();
   const [supplierFilter, setSupplierFilter] = useState<string>();
   const [warehouseFilter, setWarehouseFilter] = useState<string>();
@@ -72,6 +73,7 @@ export function InventoryWorkspace({ permissions, canCreate, canOpenStock, canMa
   const supplierFilterOptions = Array.from(new Map(inventoryItems.filter((item) => item.supplier).map((item) => [item.supplier!.id, { value: item.supplier!.id, label: `${item.supplier!.name} · ${item.supplier!.code}` }])).values());
   const warehouseFilterOptions = Array.from(new Map(inventoryItems.filter((item) => item.defaultWarehouseId && item.defaultWarehouse).map((item) => [item.defaultWarehouseId!, { value: item.defaultWarehouseId!, label: `${item.defaultWarehouse!.code} · ${item.defaultWarehouse!.name}` }])).values());
   const unitFilterOptions = Array.from(new Map(inventoryItems.map((item) => [item.unit.code, { value: item.unit.code, label: `${item.unit.code} · ${item.unit.symbol}` }])).values());
+  const advancedFilterCount = [typeFilter, supplierFilter, warehouseFilter, unitFilter].filter(Boolean).length;
   const hasTableFilters = Boolean(search || typeFilter || supplierFilter || warehouseFilter || unitFilter);
   const filteredItems = inventoryItems.filter((item) => (
     matchesSearch(search, item.code, item.name, item.abbreviation, item.supplier?.name, item.supplierProductCode, item.defaultPresentationType)
@@ -135,18 +137,26 @@ export function InventoryWorkspace({ permissions, canCreate, canOpenStock, canMa
   ];
 
   return <>
-    <div className="page-heading"><ModuleHeadingIntro title="Almacén" eyebrow="Operativo" description="Administra materias primas, productos terminados, existencias, costo promedio y stock mínimo." /><Space wrap className="module-actions">{viewMode === "items" ? <TableSearch value={search} onChange={setSearch} placeholder="Buscar código, nombre, sigla o proveedor" /> : null}<Segmented value={viewMode} onChange={(value) => setViewMode(value as "items" | "layout")} options={[{ value: "items", label: "Existencias", icon: <TableOutlined /> }, { value: "layout", label: "Plano", icon: <AppstoreOutlined /> }]} /><Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => viewMode === "items" ? inventory.refetch() : queryClient.invalidateQueries({ queryKey: ["warehouse-layout"] })} /></Tooltip>{viewMode === "items" ? <><ModuleImportButton module="inventory" permissions={permissions} /><Link href="/dashboard/inventory/kardex"><Button icon={<HistoryOutlined />}>Ver kardex</Button></Link>{canOpenStock ? <Dropdown menu={{ items: [{ key: "opening", label: "Registrar saldo inicial" }], onClick: ({ key }) => { if (key === "opening") setOpeningOpen(true); } }} trigger={["click"]}><Button icon={<MoreOutlined />}>Más acciones</Button></Dropdown> : null}</> : null}</Space></div>
+    <div className="page-heading"><ModuleHeadingIntro title="Almacén" eyebrow="Operativo" description="Administra materias primas, productos terminados, existencias, costo promedio y stock mínimo." /><Space wrap className="module-actions">{viewMode === "items" ? <TableSearch value={search} onChange={setSearch} placeholder="Buscar código, nombre, sigla o proveedor" /> : null}{viewMode === "items" ? <Button icon={<FilterOutlined />} onClick={() => setFilterDrawerOpen(true)}>Filtro avanzado{advancedFilterCount ? ` (${advancedFilterCount})` : ""}</Button> : null}<Segmented value={viewMode} onChange={(value) => setViewMode(value as "items" | "layout")} options={[{ value: "items", label: "Existencias", icon: <TableOutlined /> }, { value: "layout", label: "Plano", icon: <AppstoreOutlined /> }]} /><Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => viewMode === "items" ? inventory.refetch() : queryClient.invalidateQueries({ queryKey: ["warehouse-layout"] })} /></Tooltip>{viewMode === "items" ? <><ModuleImportButton module="inventory" permissions={permissions} /><Link href="/dashboard/inventory/kardex"><Button icon={<HistoryOutlined />}>Ver kardex</Button></Link>{canOpenStock ? <Dropdown menu={{ items: [{ key: "opening", label: "Registrar saldo inicial" }], onClick: ({ key }) => { if (key === "opening") setOpeningOpen(true); } }} trigger={["click"]}><Button icon={<MoreOutlined />}>Más acciones</Button></Dropdown> : null}</> : null}</Space></div>
     {viewMode === "items" ? <Card className="section-card" title="Ítems y existencias" extra={canCreate ? <Button type="primary" icon={<PlusOutlined />} onClick={() => { setEditingItem(undefined); itemForm.resetFields(); clearPendingImage(); itemForm.setFieldsValue({ type: "RAW_MATERIAL", currencyId: options.data?.currencies.find((currency) => currency.isBase)?.id, minimumStock: 0, lotTrackingMode: "NONE", active: true, referenceTaxRate: companyIgvRate }); setItemOpen(true); }}>Nuevo ítem</Button> : null}>
       {inventory.error ? <Alert type="error" showIcon message={inventory.error.message} style={{ marginBottom: 16 }} /> : null}
-      <div className="inventory-table-filters" aria-label="Filtros de la tabla de almacén">
-        <Select allowClear showSearch optionFilterProp="label" placeholder="Tipo" aria-label="Filtrar por tipo" value={typeFilter} onChange={setTypeFilter} options={Object.entries(itemTypes).map(([value, item]) => ({ value, label: item.label }))} />
-        <Select allowClear showSearch optionFilterProp="label" placeholder="Proveedor" aria-label="Filtrar por proveedor" value={supplierFilter} onChange={setSupplierFilter} options={[...supplierFilterOptions, { value: "UNASSIGNED", label: "Sin proveedor" }]} />
-        <Select allowClear showSearch optionFilterProp="label" placeholder="Sector" aria-label="Filtrar por sector" value={warehouseFilter} onChange={setWarehouseFilter} options={[...warehouseFilterOptions, { value: "UNASSIGNED", label: "Sin sector" }]} />
-        <Select allowClear showSearch optionFilterProp="label" placeholder="Unidad" aria-label="Filtrar por unidad" value={unitFilter} onChange={setUnitFilter} options={unitFilterOptions} />
-        <Button className="inventory-filter-reset" disabled={!hasTableFilters} onClick={() => { setSearch(""); setTypeFilter(undefined); setSupplierFilter(undefined); setWarehouseFilter(undefined); setUnitFilter(undefined); }}>Limpiar filtros</Button>
-      </div>
       <Table rowKey="id" loading={inventory.isLoading} columns={columns} dataSource={filteredItems} scroll={{ x: 2300 }} pagination={{ pageSize: 8, pageSizeOptions: [8, 16, 32], showTotal: (total) => `${total} ítems` }} locale={{ emptyText: <Empty description={hasTableFilters ? "No hay ítems que coincidan con los filtros" : "Aún no hay ítems registrados"} /> }} />
     </Card> : <WarehouseLayout canManage={permissions.includes("catalogs.manage")} />}
+    <Drawer
+      title="Filtro avanzado"
+      placement="right"
+      width="min(400px, 100vw)"
+      open={filterDrawerOpen}
+      onClose={() => setFilterDrawerOpen(false)}
+      footer={<Space style={{ width: "100%", justifyContent: "space-between" }}><Button disabled={!advancedFilterCount} onClick={() => { setTypeFilter(undefined); setSupplierFilter(undefined); setWarehouseFilter(undefined); setUnitFilter(undefined); }}>Limpiar filtros</Button><Button type="primary" onClick={() => setFilterDrawerOpen(false)}>Ver resultados</Button></Space>}
+    >
+      <Space direction="vertical" size="large" style={{ width: "100%" }}>
+        <Space direction="vertical" size={6} style={{ width: "100%" }}><strong>Tipo de ítem</strong><Select allowClear showSearch optionFilterProp="label" placeholder="Todos los tipos" aria-label="Filtrar por tipo" value={typeFilter} onChange={setTypeFilter} options={Object.entries(itemTypes).map(([value, item]) => ({ value, label: item.label }))} style={{ width: "100%" }} /></Space>
+        <Space direction="vertical" size={6} style={{ width: "100%" }}><strong>Proveedor</strong><Select allowClear showSearch optionFilterProp="label" placeholder="Todos los proveedores" aria-label="Filtrar por proveedor" value={supplierFilter} onChange={setSupplierFilter} options={[...supplierFilterOptions, { value: "UNASSIGNED", label: "Sin proveedor" }]} style={{ width: "100%" }} /></Space>
+        <Space direction="vertical" size={6} style={{ width: "100%" }}><strong>Sector</strong><Select allowClear showSearch optionFilterProp="label" placeholder="Todos los sectores" aria-label="Filtrar por sector" value={warehouseFilter} onChange={setWarehouseFilter} options={[...warehouseFilterOptions, { value: "UNASSIGNED", label: "Sin sector" }]} style={{ width: "100%" }} /></Space>
+        <Space direction="vertical" size={6} style={{ width: "100%" }}><strong>Unidad</strong><Select allowClear showSearch optionFilterProp="label" placeholder="Todas las unidades" aria-label="Filtrar por unidad" value={unitFilter} onChange={setUnitFilter} options={unitFilterOptions} style={{ width: "100%" }} /></Space>
+      </Space>
+    </Drawer>
     <Modal className="compact-form-modal" title={editingItem ? "Editar ítem de almacén" : "Nuevo ítem de almacén"} open={itemOpen} onCancel={() => { setItemOpen(false); setEditingItem(undefined); clearPendingImage(); }} onOk={() => itemForm.submit()} okText={editingItem ? "Guardar cambios" : "Crear ítem"} confirmLoading={createItem.isPending || updateItem.isPending} width={920} destroyOnHidden>
       <Form form={itemForm} layout="vertical" onFinish={(values) => editingItem ? updateItem.mutate(values) : createItem.mutate(values)} initialValues={{ type: "RAW_MATERIAL", minimumStock: 0, lotTrackingMode: "NONE", active: true }}>
         <div className="modal-form-grid modal-form-grid-3">
