@@ -280,7 +280,7 @@ export function DashboardShell({ children, user, availableAiModels }: DashboardS
           </div>
           <div className="header-actions">
             <ExchangeRateIndicator canManage={user.permissions.includes("catalogs.manage")} />
-            <ThemeToggle />
+            <ThemeToggle userId={user.id} initialMode={user.themeMode} initialPalette={user.themePalette} />
             <NotificationCenter companyId={user.companyId} permissions={user.permissions} />
             <Dropdown
               menu={{
@@ -301,7 +301,7 @@ export function DashboardShell({ children, user, availableAiModels }: DashboardS
             >
               <Button type="text" className="user-menu-trigger" aria-label={`Cuenta de ${user.name}`}>
                 <span className="user-trigger-content">
-                  <Avatar size="small" src={user.avatarUrl ?? undefined} style={{ background: "#1d6f55" }}>
+                  <Avatar size="small" src={user.avatarUrl ?? undefined} style={{ background: "var(--brand)" }}>
                     {user.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}
                   </Avatar>
                   <span className="desktop-only user-identity"><strong>{user.name}</strong><small>@{user.username}</small></span>

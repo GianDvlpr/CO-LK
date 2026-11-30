@@ -27,7 +27,7 @@ export function DashboardOverview() {
   const data = analytics.data;
   const pendingPurchases = (data?.purchases.statuses.PENDING ?? 0) + (data?.purchases.statuses.DRAFT ?? 0);
   const inventoryTypeSlices: ChartSlice[] = [
-    { name: "Materia prima", value: data?.inventory.byType.RAW_MATERIAL ?? 0, color: "#1d6f55" },
+    { name: "Materia prima", value: data?.inventory.byType.RAW_MATERIAL ?? 0, color: "var(--brand)" },
     { name: "Insumo elaborado", value: data?.inventory.byType.INTERMEDIATE ?? 0, color: "#0891b2" },
     { name: "Merma", value: data?.inventory.byType.WASTE ?? 0, color: "#d97706" },
     { name: "Producto terminado", value: data?.inventory.byType.FINISHED_PRODUCT ?? 0, color: "#7c3aed" },

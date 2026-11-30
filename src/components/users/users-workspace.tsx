@@ -43,7 +43,7 @@ function UserAvatarField({ user, cloudinaryConfigured, uploading, removing, onUp
   useEffect(() => () => { if (cropSelection) URL.revokeObjectURL(cropSelection.sourceUrl); }, [cropSelection]);
   return <>
     <div className="user-avatar-field">
-      <Avatar size={64} src={user.avatarUrl ?? undefined} style={{ background: "#1d6f55", flexShrink: 0 }}>{initialsOf(user.name)}</Avatar>
+      <Avatar size={64} src={user.avatarUrl ?? undefined} style={{ background: "var(--brand)", flexShrink: 0 }}>{initialsOf(user.name)}</Avatar>
       <Space wrap direction="vertical">
         <Space wrap>
           <Upload
@@ -104,7 +104,7 @@ export function UsersWorkspace({ currentUserId, canCreate, canUpdate, canDeactiv
   const editingUser = users.data?.items.find((user) => user.id === editing?.id) ?? editing;
 
   const columns: ColumnsType<User> = [
-    { title: "Usuario", width: 280, render: (_, row) => <Space align="center"><Avatar src={row.avatarUrl ?? undefined} style={{ background: "#1d6f55", flexShrink: 0 }}>{initialsOf(row.name)}</Avatar><span><strong>{row.name}</strong><br /><Typography.Text type="secondary">@{row.username}</Typography.Text></span></Space> },
+    { title: "Usuario", width: 280, render: (_, row) => <Space align="center"><Avatar src={row.avatarUrl ?? undefined} style={{ background: "var(--brand)", flexShrink: 0 }}>{initialsOf(row.name)}</Avatar><span><strong>{row.name}</strong><br /><Typography.Text type="secondary">@{row.username}</Typography.Text></span></Space> },
     { title: "Roles", width: 230, render: (_, row) => <Space size={[4, 4]} wrap>{row.userRoles.map(({ role }) => <Tag color={role.code === "SUPERADMIN" ? "purple" : role.code === "ADMIN" ? "blue" : "default"} key={role.id}>{role.name}</Tag>)}</Space> },
     { title: "Contraseña", width: 170, render: (_, row) => row.mustChangePassword ? <Tag color="gold">Cambio pendiente</Tag> : <Tag color="green">Actualizada</Tag> },
     { title: "Creado", dataIndex: "createdAt", width: 120, render: (value) => dayjs(value).format("DD/MM/YYYY") },

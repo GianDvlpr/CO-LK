@@ -3,7 +3,6 @@
 import { Empty } from "antd";
 import dayjs from "dayjs";
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { useUiStore } from "@/stores/ui-store";
 
 export type ActivityPoint = { date: string; purchases: number; orders: number; production: number };
 export type ChartSlice = { name: string; value: number; color: string };
@@ -23,12 +22,10 @@ export function statusSlices(statuses: Record<string, number>): ChartSlice[] {
 }
 
 function useChartTheme() {
-  const mode = useUiStore((state) => state.themeMode);
-  const dark = mode === "dark";
   return {
-    axis: dark ? "#9fb3ab" : "#52606d",
-    grid: dark ? "#2a3b34" : "#e5e7eb",
-    tooltip: { backgroundColor: dark ? "#122019" : "#ffffff", border: `1px solid ${dark ? "#2a3b34" : "#e5e7eb"}`, borderRadius: 8, color: dark ? "#e6f0ea" : "#1f2937", fontSize: 12 },
+    axis: "var(--muted)",
+    grid: "var(--line)",
+    tooltip: { backgroundColor: "var(--surface)", border: "1px solid var(--line)", borderRadius: 8, color: "var(--ink)", fontSize: 12 },
   };
 }
 
@@ -42,7 +39,7 @@ export function ActivityLineChart({ data }: { data: ActivityPoint[] }) {
       <YAxis allowDecimals={false} stroke={theme.axis} fontSize={12} />
       <Tooltip labelFormatter={(value) => dayjs(String(value)).format("DD/MM/YYYY")} contentStyle={theme.tooltip} />
       <Legend />
-      <Line type="monotone" dataKey="purchases" name="Compras" stroke="#1d6f55" strokeWidth={2} dot={false} />
+      <Line type="monotone" dataKey="purchases" name="Compras" stroke="var(--brand)" strokeWidth={2} dot={false} />
       <Line type="monotone" dataKey="orders" name="Pedidos" stroke="#d97706" strokeWidth={2} dot={false} />
       <Line type="monotone" dataKey="production" name="Producción" stroke="#2563eb" strokeWidth={2} dot={false} />
     </LineChart>
@@ -64,7 +61,7 @@ export function DonutChart({ data, valueFormatter }: { data: ChartSlice[]; value
   </ResponsiveContainer>;
 }
 
-export function VerticalBarChart({ data, valueFormatter, color = "#1d6f55" }: { data: BarDatum[]; valueFormatter?: (value: number) => string; color?: string }) {
+export function VerticalBarChart({ data, valueFormatter, color = "var(--brand)" }: { data: BarDatum[]; valueFormatter?: (value: number) => string; color?: string }) {
   const theme = useChartTheme();
   if (!data.length) return <Empty description="Sin datos en el periodo" />;
   return <ResponsiveContainer width="100%" height={260}>
@@ -78,7 +75,7 @@ export function VerticalBarChart({ data, valueFormatter, color = "#1d6f55" }: { 
   </ResponsiveContainer>;
 }
 
-export function HorizontalBarChart({ data, valueFormatter, color = "#1d6f55" }: { data: BarDatum[]; valueFormatter?: (value: number) => string; color?: string }) {
+export function HorizontalBarChart({ data, valueFormatter, color = "var(--brand)" }: { data: BarDatum[]; valueFormatter?: (value: number) => string; color?: string }) {
   const theme = useChartTheme();
   if (!data.length) return <Empty description="Sin datos en el periodo" />;
   return <ResponsiveContainer width="100%" height={Math.max(240, data.length * 40)}>

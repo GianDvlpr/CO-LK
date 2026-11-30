@@ -7,10 +7,11 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { ThemeToggle } from "@/components/common/theme-toggle";
 import { BrandIdentity } from "@/components/common/brand-identity";
+import type { ThemeMode, ThemePalette } from "@/modules/users/domain/user-theme";
 
 type Values = { currentPassword: string; newPassword: string; confirmation: string };
 
-export function ChangePasswordCard() {
+export function ChangePasswordCard({ userId, themeMode, themePalette }: { userId: string; themeMode: ThemeMode; themePalette: ThemePalette }) {
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>();
@@ -39,7 +40,7 @@ export function ChangePasswordCard() {
   return (
     <div className="login-card">
       <div className="login-mobile-brand"><BrandIdentity subtitle="Gestión operativa" priority /></div>
-      <div className="login-theme-toggle"><ThemeToggle /></div>
+      <div className="login-theme-toggle"><ThemeToggle userId={userId} initialMode={themeMode} initialPalette={themePalette} /></div>
       <span className="header-kicker">Primer acceso</span>
       <h2>Cambia tu contraseña</h2>
       <p>Define una contraseña privada de al menos 6 caracteres para continuar.</p>

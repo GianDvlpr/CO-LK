@@ -7,6 +7,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { ThemeToggle } from "@/components/common/theme-toggle";
 import { BrandIdentity } from "@/components/common/brand-identity";
+import { useUiStore } from "@/stores/ui-store";
 
 type LoginValues = {
   username: string;
@@ -17,6 +18,7 @@ export function LoginCard() {
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>();
+  const activateUserTheme = useUiStore((state) => state.activateUserTheme);
 
   async function handleSubmit(values: LoginValues) {
     setSubmitting(true);
@@ -29,6 +31,9 @@ export function LoginCard() {
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error?.message ?? "No se pudo iniciar sesión.");
+      if (payload.data?.id && payload.data?.themeMode && payload.data?.themePalette) {
+        activateUserTheme(payload.data.id, { mode: payload.data.themeMode, palette: payload.data.themePalette });
+      }
       toast.success("Sesión iniciada.");
       router.replace(payload.data?.mustChangePassword ? "/change-password" : "/dashboard");
       router.refresh();

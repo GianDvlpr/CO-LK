@@ -17,7 +17,7 @@ export default async function ChangePasswordPage() {
         <BrandIdentity subtitle="Gestión operativa" priority />
         <div className="login-message"><h1>Protege tu cuenta.</h1><p>Esta contraseña temporal fue creada para el primer acceso y debe reemplazarse antes de usar la plataforma.</p></div>
       </section>
-      <section className="login-panel"><ChangePasswordCard /></section>
+      <section className="login-panel"><ChangePasswordCard userId={user.id} themeMode={user.themeMode} themePalette={user.themePalette} /></section>
     </main>
   );
 }

@@ -4,6 +4,7 @@ import { cache } from "react";
 import { prisma } from "@/lib/database/prisma";
 import { readServerEnv } from "@/lib/env/server";
 import { sessionExpiresAt } from "@/modules/auth/domain/session-expiration";
+import { normalizeThemePreference, type ThemeMode, type ThemePalette } from "@/modules/users/domain/user-theme";
 import { AuthError } from "./auth-errors";
 
 const LAST_SEEN_WRITE_INTERVAL_MS = 2 * 60 * 1000;
@@ -28,6 +29,8 @@ export type AuthenticatedUser = {
   email: string;
   name: string;
   avatarUrl: string | null;
+  themeMode: ThemeMode;
+  themePalette: ThemePalette;
   mustChangePassword: boolean;
   roles: string[];
   permissions: string[];
@@ -44,6 +47,8 @@ type SessionUserRow = {
   email: string;
   name: string;
   avatarUrl: string | null;
+  themeMode: string;
+  themePalette: string;
   mustChangePassword: boolean;
   status: string;
   roles: string[];
@@ -105,6 +110,8 @@ async function loadCurrentUser(): Promise<AuthenticatedUser | null> {
       u.email,
       u.name,
       u.avatar_url AS "avatarUrl",
+      u.theme_mode AS "themeMode",
+      u.theme_palette AS "themePalette",
       u.must_change_password AS "mustChangePassword",
       u.status::text AS status,
       COALESCE(array_agg(DISTINCT r.code) FILTER (WHERE r.code IS NOT NULL), ARRAY[]::text[]) AS roles,
@@ -144,6 +151,7 @@ async function loadCurrentUser(): Promise<AuthenticatedUser | null> {
     });
   }
 
+  const theme = normalizeThemePreference(session.themeMode, session.themePalette);
   return {
     sessionId: session.sessionId,
     id: session.userId,
@@ -152,6 +160,8 @@ async function loadCurrentUser(): Promise<AuthenticatedUser | null> {
     email: session.email,
     name: session.name,
     avatarUrl: session.avatarUrl ?? null,
+    themeMode: theme.mode,
+    themePalette: theme.palette,
     mustChangePassword: session.mustChangePassword,
     roles: session.roles,
     permissions: session.permissions,

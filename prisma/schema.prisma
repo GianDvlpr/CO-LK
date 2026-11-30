@@ -288,6 +288,8 @@ model User {
   status                 UserStatus              @default(ACTIVE)
   avatarUrl              String?                 @map("avatar_url")
   avatarPublicId         String?                 @map("avatar_public_id")
+  themeMode              String                  @default("dark") @map("theme_mode") @db.VarChar(10)
+  themePalette           String                  @default("green") @map("theme_palette") @db.VarChar(20)
   createdAt              DateTime                @default(now()) @map("created_at")
   updatedAt              DateTime                @updatedAt @map("updated_at")
   company                Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)

@@ -1,6 +1,6 @@
 # Reglas vigentes del negocio
 
-Actualizado: 06/11/2026.
+Actualizado: 30/11/2026.
 
 Este documento resume el comportamiento que no debe cambiarse accidentalmente. Ante duda, confirmar la implementación en el esquema, los servicios y las pruebas.
 
@@ -23,6 +23,7 @@ Este documento resume el comportamiento que no debe cambiarse accidentalmente. A
 - Un superadministrador puede restablecer la contraseña de otro usuario, pero no la propia mediante ese flujo.
 - Desactivar un usuario revoca sus sesiones activas.
 - Cada usuario puede tener una foto de perfil opcional, almacenada en Cloudinary y gestionada por quien tenga `users.update`; se muestra en la barra superior y en el módulo Usuarios. Antes de subirla, la interfaz permite moverla y ajustar el zoom dentro de un recorte cuadrado; el resultado se normaliza a 512 × 512 px.
+- Cada cuenta conserva su propio tema. El usuario puede elegir modo claro u oscuro y las paletas verde, morado, rosado o violeta; el cambio se guarda en PostgreSQL y queda auditado como `UPDATE_THEME`.
 - Las respuestas de usuarios nunca incluyen el hash de contraseña.
 - Todas las sesiones vencen a las 8 horas; el usuario debe autenticarse nuevamente y no existe “mantener sesión”.
 - La vista Sesiones muestra inicio, IP disponible, agente, última actividad, duración, cierre y estado; un usuario autorizado puede revocar otra sesión.

@@ -1,6 +1,6 @@
 # Estado de implementación
 
-Actualizado: 28/11/2026.
+Actualizado: 30/11/2026.
 
 ## Completado
 
@@ -10,6 +10,7 @@ Actualizado: 28/11/2026.
 - Gate de fase 0 aprobado y registrado (10/10 decisiones).
 - Base Next.js, React, TypeScript, Ant Design y estructura modular.
 - Navegación responsive y pantallas de referencia para todos los módulos del MVP, con pestañas internas persistentes por usuario, reutilización de módulos abiertos y límite de ocho pestañas.
+- Temas persistentes por usuario con modo claro/oscuro y paletas verde, morado, rosado o violeta; la selección adapta navegación, superficies, controles y gráficos, y se conserva entre dispositivos.
 - Plantillas Excel de Compras, Almacén, Recetas, Pedidos y Productos.
 - Proyecto Neon vinculado a la rama `production`, variables locales descargadas y MCP configurado.
 - Clientes Pusher de navegador y servidor; clave pública y cluster configurados.
@@ -123,7 +124,7 @@ Actualizado: 28/11/2026.
 - El ítem registra su sector/almacén de referencia: obligatorio para materia prima, visible en la tabla y en Excel, y preseleccionado al registrar el saldo inicial.
 - Las compras registradas permiten enviar la solicitud al proveedor por WhatsApp con materiales, códigos, presentaciones, cantidades y la imagen del material cuando existe.
 - Acciones de cabecera reorganizadas y comportamiento móvil mejorado para botones, filtros, tablas y modales Excel.
-- Modo oscuro global y persistente disponible desde el login, el cambio de contraseña y el dashboard.
+- Modo claro/oscuro disponible desde el login y tema personal persistente disponible desde el cambio de contraseña y el dashboard.
 - Procesador de outbox para Pusher con reclamo concurrente, hasta 5 intentos, backoff exponencial, registro del último error y payload deduplicable mediante `eventId`.
 - Centro de notificaciones persistente en el encabezado: contador de no leídas, marcado individual/masivo, avisos emergentes y refresco automático de consultas por dominio.
 - Publicación en canales privados por empresa y dominio, autorizados según permisos; procesamiento oportunista cada 15 segundos mientras el dashboard está activo y endpoint adicional protegido con `WORKER_SECRET` para ejecución programada.

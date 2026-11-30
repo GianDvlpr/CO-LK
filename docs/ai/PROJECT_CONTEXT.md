@@ -1,6 +1,6 @@
 # Contexto técnico para continuar LK INNOVACION
 
-Actualizado: 28/11/2026.
+Actualizado: 30/11/2026.
 
 ## 1. Qué es el sistema
 
@@ -115,6 +115,7 @@ Los códigos de error deben ser estables y los mensajes legibles en español.
 - El servidor guarda únicamente el HMAC del token.
 - Todas las sesiones vencen 8 horas después de iniciarse. No existe opción de sesión prolongada.
 - `requirePermission()` devuelve usuario, empresa, roles y permisos.
+- La apariencia es una preferencia de la cuenta: cada usuario conserva su modo claro/oscuro y su paleta (`green`, `purple`, `pink` o `violet`) en PostgreSQL. Zustand aplica la preferencia en el cliente, pero no es la fuente de verdad.
 - Toda consulta multiempresa debe filtrar por `companyId` de la sesión.
 - Las escrituras validan `requireSameOrigin()`.
 - Un superadministrador puede restablecer una contraseña temporal, pero nunca ver la contraseña actual.

@@ -6,7 +6,6 @@ import { Alert, Button, Card, Col, DatePicker, Descriptions, Empty, Row, Space, 
 import dayjs, { type Dayjs } from "dayjs";
 import { useState } from "react";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from "recharts";
-import { useUiStore } from "@/stores/ui-store";
 
 type MonthlySale = { mes: string; mes_label: string; ventas: number; ventas_anio_anterior: number };
 type Branch = { cod_local: string; nombre: string; facturas: { cantidad: number; monto: number }; boletas: { cantidad: number; monto: number }; total: number; share_porcentaje: number };
@@ -46,18 +45,17 @@ const currencyMoney = (value: number, currency: string) => {
 const statusColor = (status: string) => status === "aceptado" ? "green" : ["rechazado", "anulado"].includes(status) ? "red" : status === "enviado" ? "blue" : "gold";
 
 function MonthlySalesChart({ data }: { data: MonthlySale[] }) {
-  const dark = useUiStore((state) => state.themeMode) === "dark";
   if (!data.length) return <Empty description="Sin ventas en los últimos 12 meses" />;
-  const axis = dark ? "#9fb3ab" : "#52606d";
-  const grid = dark ? "#2a3b34" : "#e5e7eb";
+  const axis = "var(--muted)";
+  const grid = "var(--line)";
   return <ResponsiveContainer width="100%" height={300}>
     <LineChart data={data} margin={{ top: 8, right: 18, bottom: 0, left: 6 }}>
       <CartesianGrid strokeDasharray="3 3" stroke={grid} />
       <XAxis dataKey="mes_label" stroke={axis} fontSize={12} tickFormatter={(value) => String(value).split(" ")[0]?.slice(0, 3) ?? String(value)} />
       <YAxis stroke={axis} fontSize={12} tickFormatter={(value) => new Intl.NumberFormat("es-PE", { notation: "compact" }).format(Number(value))} />
-      <ChartTooltip formatter={(value) => money(Number(value))} contentStyle={{ backgroundColor: dark ? "#122019" : "#fff", border: `1px solid ${grid}`, borderRadius: 8 }} />
+      <ChartTooltip formatter={(value) => money(Number(value))} contentStyle={{ backgroundColor: "var(--surface)", border: `1px solid ${grid}`, borderRadius: 8, color: "var(--ink)" }} />
       <Legend />
-      <Line type="monotone" dataKey="ventas" name="Últimos 12 meses" stroke="#1d6f55" strokeWidth={2} dot={false} />
+      <Line type="monotone" dataKey="ventas" name="Últimos 12 meses" stroke="var(--brand)" strokeWidth={2} dot={false} />
       <Line type="monotone" dataKey="ventas_anio_anterior" name="Año anterior" stroke="#d97706" strokeWidth={2} dot={false} />
     </LineChart>
   </ResponsiveContainer>;

@@ -7,6 +7,7 @@ import esES from "antd/locale/es_ES";
 import { useEffect, useState } from "react";
 import { Toaster } from "sonner";
 import { useUiStore } from "@/stores/ui-store";
+import { THEME_TOKENS } from "@/modules/users/domain/user-theme";
 
 type AppProvidersProps = {
   children: React.ReactNode;
@@ -14,6 +15,8 @@ type AppProvidersProps = {
 
 export function AppProviders({ children }: AppProvidersProps) {
   const themeMode = useUiStore((state) => state.themeMode);
+  const themePalette = useUiStore((state) => state.themePalette);
+  const paletteTokens = THEME_TOKENS[themePalette][themeMode];
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -31,8 +34,9 @@ export function AppProviders({ children }: AppProvidersProps) {
 
   useEffect(() => {
     document.documentElement.dataset.theme = themeMode;
+    document.documentElement.dataset.palette = themePalette;
     document.documentElement.style.colorScheme = themeMode;
-  }, [themeMode]);
+  }, [themeMode, themePalette]);
 
   return (
     <AntdRegistry>
@@ -41,19 +45,23 @@ export function AppProviders({ children }: AppProvidersProps) {
         theme={{
           algorithm: themeMode === "dark" ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
           token: {
-            colorPrimary: "#1d6f55",
-            colorInfo: "#1d6f55",
+            colorPrimary: paletteTokens.primary,
+            colorInfo: paletteTokens.primary,
             borderRadius: 12,
-            colorBgLayout: themeMode === "dark" ? "#101713" : "#f3f6f4",
-            colorBgContainer: themeMode === "dark" ? "#17211c" : "#ffffff",
-            colorBorderSecondary: themeMode === "dark" ? "#2b3b33" : "#dce6e1",
+            colorBgLayout: paletteTokens.layout,
+            colorBgContainer: paletteTokens.container,
+            colorBorderSecondary: paletteTokens.border,
             fontFamily:
               "var(--font-geist-sans), Inter, ui-sans-serif, system-ui, sans-serif",
           },
           components: {
             Button: { controlHeight: 40, fontWeight: 650 },
             Card: { paddingLG: 22 },
-            Menu: { itemBorderRadius: 10, itemMarginInline: 8 },
+            Menu: {
+              itemBorderRadius: 10,
+              itemMarginInline: 8,
+              darkItemSelectedBg: themeMode === "dark" ? paletteTokens.border : paletteTokens.primary,
+            },
           },
         }}
       >
