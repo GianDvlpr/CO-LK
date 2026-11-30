@@ -119,7 +119,7 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
   const [form] = Form.useForm<CatalogForm>();
   const [search, setSearch] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [activeFilter, setActiveFilter] = useState<boolean>();
+  const [activeFilter, setActiveFilter] = useState<"ACTIVE" | "INACTIVE" | "ALL">("ACTIVE");
   const [documentFilter, setDocumentFilter] = useState<DocumentType>();
   const [brandCustomer, setBrandCustomer] = useState<Contact>();
   const [newBrand, setNewBrand] = useState("");
@@ -309,7 +309,12 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
     return <Table
       rowKey="id"
       loading={catalogs.isLoading}
-      dataSource={data.filter((row) => matchesSearch(search, row.code, row.name, row.taxId, row.symbol) && (activeFilter === undefined || row.active === activeFilter) && (!(type === "SUPPLIER" || type === "CUSTOMER") || !documentFilter || row.documentType === documentFilter))}
+      dataSource={data.filter((row) => {
+        const supportsActiveStatus = type === "SUPPLIER" || type === "CUSTOMER" || type === "WAREHOUSE";
+        return matchesSearch(search, row.code, row.name, row.taxId, row.symbol)
+          && (!supportsActiveStatus || activeFilter === "ALL" || row.active === (activeFilter === "ACTIVE"))
+          && (!(type === "SUPPLIER" || type === "CUSTOMER") || !documentFilter || row.documentType === documentFilter);
+      })}
       columns={[...columns, ...actionColumns]}
       scroll={{ x: type === "SUPPLIER" || type === "CUSTOMER" ? 900 : 720 }}
       pagination={{ pageSize: 8, pageSizeOptions: [8, 16, 32] }}
@@ -329,7 +334,7 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
   return <>
     <div className="page-heading">
       <ModuleHeadingIntro title="Catálogos" eyebrow="Maestros" description="Administra los datos base usados por compras, almacén, producción y pedidos." />
-      <Space wrap className="module-actions"><TableSearch value={search} onChange={setSearch} placeholder="Buscar código, nombre o documento" /><AdvancedFiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} activeCount={[activeFilter, documentFilter].filter((value) => value !== undefined).length} onClear={() => { setActiveFilter(undefined); setDocumentFilter(undefined); }}><AdvancedFilterField label="Estado"><Select allowClear placeholder="Todos los estados" value={activeFilter} onChange={setActiveFilter} options={[{ value: true, label: "Activos" }, { value: false, label: "Inactivos" }]} style={{ width: "100%" }} /></AdvancedFilterField>{active === "SUPPLIER" || active === "CUSTOMER" ? <AdvancedFilterField label="Tipo de documento"><Select allowClear placeholder="Todos los documentos" value={documentFilter} onChange={setDocumentFilter} options={[{ value: "DNI", label: "DNI" }, { value: "RUC", label: "RUC" }]} style={{ width: "100%" }} /></AdvancedFilterField> : null}</AdvancedFiltersDrawer>{canManage ? <Button icon={<CloudSyncOutlined />} loading={syncSunatClients.isPending} onClick={() => syncSunatClients.mutate()}>Sincronizar clientes SUNAT</Button> : null}<Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => catalogs.refetch()} /></Tooltip></Space>
+      <Space wrap className="module-actions"><TableSearch value={search} onChange={setSearch} placeholder="Buscar código, nombre o documento" /><AdvancedFiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} activeCount={(active === "SUPPLIER" || active === "CUSTOMER" || active === "WAREHOUSE" ? 1 : 0) + (documentFilter ? 1 : 0)} onClear={() => { setActiveFilter("ACTIVE"); setDocumentFilter(undefined); }}>{active === "SUPPLIER" || active === "CUSTOMER" || active === "WAREHOUSE" ? <AdvancedFilterField label="Estado del registro"><Select value={activeFilter} onChange={setActiveFilter} options={[{ value: "ACTIVE", label: "Activos" }, { value: "INACTIVE", label: "Inactivos" }, { value: "ALL", label: "Todos" }]} style={{ width: "100%" }} /></AdvancedFilterField> : null}{active === "SUPPLIER" || active === "CUSTOMER" ? <AdvancedFilterField label="Tipo de documento"><Select allowClear placeholder="Todos los documentos" value={documentFilter} onChange={setDocumentFilter} options={[{ value: "DNI", label: "DNI" }, { value: "RUC", label: "RUC" }]} style={{ width: "100%" }} /></AdvancedFilterField> : null}</AdvancedFiltersDrawer>{canManage ? <Button icon={<CloudSyncOutlined />} loading={syncSunatClients.isPending} onClick={() => syncSunatClients.mutate()}>Sincronizar clientes SUNAT</Button> : null}<Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => catalogs.refetch()} /></Tooltip></Space>
     </div>
     <Card className="section-card" title={labels[active].plural} extra={canManage ? <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>Nuevo {labels[active].singular}</Button> : null}>
       {catalogs.error ? <Alert type="error" showIcon message={catalogs.error.message} style={{ marginBottom: 16 }} /> : null}

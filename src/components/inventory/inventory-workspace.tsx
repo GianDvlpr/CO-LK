@@ -48,6 +48,7 @@ export function InventoryWorkspace({ permissions, canCreate, canOpenStock, canMa
   const [viewMode, setViewMode] = useState<"items" | "layout">("items");
   const [search, setSearch] = useState("");
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
+  const [activeFilter, setActiveFilter] = useState<"ACTIVE" | "INACTIVE" | "ALL">("ACTIVE");
   const [typeFilter, setTypeFilter] = useState<string>();
   const [supplierFilter, setSupplierFilter] = useState<string>();
   const [warehouseFilter, setWarehouseFilter] = useState<string>();
@@ -73,10 +74,11 @@ export function InventoryWorkspace({ permissions, canCreate, canOpenStock, canMa
   const supplierFilterOptions = Array.from(new Map(inventoryItems.filter((item) => item.supplier).map((item) => [item.supplier!.id, { value: item.supplier!.id, label: `${item.supplier!.name} · ${item.supplier!.code}` }])).values());
   const warehouseFilterOptions = Array.from(new Map(inventoryItems.filter((item) => item.defaultWarehouseId && item.defaultWarehouse).map((item) => [item.defaultWarehouseId!, { value: item.defaultWarehouseId!, label: `${item.defaultWarehouse!.code} · ${item.defaultWarehouse!.name}` }])).values());
   const unitFilterOptions = Array.from(new Map(inventoryItems.map((item) => [item.unit.code, { value: item.unit.code, label: `${item.unit.code} · ${item.unit.symbol}` }])).values());
-  const advancedFilterCount = [typeFilter, supplierFilter, warehouseFilter, unitFilter].filter(Boolean).length;
-  const hasTableFilters = Boolean(search || typeFilter || supplierFilter || warehouseFilter || unitFilter);
+  const advancedFilterCount = (activeFilter === "ALL" ? 0 : 1) + [typeFilter, supplierFilter, warehouseFilter, unitFilter].filter(Boolean).length;
+  const hasTableFilters = Boolean(search || activeFilter !== "ALL" || typeFilter || supplierFilter || warehouseFilter || unitFilter);
   const filteredItems = inventoryItems.filter((item) => (
     matchesSearch(search, item.code, item.name, item.abbreviation, item.supplier?.name, item.supplierProductCode, item.defaultPresentationType)
+    && (activeFilter === "ALL" || item.active === (activeFilter === "ACTIVE"))
     && (!typeFilter || item.type === typeFilter)
     && (!supplierFilter || (supplierFilter === "UNASSIGNED" ? !item.supplier : item.supplier?.id === supplierFilter))
     && (!warehouseFilter || (warehouseFilter === "UNASSIGNED" ? !item.defaultWarehouseId : item.defaultWarehouseId === warehouseFilter))
@@ -148,9 +150,10 @@ export function InventoryWorkspace({ permissions, canCreate, canOpenStock, canMa
       width="min(400px, 100vw)"
       open={filterDrawerOpen}
       onClose={() => setFilterDrawerOpen(false)}
-      footer={<Space style={{ width: "100%", justifyContent: "space-between" }}><Button disabled={!advancedFilterCount} onClick={() => { setTypeFilter(undefined); setSupplierFilter(undefined); setWarehouseFilter(undefined); setUnitFilter(undefined); }}>Limpiar filtros</Button><Button type="primary" onClick={() => setFilterDrawerOpen(false)}>Ver resultados</Button></Space>}
+      footer={<Space style={{ width: "100%", justifyContent: "space-between" }}><Button onClick={() => { setActiveFilter("ACTIVE"); setTypeFilter(undefined); setSupplierFilter(undefined); setWarehouseFilter(undefined); setUnitFilter(undefined); }}>Restablecer filtros</Button><Button type="primary" onClick={() => setFilterDrawerOpen(false)}>Ver resultados</Button></Space>}
     >
       <Space direction="vertical" size="large" style={{ width: "100%" }}>
+        <Space direction="vertical" size={6} style={{ width: "100%" }}><strong>Estado del registro</strong><Select value={activeFilter} onChange={setActiveFilter} options={[{ value: "ACTIVE", label: "Activos" }, { value: "INACTIVE", label: "Inactivos" }, { value: "ALL", label: "Todos" }]} style={{ width: "100%" }} /></Space>
         <Space direction="vertical" size={6} style={{ width: "100%" }}><strong>Tipo de ítem</strong><Select allowClear showSearch optionFilterProp="label" placeholder="Todos los tipos" aria-label="Filtrar por tipo" value={typeFilter} onChange={setTypeFilter} options={Object.entries(itemTypes).map(([value, item]) => ({ value, label: item.label }))} style={{ width: "100%" }} /></Space>
         <Space direction="vertical" size={6} style={{ width: "100%" }}><strong>Proveedor</strong><Select allowClear showSearch optionFilterProp="label" placeholder="Todos los proveedores" aria-label="Filtrar por proveedor" value={supplierFilter} onChange={setSupplierFilter} options={[...supplierFilterOptions, { value: "UNASSIGNED", label: "Sin proveedor" }]} style={{ width: "100%" }} /></Space>
         <Space direction="vertical" size={6} style={{ width: "100%" }}><strong>Sector</strong><Select allowClear showSearch optionFilterProp="label" placeholder="Todos los sectores" aria-label="Filtrar por sector" value={warehouseFilter} onChange={setWarehouseFilter} options={[...warehouseFilterOptions, { value: "UNASSIGNED", label: "Sin sector" }]} style={{ width: "100%" }} /></Space>
