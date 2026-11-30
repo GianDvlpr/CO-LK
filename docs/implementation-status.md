@@ -34,6 +34,7 @@ Actualizado: 30/11/2026.
 - Pantalla operativa de Compras conectada a API: listado, alta multilínea, presentaciones, lotes, cálculo de IGV/total y aprobación.
 - Endpoint protegido de opciones de Compras para proveedores, almacenes, monedas y materias primas.
 - Módulo operativo de Almacén: listado valorizado, disponibilidad, stock mínimo, alta de materias primas/mermas, proveedor y moneda de referencia, y configuración de lotes. El modal usa selectores registrados y Excel resuelve el proveedor por nombre y la moneda por código o nombre.
+- La tabla de Almacén combina búsqueda libre con filtros por tipo de ítem, proveedor, sector y unidad; permite limpiar todos los criterios y conserva un diseño adaptable a móvil.
 - Mapa visual de almacenes con React Flow: sectores posicionables libremente, zoom, desplazamiento y minimapa; los almacenes se pueden desactivar solo si no tienen stock y eliminar solo si no tienen movimientos ni documentos.
 - Códigos de negocio autogenerados, inmutables y seguros ante concurrencia para Compras, Almacén (`MP`/`PT`), Recetas, Producción, Maquinaria, Pedidos, Pick & Pack, Proveedores y Clientes; los correlativos anuales se reinician por empresa y año, y los continuos no reutilizan números.
 - Registro transaccional e idempotente de stock inicial con saldo global/por lote, promedio ponderado, auditoría, outbox y secuencia de contabilización.
