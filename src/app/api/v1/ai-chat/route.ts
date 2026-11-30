@@ -8,6 +8,8 @@ import { getRequestIp, getRequestUserAgent } from "@/modules/auth/application/re
 import { requireSameOrigin } from "@/modules/auth/application/request-security";
 import { requirePermission } from "@/modules/auth/application/session-service";
 
+export const maxDuration = 120;
+
 export async function POST(request: Request) {
   try {
     requireSameOrigin(request);

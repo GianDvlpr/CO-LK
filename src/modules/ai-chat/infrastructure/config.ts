@@ -11,7 +11,7 @@ export type AiProviderConfig = {
 };
 
 export const NVIDIA_BUILD_MODELS = [
-  { id: "moonshotai/kimi-k3.1-pro", label: "Kimi K3.1 Pro" },
+  { id: "moonshotai/kimi-k3.1-pro", label: "Kimi K3.1 Pro · acceso según cuenta" },
   { id: "mistralai/mistral-large-4-1t-a52b", label: "Mistral Large 4" },
   { id: "nvidia/nemotron-3.5-bolt-e4b", label: "Nemotron 3.5 Bolt" },
   { id: "minimaxai/minimax-m3.1-flash", label: "MiniMax M3.1 Flash" },

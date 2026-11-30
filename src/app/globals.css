@@ -3052,6 +3052,8 @@ a {
 .ai-chat-message-user { align-self: flex-end; flex-direction: row-reverse; }
 .ai-chat-bubble { min-width: 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .ai-chat-message-user .ai-chat-bubble { border-color: color-mix(in srgb, var(--brand) 35%, var(--line)); background: color-mix(in srgb, var(--brand) 9%, var(--surface)); }
+.ai-chat-message-error .ai-chat-bubble { border-color: #d66b6b; background: color-mix(in srgb, #d66b6b 10%, var(--surface)); }
+.ai-chat-message-error .ant-avatar { color: #fff; background: #b94b4b; }
 .ai-chat-bubble .ant-typography { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ai-chat-composer { display: flex; align-items: flex-end; gap: 10px; padding: 16px 20px; border-top: 1px solid var(--line); }
 .ai-chat-composer .ant-input-textarea-affix-wrapper,

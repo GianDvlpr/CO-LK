@@ -13,7 +13,7 @@ import { toast } from "sonner";
 import { ModuleHeadingIntro } from "@/components/common/module-heading-intro";
 import type { AiChatMessage, AiModelOption } from "@/modules/ai-chat/domain/types";
 
-type DisplayMessage = AiChatMessage & { id: string };
+type DisplayMessage = AiChatMessage & { id: string; error?: boolean };
 
 const suggestedQuestions = [
   "¿Cuánto vendimos este mes?",
@@ -47,8 +47,9 @@ async function requestAnswer(selection: AiModelOption, messages: AiChatMessage[]
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ provider: selection.provider, model: selection.model, messages }),
   });
-  const payload = await response.json();
-  if (!response.ok) throw new Error(payload.error?.message ?? "No se pudo consultar al asistente.");
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(payload?.error?.message ?? "El servicio de IA no devolvió una respuesta válida.");
+  if (!payload?.data?.answer) throw new Error("El servicio de IA respondió sin contenido.");
   return payload.data as { answer: string; toolsUsed: string[] };
 }
 
@@ -88,7 +89,12 @@ function useAiConversation(availableModels: AiModelOption[]) {
         { id: crypto.randomUUID(), role: "assistant", content: result.answer },
       ]);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo consultar al asistente.");
+      const message = error instanceof Error ? error.message : "No se pudo consultar al asistente.";
+      setMessages((current) => [
+        ...current,
+        { id: crypto.randomUUID(), role: "assistant", content: `No pude responder: ${message}`, error: true },
+      ]);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -177,7 +183,7 @@ function ConversationMessages({
       </Space>}
     /> : null}
     {conversation.messages.map((message) => <div
-      className={`ai-chat-message ai-chat-message-${message.role}`}
+      className={`ai-chat-message ai-chat-message-${message.role}${message.error ? " ai-chat-message-error" : ""}`}
       key={message.id}
     >
       <Avatar size={compact ? "small" : "default"} icon={message.role === "user" ? <UserOutlined /> : <RobotOutlined />} />

@@ -116,4 +116,62 @@ describe("clientes de proveedores de IA", () => {
       content: JSON.stringify({ salesCount: 4 }),
     });
   });
+
+  it("consulta el estado de respuestas NVIDIA que quedan pendientes", async () => {
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ requestId: "12345678-1234-1234-1234-123456789012" }), {
+        status: 202,
+        headers: { "content-type": "application/json" },
+      }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ requestId: "12345678-1234-1234-1234-123456789012" }), {
+        status: 202,
+        headers: { "content-type": "application/json" },
+      }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        choices: [{ message: { role: "assistant", content: "Respuesta final de NVIDIA." } }],
+      }), { status: 200, headers: { "content-type": "application/json" } }));
+
+    const result = await chatWithOpenAiCompatible(
+      {
+        provider: "nvidia",
+        apiKey: "nvidia-test",
+        model: "minimaxai/minimax-m3.1-flash",
+        apiUrl: "https://integrate.api.nvidia.com/v1/chat/completions",
+        timeoutMs: 5_000,
+        maxToolRounds: 1,
+      },
+      "Responde en español.",
+      [{ role: "user", content: "Hola" }],
+      [tool],
+      vi.fn(),
+      fetcher,
+      0,
+    );
+
+    expect(result.answer).toBe("Respuesta final de NVIDIA.");
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(fetcher.mock.calls[1]?.[0]).toBe("https://integrate.api.nvidia.com/v1/status/12345678-1234-1234-1234-123456789012");
+    expect(fetcher.mock.calls[2]?.[1]?.method).toBe("GET");
+  });
+
+  it("explica cuando la clave no tiene acceso al modelo", async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => new Response("Unauthorized access", { status: 403 }));
+
+    await expect(chatWithOpenAiCompatible(
+      {
+        provider: "nvidia",
+        apiKey: "nvidia-test",
+        model: "moonshotai/kimi-k3.1-pro",
+        apiUrl: "https://integrate.api.nvidia.com/v1/chat/completions",
+        timeoutMs: 5_000,
+        maxToolRounds: 1,
+      },
+      "Responde en español.",
+      [{ role: "user", content: "Hola" }],
+      [tool],
+      vi.fn(),
+      fetcher,
+      0,
+    )).rejects.toThrow("no tiene acceso al modelo solicitado");
+  });
 });

@@ -3,27 +3,51 @@ import type { AiChatMessage, AiChatResult, AiToolDefinition, AiToolExecutor } fr
 import type { AiProviderConfig } from "@/modules/ai-chat/infrastructure/config";
 
 type JsonObject = Record<string, unknown>;
+type ProviderHttpResponse = { status: number; body: JsonObject };
 
 function asObject(value: unknown): JsonObject | null {
   return value && typeof value === "object" && !Array.isArray(value) ? value as JsonObject : null;
 }
 
-async function readProviderResponse(response: Response) {
-  const payload = await response.json().catch(() => null);
+async function readProviderResponse(response: Response): Promise<ProviderHttpResponse> {
+  const raw = await response.text();
+  const payload = raw ? (() => {
+    try {
+      return JSON.parse(raw) as unknown;
+    } catch {
+      return null;
+    }
+  })() : null;
   if (!response.ok) {
     const body = asObject(payload);
     const error = asObject(body?.error);
-    const message = typeof error?.message === "string"
+    const providerMessage = typeof error?.message === "string"
       ? error.message
-      : typeof body?.detail === "string" ? body.detail : undefined;
-    throw new AiChatError("AI_PROVIDER_ERROR", message ? `El proveedor de IA rechazó la solicitud: ${message}` : "El proveedor de IA no pudo procesar la solicitud.", response.status >= 400 && response.status < 500 ? 422 : 502);
+      : typeof body?.detail === "string" ? body.detail : raw.trim().slice(0, 300) || undefined;
+    const message = response.status === 401 || response.status === 403
+      ? "La clave configurada no tiene acceso al modelo solicitado. Verifica los permisos de la cuenta del proveedor."
+      : response.status === 404
+        ? "El modelo no está disponible para esta cuenta o endpoint."
+        : response.status === 402
+          ? "El proveedor no tiene créditos disponibles para completar la consulta."
+          : response.status === 429
+            ? "El proveedor alcanzó su límite temporal de solicitudes. Intenta nuevamente en unos minutos."
+            : providerMessage
+              ? `El proveedor de IA rechazó la solicitud: ${providerMessage}`
+              : "El proveedor de IA no pudo procesar la solicitud.";
+    throw new AiChatError("AI_PROVIDER_ERROR", message, response.status >= 400 && response.status < 500 ? 422 : 502);
   }
-  const body = asObject(payload);
+  const parsedBody = asObject(payload);
+  const headerRequestId = response.headers.get("nvcf-reqid") ?? response.headers.get("x-request-id");
+  const body = parsedBody ?? (response.status === 202 ? {} : null);
   if (!body) throw new AiChatError("AI_PROVIDER_ERROR", "El proveedor de IA devolvió una respuesta no válida.");
-  return body;
+  return {
+    status: response.status,
+    body: response.status === 202 && headerRequestId && !body.requestId ? { ...body, requestId: headerRequestId } : body,
+  };
 }
 
-async function requestProvider(fetcher: typeof fetch, url: string, init: RequestInit) {
+async function requestProviderWithStatus(fetcher: typeof fetch, url: string, init: RequestInit) {
   try {
     return await readProviderResponse(await fetcher(url, init));
   } catch (error) {
@@ -32,6 +56,10 @@ async function requestProvider(fetcher: typeof fetch, url: string, init: Request
       ? "El proveedor de IA excedió el tiempo de espera. Intenta nuevamente."
       : "No se pudo conectar con el proveedor de IA.");
   }
+}
+
+async function requestProvider(fetcher: typeof fetch, url: string, init: RequestInit) {
+  return (await requestProviderWithStatus(fetcher, url, init)).body;
 }
 
 function parseToolArguments(value: unknown) {
@@ -164,6 +192,52 @@ function compatibleMessageText(message: JsonObject) {
   }).join("\n").trim();
 }
 
+function asynchronousRequestId(body: JsonObject) {
+  const value = body.requestId ?? body.request_id;
+  return typeof value === "string" && value.length <= 36 ? value : null;
+}
+
+function normalizeCompatibleBody(body: JsonObject) {
+  if (Array.isArray(body.choices)) return body;
+  for (const key of ["result", "response", "data"]) {
+    const nested = asObject(body[key]);
+    if (nested && Array.isArray(nested.choices)) return nested;
+  }
+  return body;
+}
+
+async function waitForPendingResult(
+  config: AiProviderConfig,
+  initialResponse: ProviderHttpResponse,
+  deadline: number,
+  fetcher: typeof fetch,
+  pollDelayMs: number,
+) {
+  if (initialResponse.status !== 202) return normalizeCompatibleBody(initialResponse.body);
+  if (config.provider !== "nvidia") {
+    throw new AiChatError("AI_PROVIDER_ERROR", "El proveedor dejó la respuesta pendiente sin un mecanismo compatible de consulta.");
+  }
+  const requestId = asynchronousRequestId(initialResponse.body);
+  if (!requestId) throw new AiChatError("AI_PROVIDER_ERROR", "NVIDIA dejó la respuesta pendiente pero no devolvió un identificador de seguimiento.");
+  if (!config.apiUrl) throw new AiChatError("AI_PROVIDER_ERROR", "El endpoint de NVIDIA no está configurado.");
+  const statusUrl = new URL(config.apiUrl);
+  statusUrl.pathname = statusUrl.pathname.replace(/\/chat\/completions\/?$/, `/status/${encodeURIComponent(requestId)}`);
+  statusUrl.search = "";
+
+  while (Date.now() < deadline) {
+    const remaining = deadline - Date.now();
+    if (pollDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, Math.min(pollDelayMs, remaining)));
+    const response = await requestProviderWithStatus(fetcher, statusUrl.toString(), {
+      method: "GET",
+      headers: { accept: "application/json", authorization: `Bearer ${config.apiKey}` },
+      signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())),
+    });
+    if (response.status === 200) return normalizeCompatibleBody(response.body);
+  }
+
+  throw new AiChatError("AI_PROVIDER_ERROR", "NVIDIA excedió el tiempo de espera mientras procesaba la respuesta.", 504);
+}
+
 export async function chatWithOpenAiCompatible(
   config: AiProviderConfig,
   instructions: string,
@@ -171,6 +245,7 @@ export async function chatWithOpenAiCompatible(
   tools: AiToolDefinition[],
   executeTool: AiToolExecutor,
   fetcher: typeof fetch = fetch,
+  pollDelayMs = 1_000,
 ): Promise<AiChatResult> {
   if (!config.apiUrl) throw new AiChatError("AI_PROVIDER_ERROR", "El endpoint del proveedor de IA no está configurado.");
   const messages: JsonObject[] = [
@@ -180,9 +255,10 @@ export async function chatWithOpenAiCompatible(
   const toolsUsed: string[] = [];
 
   for (let round = 0; round < config.maxToolRounds; round += 1) {
-    const body = await requestProvider(fetcher, config.apiUrl, {
+    const deadline = Date.now() + config.timeoutMs;
+    const initialResponse = await requestProviderWithStatus(fetcher, config.apiUrl, {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${config.apiKey}` },
+      headers: { accept: "application/json", "content-type": "application/json", authorization: `Bearer ${config.apiKey}` },
       body: JSON.stringify({
         model: config.model,
         messages,
@@ -196,6 +272,7 @@ export async function chatWithOpenAiCompatible(
       }),
       signal: AbortSignal.timeout(config.timeoutMs),
     });
+    const body = await waitForPendingResult(config, initialResponse, deadline, fetcher, pollDelayMs);
     const choices = Array.isArray(body.choices) ? body.choices : [];
     const choice = asObject(choices[0]);
     const message = asObject(choice?.message);
