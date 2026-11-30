@@ -6,8 +6,12 @@ export const aiChatMessageSchema = z.object({
 });
 
 export const aiChatRequestSchema = z.object({
-  provider: z.enum(["openai", "anthropic"]),
+  provider: z.enum(["openai", "anthropic", "deepseek", "nvidia"]),
+  model: z.string().trim().min(1).max(120).optional(),
   messages: z.array(aiChatMessageSchema).min(1).max(12),
+}).refine((value) => value.provider !== "nvidia" || Boolean(value.model), {
+  message: "Debes seleccionar un modelo de NVIDIA.",
+  path: ["model"],
 }).refine((value) => value.messages.at(-1)?.role === "user", {
   message: "El último mensaje debe corresponder al usuario.",
   path: ["messages"],

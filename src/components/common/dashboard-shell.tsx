@@ -46,7 +46,7 @@ import { NotificationCenter } from "@/components/notifications/notification-cent
 import { ExchangeRateIndicator } from "@/components/exchange-rates/exchange-rate-indicator";
 import { BrandIdentity } from "@/components/common/brand-identity";
 import { AiAssistantWidget } from "@/components/ai-chat/ai-assistant-workspace";
-import type { ProviderAvailability } from "@/components/ai-chat/ai-assistant-workspace";
+import type { AiModelOption } from "@/modules/ai-chat/domain/types";
 
 const { Header, Sider, Content } = Layout;
 const MAX_WORKSPACE_TABS = 8;
@@ -134,10 +134,10 @@ function restoreWorkspaceTabs(stored: StoredWorkspaceTab[], allowedModules: AppM
 type DashboardShellProps = {
   children: React.ReactNode;
   user: AuthenticatedUser;
-  availableAiProviders: ProviderAvailability;
+  availableAiModels: AiModelOption[];
 };
 
-export function DashboardShell({ children, user, availableAiProviders }: DashboardShellProps) {
+export function DashboardShell({ children, user, availableAiModels }: DashboardShellProps) {
   const router = useRouter();
   const pathname = usePathname();
   const collapsed = useUiStore((state) => state.menuCollapsed);
@@ -335,7 +335,7 @@ export function DashboardShell({ children, user, availableAiProviders }: Dashboa
           <main className="app-content">{children}</main>
         </Content>
       </Layout>
-      {user.permissions.includes("sales.read") ? <AiAssistantWidget availableProviders={availableAiProviders} /> : null}
+      {user.permissions.includes("sales.read") ? <AiAssistantWidget availableModels={availableAiModels} /> : null}
     </Layout>
   );
 }

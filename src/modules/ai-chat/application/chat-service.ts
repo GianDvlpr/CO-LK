@@ -6,7 +6,7 @@ import { aiToolDefinitions, executeAiTool } from "@/modules/ai-chat/application/
 import type { AiChatRequest } from "@/modules/ai-chat/application/schemas";
 import type { AiChatResult } from "@/modules/ai-chat/domain/types";
 import { readAiProviderConfig } from "@/modules/ai-chat/infrastructure/config";
-import { chatWithAnthropic, chatWithOpenAi } from "@/modules/ai-chat/infrastructure/provider-client";
+import { chatWithAnthropic, chatWithOpenAi, chatWithOpenAiCompatible } from "@/modules/ai-chat/infrastructure/provider-client";
 
 function systemInstructions() {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -44,9 +44,21 @@ async function consumeAiChatQuota(database: PrismaClient, companyId: string, use
   });
 }
 
-export async function answerAiChat(database: PrismaClient, actor: { companyId: string; userId: string }, request: AiChatRequest): Promise<AiChatResult> {
-  const config = readAiProviderConfig(request.provider);
-  if (!config) throw new AiChatError("AI_PROVIDER_NOT_CONFIGURED", request.provider === "openai" ? "OpenAI no está configurado en el servidor." : "Claude no está configurado en el servidor.", 503);
+export async function answerAiChat(
+  database: PrismaClient,
+  actor: { companyId: string; userId: string; isSuperadmin: boolean },
+  request: AiChatRequest,
+): Promise<AiChatResult> {
+  if (request.provider === "nvidia" && !actor.isSuperadmin) {
+    throw new AiChatError("AI_PROVIDER_FORBIDDEN", "Los modelos experimentales de NVIDIA están disponibles únicamente para SUPERADMIN.", 403);
+  }
+  const config = readAiProviderConfig(request.provider, request.model, actor.isSuperadmin);
+  if (!config) {
+    const providerName = request.provider === "openai"
+      ? "OpenAI"
+      : request.provider === "anthropic" ? "Claude" : request.provider === "deepseek" ? "DeepSeek" : "NVIDIA Build";
+    throw new AiChatError("AI_PROVIDER_NOT_CONFIGURED", `${providerName} no está configurado o el modelo solicitado no está habilitado.`, 503);
+  }
   await consumeAiChatQuota(database, actor.companyId, actor.userId);
 
   const execute = async (name: string, input: unknown) => {
@@ -59,7 +71,11 @@ export async function answerAiChat(database: PrismaClient, actor: { companyId: s
     }
   };
 
-  return request.provider === "openai"
-    ? chatWithOpenAi(config, systemInstructions(), request.messages, aiToolDefinitions, execute)
-    : chatWithAnthropic(config, systemInstructions(), request.messages, aiToolDefinitions, execute);
+  if (request.provider === "openai") {
+    return chatWithOpenAi(config, systemInstructions(), request.messages, aiToolDefinitions, execute);
+  }
+  if (request.provider === "anthropic") {
+    return chatWithAnthropic(config, systemInstructions(), request.messages, aiToolDefinitions, execute);
+  }
+  return chatWithOpenAiCompatible(config, systemInstructions(), request.messages, aiToolDefinitions, execute);
 }

@@ -13,7 +13,9 @@ async function readProviderResponse(response: Response) {
   if (!response.ok) {
     const body = asObject(payload);
     const error = asObject(body?.error);
-    const message = typeof error?.message === "string" ? error.message : undefined;
+    const message = typeof error?.message === "string"
+      ? error.message
+      : typeof body?.detail === "string" ? body.detail : undefined;
     throw new AiChatError("AI_PROVIDER_ERROR", message ? `El proveedor de IA rechazó la solicitud: ${message}` : "El proveedor de IA no pudo procesar la solicitud.", response.status >= 400 && response.status < 500 ? 422 : 502);
   }
   const body = asObject(payload);
@@ -150,5 +152,77 @@ export async function chatWithAnthropic(
     }));
     messages.push({ role: "user", content: results });
   }
+  throw new AiChatError("AI_TOOL_LIMIT", "La consulta requiere demasiados pasos. Intenta formular una pregunta más concreta.", 422);
+}
+
+function compatibleMessageText(message: JsonObject) {
+  if (typeof message.content === "string") return message.content.trim();
+  if (!Array.isArray(message.content)) return "";
+  return message.content.flatMap((item) => {
+    const block = asObject(item);
+    return typeof block?.text === "string" ? [block.text] : [];
+  }).join("\n").trim();
+}
+
+export async function chatWithOpenAiCompatible(
+  config: AiProviderConfig,
+  instructions: string,
+  history: AiChatMessage[],
+  tools: AiToolDefinition[],
+  executeTool: AiToolExecutor,
+  fetcher: typeof fetch = fetch,
+): Promise<AiChatResult> {
+  if (!config.apiUrl) throw new AiChatError("AI_PROVIDER_ERROR", "El endpoint del proveedor de IA no está configurado.");
+  const messages: JsonObject[] = [
+    { role: "system", content: instructions },
+    ...history.map((message) => ({ role: message.role, content: message.content })),
+  ];
+  const toolsUsed: string[] = [];
+
+  for (let round = 0; round < config.maxToolRounds; round += 1) {
+    const body = await requestProvider(fetcher, config.apiUrl, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${config.apiKey}` },
+      body: JSON.stringify({
+        model: config.model,
+        messages,
+        max_tokens: 1_500,
+        stream: false,
+        tools: tools.map((tool) => ({
+          type: "function",
+          function: { name: tool.name, description: tool.description, parameters: tool.inputSchema },
+        })),
+        tool_choice: "auto",
+      }),
+      signal: AbortSignal.timeout(config.timeoutMs),
+    });
+    const choices = Array.isArray(body.choices) ? body.choices : [];
+    const choice = asObject(choices[0]);
+    const message = asObject(choice?.message);
+    if (!message) throw new AiChatError("AI_EMPTY_RESPONSE", "El proveedor no devolvió una respuesta válida.");
+
+    const calls = Array.isArray(message.tool_calls) ? message.tool_calls.flatMap((item) => {
+      const call = asObject(item);
+      const fn = asObject(call?.function);
+      return typeof call?.id === "string" && typeof fn?.name === "string"
+        ? [{ id: call.id, name: fn.name, arguments: parseToolArguments(fn.arguments) }]
+        : [];
+    }) : [];
+
+    if (!calls.length) {
+      const answer = compatibleMessageText(message);
+      if (!answer) throw new AiChatError("AI_EMPTY_RESPONSE", "El proveedor no devolvió una respuesta de texto.");
+      return { answer, toolsUsed };
+    }
+
+    messages.push(message);
+    const results = await Promise.all(calls.map(async (call) => {
+      toolsUsed.push(call.name);
+      const result = await executeTool(call.name, call.arguments);
+      return { role: "tool", tool_call_id: call.id, name: call.name, content: JSON.stringify(result) };
+    }));
+    messages.push(...results);
+  }
+
   throw new AiChatError("AI_TOOL_LIMIT", "La consulta requiere demasiados pasos. Intenta formular una pregunta más concreta.", 422);
 }

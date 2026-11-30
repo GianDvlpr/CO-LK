@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { chatWithAnthropic, chatWithOpenAi } from "@/modules/ai-chat/infrastructure/provider-client";
+import { chatWithAnthropic, chatWithOpenAi, chatWithOpenAiCompatible } from "@/modules/ai-chat/infrastructure/provider-client";
 
 const tool = {
   name: "get_sales_summary",
@@ -72,5 +72,48 @@ describe("clientes de proveedores de IA", () => {
     );
     expect(String(fetcher.mock.calls[0]?.[1]?.body)).not.toContain("secret-key");
     expect(fetcher.mock.calls[0]?.[1]?.headers).toMatchObject({ authorization: "Bearer secret-key" });
+  });
+
+  it("ejecuta herramientas con proveedores compatibles y conserva el modelo seleccionado", async () => {
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        choices: [{ message: {
+          role: "assistant",
+          content: null,
+          tool_calls: [{ id: "call-2", type: "function", function: { name: tool.name, arguments: "{}" } }],
+        } }],
+      }), { status: 200, headers: { "content-type": "application/json" } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        choices: [{ message: { role: "assistant", content: "Se registraron 4 ventas." } }],
+      }), { status: 200, headers: { "content-type": "application/json" } }));
+    const execute = vi.fn(async () => ({ salesCount: 4 }));
+
+    const result = await chatWithOpenAiCompatible(
+      {
+        provider: "nvidia",
+        apiKey: "nvidia-test",
+        model: "z-ai/glm-5.3-flash",
+        apiUrl: "https://integrate.api.nvidia.com/v1/chat/completions",
+        timeoutMs: 5_000,
+        maxToolRounds: 3,
+      },
+      "Responde en español.",
+      [{ role: "user", content: "¿Cuántas ventas hay?" }],
+      [tool],
+      execute,
+      fetcher,
+    );
+
+    expect(result).toEqual({ answer: "Se registraron 4 ventas.", toolsUsed: [tool.name] });
+    expect(fetcher.mock.calls[0]?.[0]).toBe("https://integrate.api.nvidia.com/v1/chat/completions");
+    expect(fetcher.mock.calls[0]?.[1]?.headers).toMatchObject({ authorization: "Bearer nvidia-test" });
+    const firstBody = JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body));
+    expect(firstBody.model).toBe("z-ai/glm-5.3-flash");
+    const secondBody = JSON.parse(String(fetcher.mock.calls[1]?.[1]?.body));
+    expect(secondBody.messages.at(-1)).toMatchObject({
+      role: "tool",
+      tool_call_id: "call-2",
+      content: JSON.stringify({ salesCount: 4 }),
+    });
   });
 });

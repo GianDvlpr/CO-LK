@@ -4,7 +4,7 @@ Actualizado: 28/11/2026.
 
 ## Completado
 
-- Asistente IA comercial flotante disponible desde todo el dashboard, de solo lectura, con selector OpenAI/ChatGPT o Anthropic/Claude, herramientas controladas para ventas y documentos electrónicos, límites de uso, auditoría y aislamiento por empresa.
+- Asistente IA comercial flotante disponible desde todo el dashboard, con OpenAI/ChatGPT, Anthropic/Claude y DeepSeek; `SUPERADMIN` también puede evaluar una lista cerrada de endpoints experimentales de NVIDIA Build (Kimi, Mistral, Nemotron, MiniMax, GLM y Laguna). Mantiene herramientas controladas para ventas y documentos electrónicos, límites de uso, auditoría y aislamiento por empresa.
 - Recuperación aumentada con la documentación funcional vigente de LKINNOVA: índice determinista generado durante el build, búsqueda con fuentes y secciones, y exclusión deliberada de documentos históricos de `docs/phase-0/`.
 - Repositorio documental privado integrado con la API del Ubuntu: los usuarios con `sales.print` pueden archivar PDF, XML o CDR de un documento electrónico; el XML se indexa para consultas citadas desde el chat y las operaciones quedan auditadas.
 - Gate de fase 0 aprobado y registrado (10/10 decisiones).

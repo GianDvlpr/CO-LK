@@ -44,6 +44,10 @@ export const serverEnvSchema = z.object({
   OPENAI_MODEL: z.string().trim().min(1).default("gpt-5-mini"),
   ANTHROPIC_API_KEY: optionalSecret,
   ANTHROPIC_MODEL: z.string().trim().min(1).default("claude-sonnet-4-5-20250929"),
+  DEEPSEEK_API_KEY: optionalSecret,
+  DEEPSEEK_MODEL: z.string().trim().min(1).default("deepseek-v4-flash"),
+  NVIDIA_API_KEY: optionalSecret,
+  NVIDIA_AI_BASE_URL: z.string().url().default("https://integrate.api.nvidia.com/v1"),
   AI_CHAT_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(180_000).default(60_000),
   AI_CHAT_MAX_TOOL_ROUNDS: z.coerce.number().int().min(1).max(8).default(4),
   WORKER_SECRET: optionalSecret,
@@ -76,7 +80,7 @@ export function getEnvironmentReadiness() {
         env.SUNAT_BILLING_API_SECRET &&
         env.SUNAT_BILLING_COMPANY_RUC,
     ),
-    aiChat: Boolean(env.OPENAI_API_KEY || env.ANTHROPIC_API_KEY),
+    aiChat: Boolean(env.OPENAI_API_KEY || env.ANTHROPIC_API_KEY || env.DEEPSEEK_API_KEY || env.NVIDIA_API_KEY),
   };
 
   return {

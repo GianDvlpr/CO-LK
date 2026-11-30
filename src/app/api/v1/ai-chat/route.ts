@@ -14,7 +14,11 @@ export async function POST(request: Request) {
     const parsed = aiChatRequestSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return apiError("VALIDATION_ERROR", "La conversación enviada no es válida.", 400);
     const user = await requirePermission("sales.read");
-    const result = await answerAiChat(prisma, { companyId: user.companyId, userId: user.id }, parsed.data);
+    const result = await answerAiChat(prisma, {
+      companyId: user.companyId,
+      userId: user.id,
+      isSuperadmin: user.roles.includes("SUPERADMIN"),
+    }, parsed.data);
 
     await prisma.auditLog.create({ data: {
       companyId: user.companyId,
@@ -28,6 +32,7 @@ export async function POST(request: Request) {
       requestPath: new URL(request.url).pathname,
       afterData: {
         provider: parsed.data.provider,
+        model: parsed.data.model,
         messageCount: parsed.data.messages.length,
         toolsUsed: result.toolsUsed,
       },

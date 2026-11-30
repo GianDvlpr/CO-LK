@@ -1,4 +1,13 @@
-export type AiProvider = "openai" | "anthropic";
+export type AiProvider = "openai" | "anthropic" | "deepseek" | "nvidia";
+
+export type AiModelOption = {
+  key: string;
+  provider: AiProvider;
+  model?: string;
+  label: string;
+  group: "general" | "nvidia";
+  experimental?: boolean;
+};
 
 export type AiChatMessage = {
   role: "user" | "assistant";

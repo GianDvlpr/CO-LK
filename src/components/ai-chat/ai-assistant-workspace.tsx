@@ -11,10 +11,9 @@ import { Alert, Avatar, Button, Card, Empty, Input, Select, Space, Spin, Tag, To
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ModuleHeadingIntro } from "@/components/common/module-heading-intro";
-import type { AiChatMessage, AiProvider } from "@/modules/ai-chat/domain/types";
+import type { AiChatMessage, AiModelOption } from "@/modules/ai-chat/domain/types";
 
 type DisplayMessage = AiChatMessage & { id: string };
-export type ProviderAvailability = Record<AiProvider, boolean>;
 
 const suggestedQuestions = [
   "¿Cuánto vendimos este mes?",
@@ -42,25 +41,25 @@ function pickSuggestedQuestions() {
   return shuffled.slice(0, 2 + Math.floor(Math.random() * 2));
 }
 
-async function requestAnswer(provider: AiProvider, messages: AiChatMessage[]) {
+async function requestAnswer(selection: AiModelOption, messages: AiChatMessage[]) {
   const response = await fetch("/api/v1/ai-chat", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ provider, messages }),
+    body: JSON.stringify({ provider: selection.provider, model: selection.model, messages }),
   });
   const payload = await response.json();
   if (!response.ok) throw new Error(payload.error?.message ?? "No se pudo consultar al asistente.");
   return payload.data as { answer: string; toolsUsed: string[] };
 }
 
-function useAiConversation(availableProviders: ProviderAvailability) {
-  const initialProvider: AiProvider = availableProviders.openai ? "openai" : "anthropic";
-  const [provider, setProvider] = useState<AiProvider>(initialProvider);
+function useAiConversation(availableModels: AiModelOption[]) {
+  const [modelKey, setModelKey] = useState(availableModels[0]?.key ?? "");
   const [messages, setMessages] = useState<DisplayMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [loading, setLoading] = useState(false);
-  const configured = availableProviders.openai || availableProviders.anthropic;
-  const providerLabel = provider === "openai" ? "OpenAI / ChatGPT" : "Anthropic / Claude";
+  const selection = availableModels.find((model) => model.key === modelKey) ?? availableModels[0];
+  const configured = Boolean(selection);
+  const providerLabel = selection?.label ?? "Asistente IA";
   const apiMessages = useMemo(() => messages.map(({ role, content }) => ({ role, content })), [messages]);
 
   const reset = () => {
@@ -68,8 +67,8 @@ function useAiConversation(availableProviders: ProviderAvailability) {
     setDraft("");
   };
 
-  const changeProvider = (value: AiProvider) => {
-    setProvider(value);
+  const changeModel = (value: string) => {
+    setModelKey(value);
     reset();
   };
 
@@ -82,7 +81,8 @@ function useAiConversation(availableProviders: ProviderAvailability) {
     setDraft("");
     setLoading(true);
     try {
-      const result = await requestAnswer(provider, nextMessages);
+      if (!selection) return;
+      const result = await requestAnswer(selection, nextMessages);
       setMessages((current) => [
         ...current,
         { id: crypto.randomUUID(), role: "assistant", content: result.answer },
@@ -95,13 +95,13 @@ function useAiConversation(availableProviders: ProviderAvailability) {
   };
 
   return {
-    changeProvider,
+    changeModel,
     configured,
     draft,
     loading,
     messages,
-    provider,
     providerLabel,
+    modelKey,
     reset,
     send,
     setDraft,
@@ -110,26 +110,31 @@ function useAiConversation(availableProviders: ProviderAvailability) {
 
 type Conversation = ReturnType<typeof useAiConversation>;
 
-function ProviderSelect({
-  availableProviders,
+function ModelSelect({
+  availableModels,
   conversation,
   compact = false,
 }: {
-  availableProviders: ProviderAvailability;
+  availableModels: AiModelOption[];
   conversation: Conversation;
   compact?: boolean;
 }) {
-  return <Select<AiProvider>
-    aria-label="Proveedor de inteligencia artificial"
-    value={conversation.provider}
-    onChange={conversation.changeProvider}
+  const general = availableModels.filter((model) => model.group === "general");
+  const nvidia = availableModels.filter((model) => model.group === "nvidia");
+  const options = [
+    ...(general.length ? [{ label: "Proveedores configurados", options: general.map((model) => ({ value: model.key, label: model.label })) }] : []),
+    ...(nvidia.length ? [{ label: "NVIDIA Build · Experimental", options: nvidia.map((model) => ({ value: model.key, label: model.label })) }] : []),
+  ];
+
+  return <Select<string>
+    aria-label="Modelo de inteligencia artificial"
+    value={conversation.modelKey || undefined}
+    onChange={conversation.changeModel}
     size={compact ? "small" : "middle"}
     className={compact ? "ai-chat-provider-select" : undefined}
     style={compact ? undefined : { minWidth: 210 }}
-    options={[
-      { value: "openai", label: "OpenAI / ChatGPT", disabled: !availableProviders.openai },
-      { value: "anthropic", label: "Anthropic / Claude", disabled: !availableProviders.anthropic },
-    ]}
+    placeholder="Sin modelos configurados"
+    options={options}
   />;
 }
 
@@ -220,8 +225,8 @@ function ChatComposer({ conversation, compact = false }: { conversation: Convers
   </div>;
 }
 
-export function AiAssistantWorkspace({ availableProviders }: { availableProviders: ProviderAvailability }) {
-  const conversation = useAiConversation(availableProviders);
+export function AiAssistantWorkspace({ availableModels }: { availableModels: AiModelOption[] }) {
+  const conversation = useAiConversation(availableModels);
   const [suggestions, setSuggestions] = useState<readonly string[]>(() => suggestedQuestions.slice(0, 3));
 
   const resetConversation = () => {
@@ -233,14 +238,14 @@ export function AiAssistantWorkspace({ availableProviders }: { availableProvider
     <div className="page-heading">
       <ModuleHeadingIntro title="Asistente IA" eyebrow="Comercial" description="Consulta ventas, facturas, boletas, documentos y guías." />
       <Space wrap className="module-actions">
-        <ProviderSelect availableProviders={availableProviders} conversation={conversation} />
+        <ModelSelect availableModels={availableModels} conversation={conversation} />
         <Button icon={<DeleteOutlined />} disabled={!conversation.messages.length || conversation.loading} onClick={resetConversation}>
           Nueva conversación
         </Button>
       </Space>
     </div>
 
-    {!conversation.configured ? <Alert type="warning" showIcon message="El asistente todavía no está configurado" description="Agrega OPENAI_API_KEY o ANTHROPIC_API_KEY en las variables privadas del servidor. Las claves nunca se envían al navegador." /> : null}
+    {!conversation.configured ? <Alert type="warning" showIcon message="El asistente todavía no está configurado" description="Agrega una clave de OpenAI, Anthropic, DeepSeek o NVIDIA en las variables privadas del servidor. Las claves nunca se envían al navegador." /> : null}
 
     <Card className="section-card ai-chat-card" title={<Space><RobotOutlined />Conversación<Tag>{conversation.providerLabel}</Tag></Space>}>
       <ConversationMessages conversation={conversation} suggestions={suggestions} />
@@ -249,10 +254,10 @@ export function AiAssistantWorkspace({ availableProviders }: { availableProvider
   </div>;
 }
 
-export function AiAssistantWidget({ availableProviders }: { availableProviders: ProviderAvailability }) {
+export function AiAssistantWidget({ availableModels }: { availableModels: AiModelOption[] }) {
   const [open, setOpen] = useState(false);
   const [suggestions, setSuggestions] = useState<readonly string[]>(() => suggestedQuestions.slice(0, 2));
-  const conversation = useAiConversation(availableProviders);
+  const conversation = useAiConversation(availableModels);
 
   const openChat = () => {
     setSuggestions(pickSuggestedQuestions());
@@ -310,14 +315,14 @@ export function AiAssistantWidget({ availableProviders }: { availableProviders: 
     </div>
 
     <div className="ai-chat-widget-toolbar">
-      <ProviderSelect availableProviders={availableProviders} conversation={conversation} compact />
+      <ModelSelect availableModels={availableModels} conversation={conversation} compact />
     </div>
 
     {!conversation.configured ? <Alert
       className="ai-chat-widget-alert"
       type="warning"
       showIcon
-      message="Configura OpenAI o Claude para comenzar."
+      message="Configura un proveedor de IA para comenzar."
     /> : null}
 
     <ConversationMessages conversation={conversation} suggestions={suggestions} compact />

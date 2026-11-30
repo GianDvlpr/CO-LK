@@ -169,7 +169,8 @@ Copiar `.env.example` a `.env.local`. Variables principales:
 - `NEXT_PUBLIC_PUSHER_KEY`, `NEXT_PUBLIC_PUSHER_CLUSTER`.
 - `SUNAT_RUC_API_TOKEN_1`, `SUNAT_RUC_API_TOKEN_2` y URLs de consulta.
 - `WORKER_SECRET` para el procesador outbox programado.
-- `OPENAI_API_KEY`/`OPENAI_MODEL` y `ANTHROPIC_API_KEY`/`ANTHROPIC_MODEL` para habilitar los proveedores del asistente sin exponer credenciales al navegador.
+- `OPENAI_API_KEY`/`OPENAI_MODEL`, `ANTHROPIC_API_KEY`/`ANTHROPIC_MODEL` y `DEEPSEEK_API_KEY`/`DEEPSEEK_MODEL` para habilitar proveedores generales del asistente sin exponer credenciales al navegador.
+- `NVIDIA_API_KEY` habilita exclusivamente para `SUPERADMIN` una lista cerrada de modelos experimentales de NVIDIA Build. Sus endpoints gratuitos son para prototipos y pruebas, no una garantía de servicio gratuito en producción.
 - Variables `SEED_*` únicamente durante bootstrap.
 
 No copiar valores reales en prompts, logs, documentación o commits. La clave pública de Pusher y el identificador del proyecto Neon pueden estar documentados; las URLs con contraseña y los secretos no.
