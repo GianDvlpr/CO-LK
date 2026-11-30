@@ -1,5 +1,6 @@
 import Decimal from "decimal.js";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { formatMoney, formatPercentage, formatQuantity, formatRate } from "@/lib/format/number";
 import { sanitizeWinAnsi } from "@/lib/pdf/winansi";
 import { quotationTotals } from "@/modules/quotations/domain/quotation-calculations";
 
@@ -68,7 +69,7 @@ export async function buildQuotationPdf(record: QuotationPdfData) {
     ["Código cliente", record.customer.code, "Moneda", `${record.currency.code} (${record.currency.symbol})`],
     ["Fecha emisión", date.format(record.issueDate), "Válida hasta", date.format(record.validUntil)],
     ["Fecha de entrega", record.promisedAt ? date.format(record.promisedAt) : "Por coordinar", "Estado", record.status],
-    ["Dirección fiscal", record.customer.fiscalAddress ?? "—", "Tipo de cambio", new Decimal(String(record.exchangeRate)).toFixed(4)],
+    ["Dirección fiscal", record.customer.fiscalAddress ?? "—", "Tipo de cambio", formatRate(String(record.exchangeRate))],
   ];
   const half = width / 2;
   const labelWidth = 82;
@@ -94,9 +95,9 @@ export async function buildQuotationPdf(record: QuotationPdfData) {
     const values = [
       line.productVariant.sku,
       `${line.productVariant.product.name} · Talla ${line.productVariant.size.name} · ${colors}`,
-      new Decimal(String(line.quantity)).toFixed(2),
-      `${record.currency.symbol} ${new Decimal(String(line.unitPrice)).toFixed(2)}`,
-      `${record.currency.symbol} ${new Decimal(String(line.quantity)).mul(String(line.unitPrice)).toFixed(2)}`,
+      formatQuantity(String(line.quantity)),
+      `${record.currency.symbol} ${formatMoney(String(line.unitPrice))}`,
+      `${record.currency.symbol} ${formatMoney(new Decimal(String(line.quantity)).mul(String(line.unitPrice)))}`,
     ];
     columns.forEach((columnWidth, index) => cell(page, font, bold, { x: margin + columns.slice(0, index).reduce((sum, value) => sum + value, 0), top, width: columnWidth, height: 24, text: values[index], align: index >= 2 ? "right" : "left", size: 7 }));
     top -= 24;
@@ -109,19 +110,19 @@ export async function buildQuotationPdf(record: QuotationPdfData) {
   const totalX = margin + width - totalLabelWidth - totalValueWidth;
   const totalRows = [
     ["Importe bruto", totals.gross],
-    [`Descuento (${new Decimal(String(record.discountRate)).toFixed(2)} %)`, totals.discount.neg()],
+    [`Descuento (${formatPercentage(String(record.discountRate))} %)`, totals.discount.neg()],
     ["Subtotal", totals.subtotal],
-    [`IGV (${new Decimal(String(record.taxRate)).toFixed(2)} %)`, totals.tax],
+    [`IGV (${formatPercentage(String(record.taxRate))} %)`, totals.tax],
     ["TOTAL", totals.total],
   ] as const;
   totalRows.forEach(([label, value], index) => {
     cell(page, font, bold, { x: totalX, top, width: totalLabelWidth, height: 22, text: label, label: true, align: "right", size: 7.5 });
-    cell(page, font, bold, { x: totalX + totalLabelWidth, top, width: totalValueWidth, height: 22, text: `${record.currency.symbol} ${value.toFixed(2)}`, header: index === totalRows.length - 1, align: "right", size: 8 });
+    cell(page, font, bold, { x: totalX + totalLabelWidth, top, width: totalValueWidth, height: 22, text: `${record.currency.symbol} ${formatMoney(value)}`, header: index === totalRows.length - 1, align: "right", size: 8 });
     top -= 22;
   });
   if (!record.currency.isBase) {
     cell(page, font, bold, { x: totalX, top, width: totalLabelWidth, height: 22, text: "Equivalente en PEN", label: true, align: "right", size: 7 });
-    cell(page, font, bold, { x: totalX + totalLabelWidth, top, width: totalValueWidth, height: 22, text: `S/ ${totals.totalPen.toFixed(2)}`, align: "right", size: 8 });
+    cell(page, font, bold, { x: totalX + totalLabelWidth, top, width: totalValueWidth, height: 22, text: `S/ ${formatMoney(totals.totalPen)}`, align: "right", size: 8 });
     top -= 22;
   }
   top -= 12;

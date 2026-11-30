@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { ModuleHeadingIntro } from "@/components/common/module-heading-intro";
 import { ResponsiveTable as Table } from "@/components/common/responsive-table";
 import { TableSearch, matchesSearch } from "@/components/common/table-search";
+import { formatPercentage, formatQuantity, UNIT_COST_PRECISION } from "@/lib/format/number";
 import { quotationTotals } from "@/modules/quotations/domain/quotation-calculations";
 
 type Variant = { id: string; sku: string; product: { code: string; name: string }; size: { name: string }; color: { name: string }; secondaryColor?: { name: string }; inventoryItem: { unit: { symbol: string } } };
@@ -86,7 +87,7 @@ export function QuotationsWorkspace({ permissions }: { permissions: string[] }) 
   const lineColumns: ColumnsType<QuotationLine> = [
     { title: "SKU", width: 140, render: (_, line) => <strong>{line.productVariant.sku}</strong> },
     { title: "Producto", render: (_, line) => `${line.productVariant.product.name} · Talla ${line.productVariant.size.name} · ${[line.productVariant.color.name, line.productVariant.secondaryColor?.name].filter(Boolean).join(" / ")}` },
-    { title: "Cantidad", dataIndex: "quantity", width: 110, align: "right", render: (value) => new Decimal(value).toFixed(2) },
+    { title: "Cantidad", dataIndex: "quantity", width: 110, align: "right", render: (value) => formatQuantity(value) },
     { title: "Precio unit.", dataIndex: "unitPrice", width: 130, align: "right", render: (value) => `${selectedCurrency?.symbol ?? ""}${new Decimal(value).toFixed(2)}` },
     { title: "Importe", width: 130, align: "right", render: (_, line) => new Decimal(line.quantity).mul(line.unitPrice).toFixed(2) },
   ];
@@ -123,15 +124,15 @@ export function QuotationsWorkspace({ permissions }: { permissions: string[] }) 
           <Form.Item name="validUntil" label="Válida hasta" rules={[{ required: true }]}><DatePicker style={{ width: "100%" }} /></Form.Item>
           <Form.Item name="promisedAt" label="Fecha de entrega"><DatePicker style={{ width: "100%" }} /></Form.Item>
           <Form.Item name="currencyId" label="Moneda" rules={[{ required: true }]}><Select onChange={changeCurrency} options={options.data?.currencies.map((currency) => ({ value: currency.id, label: `${currency.code} · ${currency.name}` }))} /></Form.Item>
-          <Form.Item name="exchangeRate" label="Tipo de cambio" rules={[{ required: true }]}><InputNumber min={0.000001} precision={6} disabled={selectedCurrency?.isBase} style={{ width: "100%" }} /></Form.Item>
+          <Form.Item name="exchangeRate" label="Tipo de cambio" rules={[{ required: true }]}><InputNumber min={0.001} precision={UNIT_COST_PRECISION} disabled={selectedCurrency?.isBase} style={{ width: "100%" }} /></Form.Item>
           <Form.Item name="discountRate" label="Descuento (%)" rules={[{ required: true }]}><InputNumber min={0} max={100} precision={2} style={{ width: "100%" }} /></Form.Item>
         </div>
         <div className="purchase-form-grid"><Form.Item name="paymentTerms" label="Condiciones de pago"><Input.TextArea rows={2} /></Form.Item><Form.Item name="deliveryTerms" label="Condiciones de entrega"><Input.TextArea rows={2} /></Form.Item></div>
         <Form.Item name="notes" label="Observaciones"><Input.TextArea rows={2} /></Form.Item>
-        <Form.List name="lines">{(fields, { add, remove }) => <Space direction="vertical" style={{ width: "100%" }}><Typography.Title level={5}>Productos cotizados</Typography.Title>{fields.map((field, index) => <Card size="small" key={field.key} title={`Línea ${index + 1}`} extra={fields.length > 1 ? <Button type="link" danger onClick={() => remove(field.name)}>Quitar</Button> : null}><div className="purchase-form-grid"><Form.Item name={[field.name, "productVariantId"]} label="Variante" rules={[{ required: true }]}><Select showSearch optionFilterProp="label" options={options.data?.variants.map((variant) => ({ value: variant.id, label: `${variant.sku} · ${variant.product.name} · Talla ${variant.size.name} · ${[variant.color.name, variant.secondaryColor?.name].filter(Boolean).join(" / ")}` }))} /></Form.Item><Form.Item name={[field.name, "quantity"]} label="Cantidad" rules={[{ required: true }]}><InputNumber min={0.000001} precision={3} style={{ width: "100%" }} /></Form.Item><Form.Item name={[field.name, "unitPrice"]} label={`Precio unitario ${selectedCurrency?.code ?? ""}`} rules={[{ required: true }]}><InputNumber min={0} precision={4} style={{ width: "100%" }} /></Form.Item></div></Card>)}<Button block icon={<PlusOutlined />} onClick={() => add({ quantity: 1, unitPrice: 0 })}>Agregar producto</Button></Space>}</Form.List>
+        <Form.List name="lines">{(fields, { add, remove }) => <Space direction="vertical" style={{ width: "100%" }}><Typography.Title level={5}>Productos cotizados</Typography.Title>{fields.map((field, index) => <Card size="small" key={field.key} title={`Línea ${index + 1}`} extra={fields.length > 1 ? <Button type="link" danger onClick={() => remove(field.name)}>Quitar</Button> : null}><div className="purchase-form-grid"><Form.Item name={[field.name, "productVariantId"]} label="Variante" rules={[{ required: true }]}><Select showSearch optionFilterProp="label" options={options.data?.variants.map((variant) => ({ value: variant.id, label: `${variant.sku} · ${variant.product.name} · Talla ${variant.size.name} · ${[variant.color.name, variant.secondaryColor?.name].filter(Boolean).join(" / ")}` }))} /></Form.Item><Form.Item name={[field.name, "quantity"]} label="Cantidad" rules={[{ required: true }]}><InputNumber min={0.001} precision={3} style={{ width: "100%" }} /></Form.Item><Form.Item name={[field.name, "unitPrice"]} label={`Precio unitario ${selectedCurrency?.code ?? ""}`} rules={[{ required: true }]}><InputNumber min={0} precision={2} style={{ width: "100%" }} /></Form.Item></div></Card>)}<Button block icon={<PlusOutlined />} onClick={() => add({ quantity: 1, unitPrice: 0 })}>Agregar producto</Button></Space>}</Form.List>
         <Descriptions bordered size="small" column={{ xs: 1, sm: 2, md: 3 }} style={{ marginTop: 18 }} items={[
           { key: "subtotal", label: "Subtotal", children: `${selectedCurrency?.symbol ?? ""} ${preview.subtotal.toFixed(2)}` },
-          { key: "igv", label: `IGV (${new Decimal(options.data?.igvRate ?? 18).toFixed(2)} %)`, children: `${selectedCurrency?.symbol ?? ""} ${preview.tax.toFixed(2)}` },
+          { key: "igv", label: `IGV (${formatPercentage(options.data?.igvRate ?? 18)} %)`, children: `${selectedCurrency?.symbol ?? ""} ${preview.tax.toFixed(2)}` },
           { key: "total", label: "Total", children: <strong>{selectedCurrency?.symbol ?? ""} {preview.total.toFixed(2)}</strong> },
         ]} />
       </Form>

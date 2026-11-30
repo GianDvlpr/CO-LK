@@ -1,5 +1,6 @@
 import Decimal from "decimal.js";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { formatMoney, formatQuantity } from "@/lib/format/number";
 import { sanitizeWinAnsi } from "@/lib/pdf/winansi";
 
 const A5_LANDSCAPE: [number, number] = [595.28, 419.53];
@@ -82,7 +83,7 @@ export async function buildRecipePdf(recipe: RecipeDocumentData) {
   const half = width / 2;
   const labelWidth = 92;
   const yieldQuantity = new Decimal(String(version.yieldQuantity));
-  const yieldLabel = recipe.product ? `${yieldQuantity.toFixed(0)} pares` : `${yieldQuantity.toFixed(3)} ${recipe.outputItem?.unit.symbol ?? "und."}`;
+  const yieldLabel = recipe.product ? `${yieldQuantity.toFixed(0)} pares` : `${formatQuantity(yieldQuantity)} ${recipe.outputItem?.unit.symbol ?? "und."}`;
   const costSymbol = version.costCurrency === "USD" ? "$" : version.costCurrency === "PEN" || !version.costCurrency ? "S/" : `${version.costCurrency} `;
   const destination = recipe.product
     ? `Producción · ${recipe.product.code} · ${recipe.product.name}`
@@ -93,7 +94,7 @@ export async function buildRecipePdf(recipe: RecipeDocumentData) {
     ["Nombre", recipe.name, "Estado", statusLabels[recipe.status] ?? recipe.status],
     ["Destino", destination, "Rendimiento", yieldLabel],
     ["Versión", `${version.version} · ${version.isActive ? "activa" : "borrador"}`, "Fecha de emisión", limaDate.format(version.createdAt)],
-    ["Costo calculado", `${costSymbol} ${new Decimal(String(version.calculatedCost ?? 0)).toFixed(2)}`, "Costo manual", version.manualCost === null || version.manualCost === undefined ? "—" : `${costSymbol} ${new Decimal(String(version.manualCost)).toFixed(2)}`],
+    ["Costo calculado", `${costSymbol} ${formatMoney(String(version.calculatedCost ?? 0))}`, "Costo manual", version.manualCost === null || version.manualCost === undefined ? "—" : `${costSymbol} ${formatMoney(String(version.manualCost))}`],
   ];
   info.forEach(([leftLabel, leftValue, rightLabel, rightValue]) => {
     cell(page, font, bold, { x: margin, top, width: labelWidth, height: 14, text: leftLabel, label: true, size: 6 });
@@ -110,7 +111,7 @@ export async function buildRecipePdf(recipe: RecipeDocumentData) {
 
   const ingredients = version.ingredients;
   const drawIngredient = (ingredient: RecipeDocumentData["versions"][number]["ingredients"][number]) => {
-    const values = [ingredient.item.code, ingredient.item.name, new Decimal(String(ingredient.quantity)).toFixed(3), ingredient.item.unit.symbol];
+    const values = [ingredient.item.code, ingredient.item.name, formatQuantity(String(ingredient.quantity)), ingredient.item.unit.symbol];
     values.forEach((value, index) => {
       const x = margin + ingredientWidths.slice(0, index).reduce((sum, current) => sum + current, 0);
       cell(page, font, bold, { x, top, width: ingredientWidths[index], height: ingredientRowHeight, text: value, center: index >= 2, size: 6.2 });

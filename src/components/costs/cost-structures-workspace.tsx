@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { ModuleHeadingIntro } from "@/components/common/module-heading-intro";
 import { ResponsiveTable as Table } from "@/components/common/responsive-table";
 import { TableSearch, matchesSearch } from "@/components/common/table-search";
+import { formatQuantity } from "@/lib/format/number";
 
 type CostRow = {
   recipeId: string;
@@ -77,7 +78,7 @@ export function CostStructuresWorkspace({ canManage }: { canManage: boolean }) {
   const columns: ColumnsType<CostRow> = [
     { title: "Receta", width: 250, render: (_, row) => <><strong>{row.recipeCode}</strong><br /><span className="table-secondary">{row.recipeName} · v{row.version}</span></> },
     { title: "Producto / resultado", width: 260, render: (_, row) => <><strong>{row.destinationName}</strong><br /><span className="table-secondary">{row.destinationCode}</span></> },
-    { title: "Rendimiento", width: 130, align: "right", render: (_, row) => `${new Decimal(row.yieldQuantity).toFixed(3)} ${row.yieldUnit}` },
+    { title: "Rendimiento", width: 130, align: "right", render: (_, row) => `${formatQuantity(row.yieldQuantity)} ${row.yieldUnit}` },
     { title: "Materiales", width: 125, align: "right", render: (_, row) => money(row.materialCost) },
     { title: "Mano de obra", width: 135, align: "right", render: (_, row) => money(row.laborTariff) },
     { title: "Energía", width: 115, align: "right", render: (_, row) => money(row.energyTariff) },
@@ -100,7 +101,7 @@ export function CostStructuresWorkspace({ canManage }: { canManage: boolean }) {
       <Table rowKey="recipeVersionId" loading={costs.isLoading} columns={columns} dataSource={rows} scroll={{ x: 1700 }} pagination={{ pageSize: 8, pageSizeOptions: [8, 16, 32] }} locale={{ emptyText: <Empty description="Aún no hay recetas para costear" /> }} />
     </Card>
     <Modal className="compact-form-modal" title={`Tarifas · ${editing?.destinationName ?? "producto"}`} open={Boolean(editing)} onCancel={() => setEditing(undefined)} onOk={() => form.submit()} okText="Guardar tarifas" confirmLoading={save.isPending} width={760} destroyOnHidden>
-      <Typography.Paragraph type="secondary">Ingresa el importe en soles correspondiente al lote completo de {editing ? `${new Decimal(editing.yieldQuantity).toFixed(3)} ${editing.yieldUnit}` : "la receta"}. El costo de materiales se obtiene automáticamente del almacén.</Typography.Paragraph>
+      <Typography.Paragraph type="secondary">Ingresa el importe en soles correspondiente al lote completo de {editing ? `${formatQuantity(editing.yieldQuantity)} ${editing.yieldUnit}` : "la receta"}. El costo de materiales se obtiene automáticamente del almacén.</Typography.Paragraph>
       <Form form={form} layout="vertical" onFinish={(values) => save.mutate(values)} initialValues={{ laborTariff: 0, energyTariff: 0, waterTariff: 0, machineryCost: 0 }}>
         <div className="modal-form-grid modal-form-grid-2">
           <Form.Item name="laborTariff" label="Tarifa de mano de obra" rules={[{ required: true }]}><InputNumber min={0} precision={2} prefix="S/" style={{ width: "100%" }} /></Form.Item>

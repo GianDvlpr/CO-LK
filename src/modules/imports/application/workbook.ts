@@ -340,6 +340,20 @@ function resolveHeader(sheet: string, columns: string[], value: string) {
   return columns.find((column) => normalizeHeader(column) === normalized || normalizeHeader(friendlyLabel(sheet, column)) === normalized);
 }
 
+const integerColumns = new Set(["secuencia_recepcion", "linea_numero", "lote_linea_numero", "cantidad_presentaciones", "version"]);
+const quantityColumns = new Set(["contenido_por_presentacion", "cantidad_base", "stock_minimo", "stock_inicial", "rendimiento", "cantidad", "cantidad_componente"]);
+const unitCostColumns = new Set(["tipo_cambio_pen", "costo_unitario_pen", "precio_neto_unidad_base", "precio_unitario_con_igv", "precio_neto", "costo_total"]);
+const percentageColumns = new Set(["tasa_igv"]);
+const moneyColumns = new Set(["subtotal_neto", "igv", "total_linea", "costo_manual", "precio_venta", "precio_neto_unitario"]);
+
+function excelNumberFormat(column: string) {
+  if (integerColumns.has(column)) return "0";
+  if (quantityColumns.has(column) || unitCostColumns.has(column)) return "0.###";
+  if (percentageColumns.has(column)) return "0.##";
+  if (moneyColumns.has(column)) return "0.00";
+  return undefined;
+}
+
 export async function createWorkbook(module: ImportModule, data: WorkbookData = {}, options: WorkbookOptions = {}) {
   const spec = workbookSpecs[module];
   const fileKind = options.fileKind ?? (Object.keys(data).length ? "REPORT" : "TEMPLATE");
@@ -357,6 +371,7 @@ export async function createWorkbook(module: ImportModule, data: WorkbookData = 
     ["Modo al importar", fileKind === "REPORT" ? "SOLO_NUEVOS: los registros existentes se omiten y nunca se actualizan." : "Un código vacío crea un registro; un código existente actualiza el registro correspondiente."],
     ["Uso", "No cambie los nombres de las hojas ni los encabezados. Complete una fila por registro y conserve los códigos tal como aparecen en el sistema."],
     ["Carga", "El sistema valida estructura y campos obligatorios antes de permitir la confirmación."],
+    ["Decimales", "Cantidades físicas: hasta 3 decimales. Importes: 2 decimales. Costos unitarios y tipos de cambio: hasta 3. Porcentajes: hasta 2. No agregues símbolos de moneda en las celdas numéricas."],
     ["Estructura", "Cada módulo utiliza una sola hoja de datos. Cuando un documento, producto o receta ocupa varias filas, repite sus datos principales y utiliza la misma Referencia temporal."],
     ["Códigos automáticos", "La Referencia temporal enlaza las hojas del archivo y no se guarda como código. Deja vacío el código principal al crear: el sistema lo generará. Los reportes sí incluyen el código para reconocer registros existentes."],
     ["Concepto: Referencia temporal", "Es una etiqueta temporal creada por ti para unir una fila principal con sus filas de detalle en el mismo archivo. Repite el mismo valor en la columna Referencia correspondiente de la hoja de detalle. No se guarda como código oficial."],
@@ -427,6 +442,8 @@ export async function createWorkbook(module: ImportModule, data: WorkbookData = 
     header.font = { name: "Arial", size: 10, bold: true, color: { argb: "FFFFFFFF" } };
     header.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
     sheetSpec.columns.forEach((column, index) => {
+      const numberFormat = excelNumberFormat(column);
+      if (numberFormat) sheet.getColumn(index + 1).numFmt = numberFormat;
       const cell = header.getCell(index + 1);
       const condition = sheetSpec.required.includes(column) ? "Obligatorio" : "Opcional";
       cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: sheetSpec.required.includes(column) ? "FF173D32" : "FF52606D" } };

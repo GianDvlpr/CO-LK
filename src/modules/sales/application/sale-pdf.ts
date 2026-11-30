@@ -1,5 +1,6 @@
 import Decimal from "decimal.js";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { formatMoney, formatPercentage, formatQuantity, formatRate } from "@/lib/format/number";
 import { sanitizeWinAnsi } from "@/lib/pdf/winansi";
 import { paymentSummary, saleTotals } from "@/modules/sales/domain/sale-calculations";
 
@@ -61,7 +62,7 @@ export async function buildSalePdf(record: SalePdfData) {
     ["Fecha emisión", date.format(record.issueDate), "Vencimiento", record.dueDate ? date.format(record.dueDate) : "—"],
     ["Moneda", `${record.currency.code} (${record.currency.symbol})`, "Forma de pago", paymentLabels[record.paymentMethod] ?? record.paymentMethod],
     ["Estado", record.status, "Estado de pago", record.paymentStatus],
-    ["Dirección", record.customer.fiscalAddress ?? "—", "Tipo de cambio", new Decimal(String(record.exchangeRate)).toFixed(4)],
+    ["Dirección", record.customer.fiscalAddress ?? "—", "Tipo de cambio", formatRate(String(record.exchangeRate))],
   ];
   const half = width / 2;
   const labelWidth = 82;
@@ -81,7 +82,7 @@ export async function buildSalePdf(record: SalePdfData) {
   record.lines.forEach((line) => {
     if (top < 170) { nextPage(); tableHeader(); }
     const colors = [line.productVariant.color.name, line.productVariant.secondaryColor?.name].filter(Boolean).join(" / ");
-    const values = [line.productVariant.sku, `${line.productVariant.product.name} · Talla ${line.productVariant.size.name} · ${colors}`, new Decimal(String(line.quantity)).toFixed(2), `${record.currency.symbol} ${new Decimal(String(line.unitPrice)).toFixed(2)}`, `${record.currency.symbol} ${new Decimal(String(line.quantity)).mul(String(line.unitPrice)).toFixed(2)}`];
+    const values = [line.productVariant.sku, `${line.productVariant.product.name} · Talla ${line.productVariant.size.name} · ${colors}`, formatQuantity(String(line.quantity)), `${record.currency.symbol} ${formatMoney(String(line.unitPrice))}`, `${record.currency.symbol} ${formatMoney(new Decimal(String(line.quantity)).mul(String(line.unitPrice)))}`];
     columns.forEach((columnWidth, index) => cell(page, font, bold, { x: margin + columns.slice(0, index).reduce((sum, value) => sum + value, 0), top, width: columnWidth, height: 24, text: values[index], align: index >= 2 ? "right" : "left", size: 7 }));
     top -= 24;
   });
@@ -90,12 +91,12 @@ export async function buildSalePdf(record: SalePdfData) {
   const paid = paymentSummary(totals.total, record.payments.map((payment) => ({ amount: String(payment.amount) })));
   top -= 10;
   const totalX = margin + width - 210;
-  const totalRows = [["Importe bruto", totals.gross], [`Descuento (${new Decimal(String(record.discountRate)).toFixed(2)} %)`, totals.discount.neg()], ["Subtotal", totals.subtotal], [`IGV (${new Decimal(String(record.taxRate)).toFixed(2)} %)`, totals.tax], ["TOTAL", totals.total], ["Pagado", paid.paid], ["Saldo pendiente", paid.balance]] as const;
-  totalRows.forEach(([label, value], index) => { cell(page, font, bold, { x: totalX, top, width: 110, height: 22, text: label, label: true, align: "right", size: 7.5 }); cell(page, font, bold, { x: totalX + 110, top, width: 100, height: 22, text: `${record.currency.symbol} ${value.toFixed(2)}`, header: index === 4, align: "right", size: 8 }); top -= 22; });
+  const totalRows = [["Importe bruto", totals.gross], [`Descuento (${formatPercentage(String(record.discountRate))} %)`, totals.discount.neg()], ["Subtotal", totals.subtotal], [`IGV (${formatPercentage(String(record.taxRate))} %)`, totals.tax], ["TOTAL", totals.total], ["Pagado", paid.paid], ["Saldo pendiente", paid.balance]] as const;
+  totalRows.forEach(([label, value], index) => { cell(page, font, bold, { x: totalX, top, width: 110, height: 22, text: label, label: true, align: "right", size: 7.5 }); cell(page, font, bold, { x: totalX + 110, top, width: 100, height: 22, text: `${record.currency.symbol} ${formatMoney(value)}`, header: index === 4, align: "right", size: 8 }); top -= 22; });
   top -= 10;
   if (record.payments.length) {
     cell(page, font, bold, { x: margin, top, width, height: 20, text: "PAGOS REGISTRADOS", header: true, size: 8 }); top -= 20;
-    record.payments.forEach((payment) => { if (top < 70) nextPage(); const value = `${date.format(payment.paymentDate)} · ${paymentLabels[payment.method] ?? payment.method} · ${record.currency.symbol} ${new Decimal(String(payment.amount)).toFixed(2)}${payment.reference ? ` · Ref. ${payment.reference}` : ""}`; cell(page, font, bold, { x: margin, top, width, height: 22, text: value, size: 7.5 }); top -= 22; });
+    record.payments.forEach((payment) => { if (top < 70) nextPage(); const value = `${date.format(payment.paymentDate)} · ${paymentLabels[payment.method] ?? payment.method} · ${record.currency.symbol} ${formatMoney(String(payment.amount))}${payment.reference ? ` · Ref. ${payment.reference}` : ""}`; cell(page, font, bold, { x: margin, top, width, height: 22, text: value, size: 7.5 }); top -= 22; });
   }
   top -= 8;
   cell(page, font, bold, { x: margin, top, width: 100, height: 28, text: "Observaciones", label: true, size: 7 });

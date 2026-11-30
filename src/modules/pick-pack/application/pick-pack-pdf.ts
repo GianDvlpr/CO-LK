@@ -1,5 +1,6 @@
 import Decimal from "decimal.js";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { formatQuantity } from "@/lib/format/number";
 import { sanitizeWinAnsi } from "@/lib/pdf/winansi";
 
 const A5_LANDSCAPE: [number, number] = [595.28, 419.53];
@@ -178,8 +179,8 @@ export async function buildPickPackPdf(record: PickPackDocumentData) {
   top -= 14;
   if (record.packages.length) {
     record.packages.slice(0, 6).forEach((item) => {
-      const dimensions = item.length && item.width && item.height ? `${item.length} × ${item.width} × ${item.height}` : "—";
-      const values = [String(item.packageNumber), item.packageType ?? "—", item.weight === null || item.weight === undefined ? "—" : String(item.weight), dimensions, item.notes ?? ""];
+      const dimensions = item.length && item.width && item.height ? `${formatQuantity(String(item.length))} × ${formatQuantity(String(item.width))} × ${formatQuantity(String(item.height))}` : "—";
+      const values = [String(item.packageNumber), item.packageType ?? "—", item.weight === null || item.weight === undefined ? "—" : formatQuantity(String(item.weight)), dimensions, item.notes ?? ""];
       values.forEach((value, columnIndex) => {
         const x = margin + packageWidths.slice(0, columnIndex).reduce((sum, current) => sum + current, 0);
         cell(page, font, bold, { x, top, width: packageWidths[columnIndex], height: rowHeight, text: value, center: columnIndex === 0, size: 5.4 });

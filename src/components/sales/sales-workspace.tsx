@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { ModuleHeadingIntro } from "@/components/common/module-heading-intro";
 import { ResponsiveTable as Table } from "@/components/common/responsive-table";
 import { TableSearch, matchesSearch } from "@/components/common/table-search";
+import { formatPercentage, formatQuantity, UNIT_COST_PRECISION } from "@/lib/format/number";
 import { paymentSummary, saleTotals } from "@/modules/sales/domain/sale-calculations";
 
 type Variant = { id: string; sku: string; product: { code: string; name: string }; size: { name: string }; color: { name: string }; secondaryColor?: { name: string } | null };
@@ -111,7 +112,7 @@ export function SalesWorkspace({ permissions }: { permissions: string[] }) {
   const lineColumns: ColumnsType<SaleLine> = [
     { title: "SKU", width: 140, render: (_, line) => <strong>{line.productVariant.sku}</strong> },
     { title: "Producto", render: (_, line) => `${line.productVariant.product.name} · Talla ${line.productVariant.size.name} · ${[line.productVariant.color.name, line.productVariant.secondaryColor?.name].filter(Boolean).join(" / ")}` },
-    { title: "Cantidad", dataIndex: "quantity", width: 100, align: "right", render: (value) => new Decimal(value).toFixed(2) },
+    { title: "Cantidad", dataIndex: "quantity", width: 100, align: "right", render: (value) => formatQuantity(value) },
     { title: "P. unitario", dataIndex: "unitPrice", width: 125, align: "right", render: (value) => new Decimal(value).toFixed(2) },
     { title: "Importe", width: 125, align: "right", render: (_, line) => new Decimal(line.quantity).mul(line.unitPrice).toFixed(2) },
   ];
@@ -169,13 +170,13 @@ export function SalesWorkspace({ permissions }: { permissions: string[] }) {
           <Form.Item name="issueDate" label="Fecha de emisión" rules={[{ required: true }]}><DatePicker style={{ width: "100%" }} /></Form.Item>
           <Form.Item name="dueDate" label="Fecha de vencimiento"><DatePicker style={{ width: "100%" }} /></Form.Item>
           <Form.Item name="currencyId" label="Moneda" rules={[{ required: true }]}><Select onChange={changeCurrency} options={options.data?.currencies.map((currency) => ({ value: currency.id, label: `${currency.code} · ${currency.name}` }))} /></Form.Item>
-          <Form.Item name="exchangeRate" label="Tipo de cambio" rules={[{ required: true }]}><InputNumber min={0.000001} precision={6} disabled={selectedCurrency?.isBase} style={{ width: "100%" }} /></Form.Item>
+          <Form.Item name="exchangeRate" label="Tipo de cambio" rules={[{ required: true }]}><InputNumber min={0.001} precision={UNIT_COST_PRECISION} disabled={selectedCurrency?.isBase} style={{ width: "100%" }} /></Form.Item>
           <Form.Item name="discountRate" label="Descuento (%)" rules={[{ required: true }]}><InputNumber min={0} max={100} precision={2} style={{ width: "100%" }} /></Form.Item>
           <Form.Item name="paymentMethod" label="Forma de pago" rules={[{ required: true }]}><Select options={Object.entries(paymentLabels).map(([value, label]) => ({ value, label }))} /></Form.Item>
         </div>
         <Form.Item name="notes" label="Observaciones"><Input.TextArea rows={2} /></Form.Item>
-        <Form.List name="lines">{(fields) => <Space direction="vertical" style={{ width: "100%" }}><Typography.Title level={5}>Productos realmente despachados</Typography.Title>{fields.length ? fields.map((field) => <Card size="small" key={field.key}><div className="purchase-form-grid"><Form.Item name={[field.name, "label"]} label="Producto"><Input disabled /></Form.Item><Form.Item name={[field.name, "quantity"]} label="Cantidad despachada"><InputNumber disabled style={{ width: "100%" }} /></Form.Item><Form.Item name={[field.name, "unitPrice"]} label={`Precio unitario ${selectedCurrency?.code ?? ""}`} rules={[{ required: true }]}><InputNumber min={0} precision={4} style={{ width: "100%" }} /></Form.Item><Form.Item name={[field.name, "productVariantId"]} hidden><Input /></Form.Item></div></Card>) : <Alert type="info" showIcon message="Selecciona uno o más pedidos despachados para cargar sus productos." />}</Space>}</Form.List>
-        <Descriptions bordered size="small" column={{ xs: 1, sm: 2, md: 3 }} style={{ marginTop: 18 }} items={[{ key: "subtotal", label: "Subtotal", children: `${selectedCurrency?.symbol ?? ""} ${preview.subtotal.toFixed(2)}` }, { key: "igv", label: `IGV (${new Decimal(options.data?.igvRate ?? 18).toFixed(2)} %)`, children: `${selectedCurrency?.symbol ?? ""} ${preview.tax.toFixed(2)}` }, { key: "total", label: "Total", children: <strong>{selectedCurrency?.symbol ?? ""} {preview.total.toFixed(2)}</strong> }]} />
+        <Form.List name="lines">{(fields) => <Space direction="vertical" style={{ width: "100%" }}><Typography.Title level={5}>Productos realmente despachados</Typography.Title>{fields.length ? fields.map((field) => <Card size="small" key={field.key}><div className="purchase-form-grid"><Form.Item name={[field.name, "label"]} label="Producto"><Input disabled /></Form.Item><Form.Item name={[field.name, "quantity"]} label="Cantidad despachada"><InputNumber disabled precision={3} style={{ width: "100%" }} /></Form.Item><Form.Item name={[field.name, "unitPrice"]} label={`Precio unitario ${selectedCurrency?.code ?? ""}`} rules={[{ required: true }]}><InputNumber min={0} precision={2} style={{ width: "100%" }} /></Form.Item><Form.Item name={[field.name, "productVariantId"]} hidden><Input /></Form.Item></div></Card>) : <Alert type="info" showIcon message="Selecciona uno o más pedidos despachados para cargar sus productos." />}</Space>}</Form.List>
+        <Descriptions bordered size="small" column={{ xs: 1, sm: 2, md: 3 }} style={{ marginTop: 18 }} items={[{ key: "subtotal", label: "Subtotal", children: `${selectedCurrency?.symbol ?? ""} ${preview.subtotal.toFixed(2)}` }, { key: "igv", label: `IGV (${formatPercentage(options.data?.igvRate ?? 18)} %)`, children: `${selectedCurrency?.symbol ?? ""} ${preview.tax.toFixed(2)}` }, { key: "total", label: "Total", children: <strong>{selectedCurrency?.symbol ?? ""} {preview.total.toFixed(2)}</strong> }]} />
       </Form>
     </Modal>
     <Modal title={paying ? `Registrar pago de ${paying.number}` : "Registrar pago"} open={Boolean(paying)} onCancel={() => { setPaying(undefined); paymentForm.resetFields(); }} onOk={() => paymentForm.submit()} okText="Registrar pago" confirmLoading={addPayment.isPending} destroyOnHidden>

@@ -5,6 +5,7 @@ import { Alert, Form, Input, InputNumber, Modal, Segmented, Select } from "antd"
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { apiJson } from "./api";
+import { QUANTITY_PRECISION } from "@/lib/format/number";
 
 export type QuickItemType = "RAW_MATERIAL" | "INTERMEDIATE" | "WASTE";
 export type QuickCreatedItem = { id: string; code: string; name: string };
@@ -61,7 +62,7 @@ export function ItemQuickCreateModal({ open, defaultType, allowedTypes = ["RAW_M
         {allowedTypes.length > 1 ? <Form.Item name="type" label="Tipo" rules={[{ required: true }]}><Select options={allowedTypes.map((value) => ({ value, label: typeLabels[value] }))} /></Form.Item> : <Form.Item name="type" hidden><Input /></Form.Item>}
         <Form.Item name="unitId" label="Unidad" rules={[{ required: true }]}><Select showSearch optionFilterProp="label" options={options.data?.units.map((unit) => ({ value: unit.id, label: `${unit.code} · ${unit.name} (${unit.symbol})` }))} /></Form.Item>
         <Form.Item name="lotTrackingMode" label="Control por lote" rules={[{ required: true }]}><Select options={[{ value: "NONE", label: "No controla lote" }, { value: "OPTIONAL", label: "Lote opcional" }, { value: "REQUIRED", label: "Lote obligatorio" }]} /></Form.Item>
-        <Form.Item name="minimumStock" label="Stock mínimo" rules={[{ required: true }]}><InputNumber min={0} precision={6} style={{ width: "100%" }} /></Form.Item>
+        <Form.Item name="minimumStock" label="Stock mínimo" rules={[{ required: true }]}><InputNumber min={0} precision={QUANTITY_PRECISION} style={{ width: "100%" }} /></Form.Item>
         {requiresSupplier ? <Form.Item name="supplierId" label="Proveedor" rules={[{ required: true }]}><Select showSearch optionFilterProp="label" options={options.data?.suppliers.map((supplier) => ({ value: supplier.id, label: `${supplier.code} · ${supplier.name}` }))} /></Form.Item> : null}
         {requiresSupplier ? <Form.Item name="currencyId" label="Moneda" rules={[{ required: true }]}><Select showSearch optionFilterProp="label" options={options.data?.currencies.map((currency) => ({ value: currency.id, label: `${currency.code} · ${currency.symbol}` }))} /></Form.Item> : null}
         <Form.Item name="referenceTaxRate" hidden><Input /></Form.Item>

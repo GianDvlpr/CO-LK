@@ -12,6 +12,9 @@ Este documento resume el comportamiento que no debe cambiarse accidentalmente. A
 - Los cambios sensibles registran auditoría y, cuando deben notificarse, un evento outbox.
 - Pusher comunica cambios; PostgreSQL conserva el estado real.
 - Fechas operativas se muestran en español y contexto de Perú. Persistir instantes como `DateTime`; las fechas puras usan columnas `Date` cuando el modelo lo define.
+- Las cantidades físicas (kg, litros, unidades fraccionables, stock, rendimiento y merma) se ingresan y muestran con hasta 3 decimales, sin completar ceros innecesarios. Las cantidades discretas, como pares, presentaciones o turnos, son enteras.
+- Los importes monetarios y totales se muestran con 2 decimales. Los costos unitarios y tipos de cambio se muestran con hasta 3 decimales; porcentajes, con hasta 2.
+- La precisión visible no reduce la precisión almacenada ni la usada en cálculos: cantidades, costos, tasas, IGV y valorizaciones continúan operándose con `Decimal`. Una integración fiscal puede conservar internamente la precisión adicional exigida por su proveedor.
 
 ## 2. Usuarios, roles y sesiones
 
@@ -146,6 +149,8 @@ El kardex es inmutable. Correcciones contables deben realizarse mediante movimie
 - Cada variante crea y enlaza su ítem `FINISHED_PRODUCT` con stock cero.
 - Los productos terminados se crean desde Productos, no manualmente desde Almacén.
 - Un ítem `INTERMEDIATE` que también se vende puede publicarse como producto. La variante comercial debe apuntar al mismo `InventoryItem`: no se cambia su tipo, unidad ni código de almacén y no se duplica el stock.
+- Un producto o una variante solo se elimina físicamente cuando nunca tuvo recetas, stock, movimientos, pedidos, cotizaciones, ventas, producción ni otras referencias. Si ya tiene historial, debe inactivarse para conservar la trazabilidad.
+- Inactivar una variante también inactiva su ítem terminado vinculado. Al inactivar la última variante activa, el producto queda inactivo; reactivar una variante vuelve a activar el producto.
 
 ## 7. Recetas
 

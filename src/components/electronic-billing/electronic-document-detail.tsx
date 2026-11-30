@@ -45,7 +45,7 @@ function title(key: string) {
 function scalar(value: unknown) {
   if (value === null || value === undefined || value === "") return "—";
   if (typeof value === "boolean") return value ? "Sí" : "No";
-  if (typeof value === "number") return new Intl.NumberFormat("es-PE", { maximumFractionDigits: 4 }).format(value);
+  if (typeof value === "number") return new Intl.NumberFormat("es-PE", { maximumFractionDigits: 3 }).format(value);
   return String(value);
 }
 

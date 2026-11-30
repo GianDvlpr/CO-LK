@@ -15,6 +15,7 @@ import { TableSearch, matchesSearch } from "@/components/common/table-search";
 import { CreatableSelect } from "@/components/common/quick-create/creatable-select";
 import { ContactQuickCreateModal } from "@/components/common/quick-create/catalog-quick-create";
 import { ProductCreateModal } from "@/components/common/quick-create/product-create-modal";
+import { formatQuantity } from "@/lib/format/number";
 
 type Variant = { id: string; sku: string; product: { code: string; name: string }; size: { name: string }; color: { name: string }; inventoryItem: { unit: { symbol: string } } };
 type Options = { customers: { id: string; code: string; name: string; taxId?: string }[]; variants: Variant[] };
@@ -45,7 +46,7 @@ export function OrdersWorkspace({ permissions }: { permissions: string[] }) {
   const lineColumns: ColumnsType<Line> = [
     { title: "SKU", render: (_, row) => <strong>{row.productVariant.sku}</strong> },
     { title: "Producto", render: (_, row) => `${row.productVariant.product.name} · ${row.productVariant.size.name} · ${row.productVariant.color.name}` },
-    { title: "Cantidad", dataIndex: "quantity", align: "right", render: (value) => new Decimal(value).toFixed(2) },
+    { title: "Cantidad", dataIndex: "quantity", align: "right", render: (value) => formatQuantity(value) },
     { title: "Precio unit.", dataIndex: "unitPrice", align: "right", render: (value) => `S/ ${new Decimal(value).toFixed(2)}` },
     { title: "Importe", align: "right", render: (_, row) => `S/ ${new Decimal(row.quantity).mul(row.unitPrice).toFixed(2)}` },
   ];

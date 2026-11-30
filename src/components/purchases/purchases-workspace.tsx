@@ -17,6 +17,7 @@ import { PRESENTATION_TYPES } from "@/modules/purchases/domain/presentation-type
 import { CreatableSelect } from "@/components/common/quick-create/creatable-select";
 import { ContactQuickCreateModal, CurrencyQuickCreateModal, WarehouseQuickCreateModal } from "@/components/common/quick-create/catalog-quick-create";
 import { ItemQuickCreateModal } from "@/components/common/quick-create/item-quick-create";
+import { formatPercentage, formatQuantity, formatUnitCost, QUANTITY_PRECISION, UNIT_COST_PRECISION } from "@/lib/format/number";
 import { buildPurchaseRequestMessage, normalizeWhatsAppPhone } from "@/modules/purchases/domain/whatsapp-request";
 
 type PurchaseLine = { id: string; lineNumber: number; presentationType: string; presentationQty: string; contentPerUnit: string; receivedQuantity: string; pricePerBaseUnit: string; taxRate: string; total: string; item: { code: string; name: string; supplierProductCode?: string | null; unit: { symbol: string }; images: { secureUrl: string }[] }; lots: { lot: { supplierLot: string | null } }[] };
@@ -186,12 +187,12 @@ export function PurchasesWorkspace({ permissions, canCreate, canApprove, canReje
 
   const lineColumns: ColumnsType<PurchaseLine> = [
     { title: "Materia prima", width: 220, render: (_, row) => <><strong>{row.item.name}</strong><br /><Typography.Text type="secondary">{row.item.code}</Typography.Text></> },
-    { title: "Presentación", width: 190, render: (_, row) => `${new Decimal(row.presentationQty).toFixed(3)} ${row.presentationType.toLowerCase()} de ${new Decimal(row.contentPerUnit).toFixed(3)} ${row.item.unit.symbol}` },
-    { title: "Cantidad recibida", width: 145, align: "right", render: (_, row) => `${new Decimal(row.receivedQuantity).toFixed(3)} ${row.item.unit.symbol}` },
+    { title: "Presentación", width: 190, render: (_, row) => `${formatQuantity(row.presentationQty)} ${row.presentationType.toLowerCase()} de ${formatQuantity(row.contentPerUnit)} ${row.item.unit.symbol}` },
+    { title: "Cantidad recibida", width: 145, align: "right", render: (_, row) => `${formatQuantity(row.receivedQuantity)} ${row.item.unit.symbol}` },
     { title: "Lote proveedor", width: 140, render: (_, row) => row.lots.map((entry) => entry.lot.supplierLot).filter(Boolean).join(", ") || "—" },
-    { title: "Precio neto", width: 120, align: "right", render: (_, row) => new Decimal(row.pricePerBaseUnit).toFixed(4) },
-    { title: "IGV", width: 80, align: "right", render: (_, row) => `${new Decimal(row.taxRate).toFixed(2)}%` },
-    { title: "Precio con IGV", width: 130, align: "right", render: (_, row) => new Decimal(row.pricePerBaseUnit).mul(new Decimal(1).add(new Decimal(row.taxRate).div(100))).toFixed(4) },
+    { title: "Precio neto", width: 120, align: "right", render: (_, row) => formatUnitCost(row.pricePerBaseUnit) },
+    { title: "IGV", width: 80, align: "right", render: (_, row) => `${formatPercentage(row.taxRate)}%` },
+    { title: "Precio con IGV", width: 130, align: "right", render: (_, row) => formatUnitCost(new Decimal(row.pricePerBaseUnit).mul(new Decimal(1).add(new Decimal(row.taxRate).div(100)))) },
     { title: "Total final", width: 130, align: "right", render: (_, row) => new Decimal(row.total).toFixed(2) },
   ];
 
@@ -214,7 +215,7 @@ export function PurchasesWorkspace({ permissions, canCreate, canApprove, canReje
           <Form.Item name="documentNumber" label="Documento / guía" rules={[{ required: true }]}><Input /></Form.Item>
           <Form.Item name="warehouseId" label="Almacén" rules={[{ required: true }]}><CreatableSelect createLabel="Nuevo almacén" createDisabled={!permissions.includes("catalogs.manage")} onCreate={() => setQuickWarehouseOpen(true)} showSearch optionFilterProp="label" options={options.data?.warehouses.map((item) => ({ value: item.id, label: `${item.code} · ${item.name}` }))} /></Form.Item>
           <Form.Item name="currencyId" label="Moneda" rules={[{ required: true }]}><CreatableSelect createLabel="Nueva moneda" createDisabled={!permissions.includes("catalogs.manage")} onCreate={() => setQuickCurrencyOpen(true)} showSearch optionFilterProp="label" options={options.data?.currencies.map((item) => ({ value: item.id, label: `${item.code} · ${item.name}` }))} /></Form.Item>
-          <Form.Item name="exchangeRate" label="Tipo de cambio" tooltip="Valor en soles de una unidad de la moneda de la compra. Para PEN usa 1." rules={[{ required: true }]}><InputNumber min={0.000001} precision={6} style={{ width: "100%" }} /></Form.Item>
+          <Form.Item name="exchangeRate" label="Tipo de cambio" tooltip="Valor en soles de una unidad de la moneda de la compra. Para PEN usa 1." rules={[{ required: true }]}><InputNumber min={0.001} precision={UNIT_COST_PRECISION} style={{ width: "100%" }} /></Form.Item>
         </div>
         <Divider>Productos recibidos</Divider>
         <Form.List name="lines">
@@ -224,10 +225,10 @@ export function PurchasesWorkspace({ permissions, canCreate, canApprove, canReje
                 <Form.Item name={[field.name, "itemId"]} hidden rules={[{ required: true }]}><Input /></Form.Item>
                 <Form.Item label="Materia prima" required help={!selectedSupplierId ? "Selecciona primero un proveedor." : selectedItem(index) ? undefined : "Selecciona un material de la lista."}><Button block disabled={!selectedSupplierId} onClick={() => { setPickerLine(index); setPickerSearch(""); }} style={{ textAlign: "left" }}>{selectedItem(index) ? `${selectedItem(index)!.code} · ${selectedItem(index)!.name}` : selectedSupplierId ? "Seleccionar material…" : "Selecciona un proveedor"}</Button></Form.Item>
                 <Form.Item name={[field.name, "presentationType"]} label="Presentación" tooltip="Tipo de empaque recibido, por ejemplo SACO, BOTELLA o CILINDRO." rules={[{ required: true }]}><Select showSearch optionFilterProp="label" placeholder="Selecciona el empaque" options={PRESENTATION_TYPES.map((type) => ({ value: type, label: type }))} /></Form.Item>
-                <Form.Item name={[field.name, "presentationQuantity"]} label="Presentaciones" tooltip="Número de bultos o envases recibidos, por ejemplo 25 sacos." rules={[{ required: true }]}><InputNumber min={0.000001} style={{ width: "100%" }} placeholder="20" /></Form.Item>
-                <Form.Item name={[field.name, "contentPerUnit"]} label="Contenido" tooltip="Unidades base por presentación, por ejemplo 20 kg por saco." rules={[{ required: true }]}><InputNumber min={0.000001} style={{ width: "100%" }} placeholder="10" /></Form.Item>
-                <Form.Item label="Recibido" tooltip="Cantidad total en unidad base: presentaciones × contenido."><Input value={new Decimal(watchedLines[index]?.presentationQuantity ?? 0).mul(watchedLines[index]?.contentPerUnit ?? 0).toString()} disabled suffix={options.data?.items.find((item) => item.id === watchedLines[index]?.itemId)?.unit.symbol} /></Form.Item>
-                <Form.Item name={[field.name, "pricePerBaseUnit"]} label={watchedLines[index]?.taxRate === 0 ? "Precio total" : "Precio neto (sin IGV)"} tooltip={watchedLines[index]?.taxRate === 0 ? "Importe final por unidad base; no se agrega IGV." : "Precio sin IGV por unidad base."} rules={[{ required: true }]}><InputNumber min={0.000001} precision={6} style={{ width: "100%" }} /></Form.Item>
+                <Form.Item name={[field.name, "presentationQuantity"]} label="Presentaciones" tooltip="Número de bultos o envases recibidos, por ejemplo 25 sacos." rules={[{ required: true }]}><InputNumber min={1} precision={0} style={{ width: "100%" }} placeholder="20" /></Form.Item>
+                <Form.Item name={[field.name, "contentPerUnit"]} label="Contenido" tooltip="Unidades base por presentación, por ejemplo 20 kg por saco." rules={[{ required: true }]}><InputNumber min={0.001} precision={QUANTITY_PRECISION} style={{ width: "100%" }} placeholder="10" /></Form.Item>
+                <Form.Item label="Recibido" tooltip="Cantidad total en unidad base: presentaciones × contenido."><Input value={formatQuantity(new Decimal(watchedLines[index]?.presentationQuantity ?? 0).mul(watchedLines[index]?.contentPerUnit ?? 0))} disabled suffix={options.data?.items.find((item) => item.id === watchedLines[index]?.itemId)?.unit.symbol} /></Form.Item>
+                <Form.Item name={[field.name, "pricePerBaseUnit"]} label={watchedLines[index]?.taxRate === 0 ? "Precio total" : "Precio neto (sin IGV)"} tooltip={watchedLines[index]?.taxRate === 0 ? "Importe final por unidad base; no se agrega IGV." : "Precio sin IGV por unidad base."} rules={[{ required: true }]}><InputNumber min={0.001} precision={UNIT_COST_PRECISION} style={{ width: "100%" }} /></Form.Item>
                 <Form.Item name={[field.name, "taxRate"]} hidden><Input /></Form.Item>
                 <Form.Item label="IGV"><Segmented value={watchedLines[index]?.taxRate === 0 ? "EXCLUDED" : "INCLUDED"} onChange={(value) => form.setFieldValue(["lines", index, "taxRate"], value === "EXCLUDED" ? 0 : companyIgvRate)} options={[{ value: "INCLUDED", label: `Con IGV (${companyIgvRate} %)` }, { value: "EXCLUDED", label: "Sin IGV (0 %)" }]} /></Form.Item>
                 <Form.Item label="Precio final" tooltip="Total de la línea con IGV: cantidad base × precio."><Input value={lineFinal(index)} disabled prefix={currencySymbol} /></Form.Item>
@@ -261,9 +262,9 @@ export function PurchasesWorkspace({ permissions, canCreate, canApprove, canReje
           { title: "Código del proveedor", dataIndex: "supplierProductCode", width: 160, render: (value) => value || "—" },
           { title: "Proveedor", width: 190, render: (_, row) => row.supplier?.name ?? "—" },
           { title: "Unidad", width: 80, render: (_, row) => row.unit.symbol },
-          { title: "Precio neto ref.", width: 130, align: "right", render: (_, row) => row.referenceNetPrice ? new Decimal(row.referenceNetPrice).toFixed(4) : "—" },
-          { title: "IGV", width: 90, align: "right", render: (_, row) => `${new Decimal(row.referenceTaxRate ?? companyIgvRate).toFixed(2)}%` },
-          { title: "Costo total ref.", width: 130, align: "right", render: (_, row) => row.referenceNetPrice ? new Decimal(row.referenceNetPrice).mul(new Decimal(1).add(new Decimal(row.referenceTaxRate ?? companyIgvRate).div(100))).toFixed(4) : "—" },
+          { title: "Precio neto ref.", width: 130, align: "right", render: (_, row) => row.referenceNetPrice ? formatUnitCost(row.referenceNetPrice) : "—" },
+          { title: "IGV", width: 90, align: "right", render: (_, row) => `${formatPercentage(row.referenceTaxRate ?? companyIgvRate)}%` },
+          { title: "Costo total ref.", width: 130, align: "right", render: (_, row) => row.referenceNetPrice ? formatUnitCost(new Decimal(row.referenceNetPrice).mul(new Decimal(1).add(new Decimal(row.referenceTaxRate ?? companyIgvRate).div(100)))) : "—" },
         ]}
       />
     </Modal>

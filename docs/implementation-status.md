@@ -18,6 +18,7 @@ Actualizado: 30/11/2026.
 - Migración SQL inicial generada por el motor de Prisma.
 - Migración inicial aplicada en Neon y seed idempotente ejecutado para empresa, unidades, monedas, almacén, permisos, roles `SUPERADMIN`/`ADMIN` y sus cuentas iniciales.
 - Primera regla de dominio de Compras: presentación × contenido, subtotal, IGV y total con decimales exactos.
+- Criterio numérico uniforme en formularios, tablas, PDF y Excel: cantidades físicas con hasta 3 decimales, importes con 2, costos unitarios y tasas con hasta 3, sin ceros finales innecesarios y sin reducir la precisión interna de cálculo.
 - Caso de uso de creación de compra pendiente con validación de referencias, documentos duplicados, líneas y asignación de lotes.
 - Caso de uso de aprobación transaccional: bloqueo concurrente, costo con IGV convertido a PEN, saldo global y por lote, promedio ponderado móvil, kardex valorizado, auditoría y evento outbox.
 - Secuencia monotónica de contabilización y saldos con cantidad física, reservada, valor y costo promedio por ítem/almacén.
@@ -52,6 +53,7 @@ Actualizado: 30/11/2026.
 - Permiso `catalogs.manage` separado de la lectura y asignado a los roles administrativos iniciales.
 - Módulo operativo de Productos con modelos de calzado, tallas, colores y variantes SKU.
 - Cada variante de producto crea y enlaza transaccionalmente su ítem terminado de Almacén; el catálogo muestra stock consolidado y cantidad de recetas vinculadas.
+- Productos y variantes admiten eliminación física segura cuando nunca fueron usados; si existe historial, la API preserva el registro y exige inactivarlo. Las variantes pueden activarse o inactivarse individualmente con sincronización de su ítem terminado, auditoría y outbox.
 - Un insumo elaborado puede publicarse como producto vendible reutilizando su mismo ítem, unidad y stock; no se crea una existencia paralela.
 - Gestión operativa de imágenes de producto integrada con Cloudinary: carga JPEG/PNG/WebP de hasta 5 MB, validación de firma real, límite de 8 imágenes, portada automática y eliminación auditada.
 - Las imágenes conservan en PostgreSQL el identificador público, URL segura, archivo, MIME, tamaño, autor, orden y fecha; carga y eliminación requieren `products.image_manage` y aislamiento por empresa.

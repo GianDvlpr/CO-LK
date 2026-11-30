@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ModuleHeadingIntro } from "@/components/common/module-heading-intro";
 import { ResponsiveTable as Table } from "@/components/common/responsive-table";
+import { formatQuantity, formatUnitCost } from "@/lib/format/number";
 
 type Movement = { id: string; type: string; quantity: string; unitCost: string; movementValue: string; balanceAfter: string; valueAfter: string; averageCostAfter: string; referenceType: string; postingSequence: string; postedAt: string; item: { code: string; name: string; unit: { symbol: string } }; warehouse: { code: string; name: string }; lot: { lotCode: string } | null };
 type Options = { warehouses: { id: string; code: string; name: string }[]; items: { id: string; code: string; name: string; unit: { symbol: string } }[] };
@@ -30,12 +31,12 @@ export function KardexWorkspace() {
     { title: "Almacén", width: 160, render: (_, row) => `${row.warehouse.code} · ${row.warehouse.name}` },
     { title: "Movimiento", dataIndex: "type", width: 170, render: (value) => <Tag color={value.includes("OUT") || value.includes("CONSUMPTION") || value === "SALES_DISPATCH" ? "red" : "green"}>{movementLabel[value] ?? value}</Tag> },
     { title: "Lote", width: 120, render: (_, row) => row.lot?.lotCode ?? "—" },
-    { title: "Cantidad", width: 120, align: "right", render: (_, row) => `${new Decimal(row.quantity).toFixed(3)} ${row.item.unit.symbol}` },
-    { title: "Costo unit.", dataIndex: "unitCost", width: 120, align: "right", render: (value) => `S/ ${new Decimal(value).toFixed(4)}` },
+    { title: "Cantidad", width: 120, align: "right", render: (_, row) => `${formatQuantity(row.quantity)} ${row.item.unit.symbol}` },
+    { title: "Costo unit.", dataIndex: "unitCost", width: 120, align: "right", render: (value) => `S/ ${formatUnitCost(value)}` },
     { title: "Valor mov.", dataIndex: "movementValue", width: 130, align: "right", render: (value) => `S/ ${new Decimal(value).toFixed(2)}` },
-    { title: "Saldo", dataIndex: "balanceAfter", width: 120, align: "right", render: (value) => new Decimal(value).toFixed(3) },
+    { title: "Saldo", dataIndex: "balanceAfter", width: 120, align: "right", render: (value) => formatQuantity(value) },
     { title: "Valor saldo", dataIndex: "valueAfter", width: 130, align: "right", render: (value) => `S/ ${new Decimal(value).toFixed(2)}` },
-    { title: "Costo prom.", dataIndex: "averageCostAfter", width: 130, align: "right", render: (value) => `S/ ${new Decimal(value).toFixed(4)}` },
+    { title: "Costo prom.", dataIndex: "averageCostAfter", width: 130, align: "right", render: (value) => `S/ ${formatUnitCost(value)}` },
   ];
   return <>
     <div className="page-heading"><ModuleHeadingIntro title="Kardex valorizado" eyebrow="Trazabilidad" description="Movimientos inmutables ordenados por secuencia contable, con saldos y promedio ponderado." /><Space wrap className="module-actions"><Link href="/dashboard/inventory"><Button icon={<ArrowLeftOutlined />}>Volver al almacén</Button></Link><Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => movements.refetch()} /></Tooltip></Space></div>
