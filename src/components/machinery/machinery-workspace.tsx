@@ -40,6 +40,7 @@ import { toast } from "sonner";
 import { ModuleHeadingIntro } from "@/components/common/module-heading-intro";
 import { MachineParameterSheetsDrawer } from "@/components/machinery/machine-parameter-sheets";
 import { ResponsiveTable as Table } from "@/components/common/responsive-table";
+import { AdvancedFilterField, AdvancedFiltersDrawer } from "@/components/common/advanced-filters-drawer";
 
 type Maintenance = { id: string; type: string; performedAt: string; nextDueAt?: string; provider?: string; description: string; cost: string; downtimeHours: string; notes?: string };
 type Machine = { id: string; code: string; name: string; type: string; brand?: string; model?: string; serialNumber?: string; location?: string; status: string; purchaseDate?: string; notes?: string; maintenanceRecords: Maintenance[]; _count: { productionOrders: number } };
@@ -69,6 +70,7 @@ export function MachineryWorkspace({ permissions }: { permissions: string[] }) {
   const [historyMachine, setHistoryMachine] = useState<Machine>();
   const [parameterMachine, setParameterMachine] = useState<Machine>();
   const [search, setSearch] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [typeFilter, setTypeFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
@@ -178,7 +180,7 @@ export function MachineryWorkspace({ permissions }: { permissions: string[] }) {
   ];
 
   return <>
-    <div className="page-heading"><ModuleHeadingIntro title="Maquinaria" eyebrow="Mantenimiento" description="Registra prensas, inyectoras y otros equipos; controla mantenimientos, reparaciones, costos y próximas fechas." /><Space wrap className="module-actions"><Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => machines.refetch()} /></Tooltip></Space></div>
+    <div className="page-heading"><ModuleHeadingIntro title="Maquinaria" eyebrow="Mantenimiento" description="Registra prensas, inyectoras y otros equipos; controla mantenimientos, reparaciones, costos y próximas fechas." /><Space wrap className="module-actions"><AdvancedFiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} activeCount={[typeFilter, statusFilter].filter((value) => value !== "ALL").length} onClear={() => { updateFilter(setTypeFilter, "ALL"); updateFilter(setStatusFilter, "ALL"); }}><AdvancedFilterField label="Tipo de máquina"><Select value={typeFilter} onChange={(value) => updateFilter(setTypeFilter, value)} options={[{ value: "ALL", label: "Todos los tipos" }, { value: "PRESS", label: "Prensas" }, { value: "INJECTOR", label: "Inyectoras" }, { value: "OTHER", label: "Otros equipos" }]} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Estado"><Select value={statusFilter} onChange={(value) => updateFilter(setStatusFilter, value)} options={[{ value: "ALL", label: "Todos los estados" }, { value: "ACTIVE", label: "Operativas" }, { value: "MAINTENANCE", label: "En mantenimiento" }, { value: "OUT_OF_SERVICE", label: "Fuera de servicio" }]} style={{ width: "100%" }} /></AdvancedFilterField></AdvancedFiltersDrawer><Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => machines.refetch()} /></Tooltip></Space></div>
     <div className="machinery-overview" aria-label="Resumen de maquinaria">
       <div className="machinery-overview-counts">
         <span><strong>{items.length}</strong> registradas</span>
@@ -191,8 +193,6 @@ export function MachineryWorkspace({ permissions }: { permissions: string[] }) {
       {machines.error ? <Alert type="error" showIcon message={machines.error.message} style={{ marginBottom: 16 }} /> : null}
       <div className="machinery-toolbar">
         <Input allowClear prefix={<SearchOutlined />} placeholder="Buscar por código, nombre, marca o ubicación" value={search} onChange={(event) => updateFilter(setSearch, event.target.value)} />
-        <Select value={typeFilter} onChange={(value) => updateFilter(setTypeFilter, value)} options={[{ value: "ALL", label: "Todos los tipos" }, { value: "PRESS", label: "Prensas" }, { value: "INJECTOR", label: "Inyectoras" }, { value: "OTHER", label: "Otros equipos" }]} />
-        <Select value={statusFilter} onChange={(value) => updateFilter(setStatusFilter, value)} options={[{ value: "ALL", label: "Todos los estados" }, { value: "ACTIVE", label: "Operativas" }, { value: "MAINTENANCE", label: "En mantenimiento" }, { value: "OUT_OF_SERVICE", label: "Fuera de servicio" }]} />
         <Segmented value={viewMode} onChange={(value) => setViewMode(value as "cards" | "table")} options={[{ value: "cards", icon: <AppstoreOutlined />, label: "Tarjetas" }, { value: "table", icon: <BarsOutlined />, label: "Tabla" }]} />
       </div>
       {viewMode === "cards" ? <>

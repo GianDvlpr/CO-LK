@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { ModuleHeadingIntro } from "@/components/common/module-heading-intro";
 import { ResponsiveTable as Table } from "@/components/common/responsive-table";
 import { TableSearch, matchesSearch } from "@/components/common/table-search";
+import { AdvancedFilterField, AdvancedFiltersDrawer } from "@/components/common/advanced-filters-drawer";
 
 type PickLine = { id: string; requestedQuantity: string; pickedQuantity: string; packedQuantity: string; warehouseLocation?: string; lotCode?: string; incidentType?: string; incidentReason?: string; notes?: string; salesOrderLine: { productVariant: { sku: string; product: { code: string; name: string }; size: { name: string }; color: { name: string }; inventoryItem: { unit: { symbol: string } } } } };
 type Package = { id: string; packageNumber: number; packageType?: string; weight?: string; length?: string; width?: string; height?: string; notes?: string };
@@ -29,11 +30,15 @@ export function PickPackWorkspace({ permissions }: { permissions: string[] }) {
   const queryClient = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<string>();
+  const [priorityFilter, setPriorityFilter] = useState<PickPack["priority"]>();
+  const [warehouseFilter, setWarehouseFilter] = useState<string>();
   const [editing, setEditing] = useState<PickPack>();
   const [createForm] = Form.useForm<CreateForm>();
   const [editForm] = Form.useForm<EditForm>();
   const records = useQuery({ queryKey: ["pick-pack"], queryFn: () => api<{ items: PickPack[] }>("/api/v1/pick-pack") });
-  const filteredRecords = (records.data?.items ?? []).filter((record) => matchesSearch(search, record.number, record.carrier, record.salesOrder.number, record.salesOrder.customer.name, record.salesOrder.customer.code));
+  const filteredRecords = (records.data?.items ?? []).filter((record) => matchesSearch(search, record.number, record.carrier, record.salesOrder.number, record.salesOrder.customer.name, record.salesOrder.customer.code) && (!statusFilter || record.status === statusFilter) && (!priorityFilter || record.priority === priorityFilter) && (!warehouseFilter || record.warehouse.code === warehouseFilter));
   const options = useQuery({ queryKey: ["pick-pack-options"], queryFn: () => api<Options>("/api/v1/pick-pack/options") });
   const refresh = async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ["pick-pack"] }), queryClient.invalidateQueries({ queryKey: ["pick-pack-options"] }), queryClient.invalidateQueries({ queryKey: ["orders"] }), queryClient.invalidateQueries({ queryKey: ["inventory"] }), queryClient.invalidateQueries({ queryKey: ["kardex"] })]); };
   const create = useMutation({ mutationFn: (values: CreateForm) => api("/api/v1/pick-pack", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(values) }), onSuccess: async () => { toast.success("Orden de Pick & Pack generada."); setCreateOpen(false); createForm.resetFields(); await refresh(); }, onError: (error) => toast.error(error.message) });
@@ -58,7 +63,7 @@ export function PickPackWorkspace({ permissions }: { permissions: string[] }) {
   ];
 
   return <>
-    <div className="page-heading"><ModuleHeadingIntro title="Pick & Pack" eyebrow="Preparación y despacho" description="Controla la recolección, empaque, incidencias y salida final. Picking y packing no descuentan stock; el kardex se actualiza al despachar lo realmente empacado." /><Space wrap className="module-actions"><TableSearch value={search} onChange={setSearch} placeholder="Buscar número, pedido o cliente" /><Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => records.refetch()} /></Tooltip></Space></div>
+    <div className="page-heading"><ModuleHeadingIntro title="Pick & Pack" eyebrow="Preparación y despacho" description="Controla la recolección, empaque, incidencias y salida final. Picking y packing no descuentan stock; el kardex se actualiza al despachar lo realmente empacado." /><Space wrap className="module-actions"><TableSearch value={search} onChange={setSearch} placeholder="Buscar número, pedido o cliente" /><AdvancedFiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} activeCount={[statusFilter, priorityFilter, warehouseFilter].filter(Boolean).length} onClear={() => { setStatusFilter(undefined); setPriorityFilter(undefined); setWarehouseFilter(undefined); }}><AdvancedFilterField label="Estado"><Select allowClear placeholder="Todos los estados" value={statusFilter} onChange={setStatusFilter} options={Object.entries(statuses).map(([value, [label]]) => ({ value, label }))} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Prioridad"><Select allowClear placeholder="Todas las prioridades" value={priorityFilter} onChange={setPriorityFilter} options={[{ value: "NORMAL", label: "Normal" }, { value: "URGENT", label: "Urgente" }]} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Almacén"><Select allowClear showSearch optionFilterProp="label" placeholder="Todos los almacenes" value={warehouseFilter} onChange={setWarehouseFilter} options={Array.from(new Map((records.data?.items ?? []).map((record) => [record.warehouse.code, { value: record.warehouse.code, label: `${record.warehouse.code} · ${record.warehouse.name}` }])).values())} style={{ width: "100%" }} /></AdvancedFilterField></AdvancedFiltersDrawer><Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => records.refetch()} /></Tooltip></Space></div>
     <Card className="section-card" title="Órdenes de preparación" extra={permissions.includes("pick_pack.create") ? <Button type="primary" icon={<PlusOutlined />} onClick={() => { createForm.resetFields(); createForm.setFieldsValue({ priority: "NORMAL" }); setCreateOpen(true); }}>Generar Pick & Pack</Button> : null}>
       {records.error ? <Alert type="error" showIcon message={records.error.message} style={{ marginBottom: 16 }} /> : null}
       <Table rowKey="id" loading={records.isLoading} columns={columns} dataSource={filteredRecords} scroll={{ x: 1240 }} pagination={{ pageSize: 8, pageSizeOptions: [8, 16, 32] }} locale={{ emptyText: <Empty description="Aún no hay órdenes de preparación" /> }} />

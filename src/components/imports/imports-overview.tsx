@@ -11,6 +11,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { ModuleHeadingIntro } from "@/components/common/module-heading-intro";
 import { ImportIssueList, type ImportIssue } from "@/components/imports/import-issue-list";
+import { AdvancedFilterField, AdvancedFiltersDrawer } from "@/components/common/advanced-filters-drawer";
 
 const modules = [
   { key: "purchases", label: "Compras", sheets: "Compras y DetalleCompra" },
@@ -54,13 +55,17 @@ export function ImportsOverview({ permissions }: { permissions: string[] }) {
   const queryClient = useQueryClient();
   const [module, setModule] = useState<ModuleKey>("purchases");
   const [search, setSearch] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [moduleFilter, setModuleFilter] = useState<string>();
+  const [statusFilter, setStatusFilter] = useState<string>();
+  const [userFilter, setUserFilter] = useState<string>();
   const [file, setFile] = useState<File>();
   const [preview, setPreview] = useState<Preview>();
   const [confirmIssue, setConfirmIssue] = useState<ImportIssue>();
   const [reportPeriod, setReportPeriod] = useState<[Dayjs, Dayjs]>([dayjs().startOf("month"), dayjs()]);
   const reportQuery = `from=${reportPeriod[0].format("YYYY-MM-DD")}&to=${reportPeriod[1].format("YYYY-MM-DD")}`;
   const jobs = useQuery({ queryKey: ["imports"], queryFn: () => api<{ items: Job[] }>("/api/v1/imports") });
-  const filteredJobs = (jobs.data?.items ?? []).filter((job) => matchesSearch(search, job.fileName, job.module, statusLabel[job.status]?.[0], job.createdBy.name));
+  const filteredJobs = (jobs.data?.items ?? []).filter((job) => matchesSearch(search, job.fileName, job.module, statusLabel[job.status]?.[0], job.createdBy.name) && (!moduleFilter || job.module === moduleFilter) && (!statusFilter || job.status === statusFilter) && (!userFilter || job.createdBy.name === userFilter));
   const validate = useMutation({
     mutationFn: async () => { const body = new FormData(); body.append("file", file!); return api<Preview>(`/api/v1/imports/${module}/preview`, { method: "POST", body }); },
     onSuccess: async (result) => { setPreview(result); setConfirmIssue(undefined); toast[result.errors.length ? "warning" : "success"](result.errors.length ? "El archivo contiene errores por corregir." : "Archivo válido y listo para confirmación."); await queryClient.invalidateQueries({ queryKey: ["imports"] }); },
@@ -82,7 +87,7 @@ export function ImportsOverview({ permissions }: { permissions: string[] }) {
   ];
 
   return <>
-    <div className="page-heading"><ModuleHeadingIntro title="Importaciones y reportes" eyebrow="Excel v1.5" description="Descarga plantillas, exporta la información vigente y valida archivos antes de aplicar una carga masiva." /><Space wrap className="module-actions"><TableSearch value={search} onChange={setSearch} placeholder="Buscar archivo, módulo o estado" /><Tooltip title="Actualizar historial"><Button icon={<ReloadOutlined />} aria-label="Actualizar historial" onClick={() => jobs.refetch()} /></Tooltip></Space></div>
+    <div className="page-heading"><ModuleHeadingIntro title="Importaciones y reportes" eyebrow="Excel v1.5" description="Descarga plantillas, exporta la información vigente y valida archivos antes de aplicar una carga masiva." /><Space wrap className="module-actions"><TableSearch value={search} onChange={setSearch} placeholder="Buscar archivo, módulo o estado" /><AdvancedFiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} activeCount={[moduleFilter, statusFilter, userFilter].filter(Boolean).length} onClear={() => { setModuleFilter(undefined); setStatusFilter(undefined); setUserFilter(undefined); }}><AdvancedFilterField label="Módulo"><Select allowClear placeholder="Todos los módulos" value={moduleFilter} onChange={setModuleFilter} options={modules.map((item) => ({ value: item.key, label: item.label }))} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Estado"><Select allowClear placeholder="Todos los estados" value={statusFilter} onChange={setStatusFilter} options={Object.entries(statusLabel).map(([value, [label]]) => ({ value, label }))} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Usuario"><Select allowClear showSearch optionFilterProp="label" placeholder="Todos los usuarios" value={userFilter} onChange={setUserFilter} options={Array.from(new Set((jobs.data?.items ?? []).map((job) => job.createdBy.name))).map((name) => ({ value: name, label: name }))} style={{ width: "100%" }} /></AdvancedFilterField></AdvancedFiltersDrawer><Tooltip title="Actualizar historial"><Button icon={<ReloadOutlined />} aria-label="Actualizar historial" onClick={() => jobs.refetch()} /></Tooltip></Space></div>
     <Card className="section-card" style={{ marginBottom: 18 }} title="Periodo de los reportes">
       <Space direction="vertical" size="small">
         <RangePicker value={reportPeriod} format="DD/MM/YYYY" allowClear={false} onChange={(value) => { if (value?.[0] && value[1]) setReportPeriod([value[0], value[1]]); }} />

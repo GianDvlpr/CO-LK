@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { ModuleHeadingIntro } from "@/components/common/module-heading-intro";
 import { ResponsiveTable as Table } from "@/components/common/responsive-table";
 import { auditActionLabel, auditModuleLabel } from "@/modules/audit/domain/audit-catalog";
+import { AdvancedFilterField, AdvancedFiltersDrawer } from "@/components/common/advanced-filters-drawer";
 
 dayjs.locale("es");
 const { RangePicker } = DatePicker;
@@ -63,6 +64,7 @@ export function AuditWorkspace() {
   const [pageSize, setPageSize] = useState(8);
   const [selected, setSelected] = useState<AuditItem | null>(null);
   const [downloading, setDownloading] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const params = useMemo(() => {
     const value = new URLSearchParams({ page: String(page), pageSize: String(pageSize), search: deferredSearch });
@@ -105,6 +107,7 @@ export function AuditWorkspace() {
     <div className="page-heading">
       <ModuleHeadingIntro title="Auditoría" eyebrow="Seguridad" description="Trazabilidad de accesos, registros, cambios, eliminaciones, cargas, descargas y acciones operativas por usuario." />
       <Space wrap className="module-actions">
+        <AdvancedFiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} activeCount={[dates, module, action, userId].filter(Boolean).length} onClear={() => { setDates(null); setModule(undefined); setAction(undefined); setUserId(undefined); resetPage(); }}><AdvancedFilterField label="Período"><RangePicker value={dates} onChange={(value) => { setDates(value); resetPage(); }} format="DD/MM/YYYY" allowClear style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Usuario"><Select allowClear showSearch optionFilterProp="label" value={userId} placeholder="Todos los usuarios" onChange={(value) => { setUserId(value); resetPage(); }} options={(audit.data?.facets.users ?? []).map((item) => ({ value: item.id, label: `${item.name} (@${item.username})` }))} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Módulo"><Select allowClear showSearch optionFilterProp="label" value={module} placeholder="Todos los módulos" onChange={(value) => { setModule(value); resetPage(); }} options={(audit.data?.facets.modules ?? []).map((item) => ({ value: item.value, label: `${item.label} (${item.count})` }))} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Acción"><Select allowClear showSearch optionFilterProp="label" value={action} placeholder="Todas las acciones" onChange={(value) => { setAction(value); resetPage(); }} options={(audit.data?.facets.actions ?? []).map((item) => ({ value: item.value, label: `${item.label} (${item.count})` }))} style={{ width: "100%" }} /></AdvancedFilterField></AdvancedFiltersDrawer>
         <Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" loading={audit.isFetching} onClick={() => audit.refetch()} /></Tooltip>
         <Button type="primary" icon={<DownloadOutlined />} loading={downloading} onClick={download}>Descargar Excel</Button>
       </Space>
@@ -116,10 +119,6 @@ export function AuditWorkspace() {
     </div>
     <Card className="section-card" title="Actividad de usuarios">
       <div className="audit-toolbar">
-        <RangePicker value={dates} onChange={(value) => { setDates(value); resetPage(); }} format="DD/MM/YYYY" allowClear />
-        <Select allowClear showSearch optionFilterProp="label" value={userId} placeholder="Todos los usuarios" onChange={(value) => { setUserId(value); resetPage(); }} options={(audit.data?.facets.users ?? []).map((item) => ({ value: item.id, label: `${item.name} (@${item.username})` }))} />
-        <Select allowClear showSearch optionFilterProp="label" value={module} placeholder="Todos los módulos" onChange={(value) => { setModule(value); resetPage(); }} options={(audit.data?.facets.modules ?? []).map((item) => ({ value: item.value, label: `${item.label} (${item.count})` }))} />
-        <Select allowClear showSearch optionFilterProp="label" value={action} placeholder="Todas las acciones" onChange={(value) => { setAction(value); resetPage(); }} options={(audit.data?.facets.actions ?? []).map((item) => ({ value: item.value, label: `${item.label} (${item.count})` }))} />
         <Input allowClear prefix={<SearchOutlined />} value={search} onChange={(event) => { setSearch(event.target.value); resetPage(); }} placeholder="Buscar registro, ruta, IP o usuario" />
       </div>
       {audit.error ? <Alert type="error" showIcon message={audit.error.message} style={{ marginBottom: 16 }} /> : null}

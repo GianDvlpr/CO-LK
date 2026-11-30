@@ -72,7 +72,6 @@ const moduleIcons: Record<string, React.ReactNode> = {
   orders: <TagsOutlined />,
   sales: <DollarOutlined />,
   "electronic-billing": <FileProtectOutlined />,
-  "ai-assistant": <RobotOutlined />,
   "pick-pack": <InboxOutlined />,
   calendar: <CalendarOutlined />,
   whiteboard: <HighlightOutlined />,

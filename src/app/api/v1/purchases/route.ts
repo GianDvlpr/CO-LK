@@ -9,6 +9,7 @@ import { createPurchase } from "@/modules/purchases/application/create-purchase"
 import { PurchaseApplicationError } from "@/modules/purchases/application/purchase-errors";
 
 const decimal = z.union([z.string().min(1), z.number()]);
+const purchaseStatuses = ["DRAFT", "PENDING", "APPROVED", "REJECTED", "CANCELLED"] as const;
 const createSchema = z.object({
   supplierId: z.uuid(), warehouseId: z.uuid(), currencyId: z.uuid(),
   receptionDate: z.coerce.date(), documentNumber: z.string().trim().min(1).max(100),
@@ -43,8 +44,18 @@ export async function GET(request: Request) {
     const page = Math.max(1, Number(url.searchParams.get("page") ?? 1));
     const pageSize = Math.min(100, Math.max(1, Number(url.searchParams.get("pageSize") ?? 20)));
     const search = (url.searchParams.get("search") ?? "").trim();
-    const where = {
+    const status = (url.searchParams.get("status") ?? "").trim();
+    const purchaseStatus = purchaseStatuses.find((value) => value === status);
+    const supplierId = (url.searchParams.get("supplierId") ?? "").trim();
+    const currencyId = (url.searchParams.get("currencyId") ?? "").trim();
+    const from = url.searchParams.get("from");
+    const to = url.searchParams.get("to");
+    const where: Prisma.PurchaseWhereInput = {
       companyId: user.companyId,
+      ...(purchaseStatus ? { status: purchaseStatus } : {}),
+      ...(supplierId ? { supplierId } : {}),
+      ...(currencyId ? { currencyId } : {}),
+      ...(from || to ? { receptionDate: { ...(from ? { gte: new Date(`${from}T00:00:00.000Z`) } : {}), ...(to ? { lte: new Date(`${to}T23:59:59.999Z`) } : {}) } } : {}),
       ...(search ? { OR: [
         { code: { contains: search, mode: "insensitive" as const } },
         { documentNumber: { contains: search, mode: "insensitive" as const } },
@@ -52,14 +63,16 @@ export async function GET(request: Request) {
         { supplier: { code: { contains: search, mode: "insensitive" as const } } },
       ] } : {}),
     };
-    const [items, total] = await prisma.$transaction([
+    const [items, total, suppliers, currencies] = await prisma.$transaction([
       prisma.purchase.findMany({
         where, skip: (page - 1) * pageSize, take: pageSize, orderBy: { createdAt: "desc" },
-        include: { supplier: { select: { code: true, name: true, phone: true } }, currency: { select: { code: true } }, lines: { orderBy: { lineNumber: "asc" }, include: { item: { select: { code: true, name: true, supplierProductCode: true, unit: { select: { symbol: true } }, images: { orderBy: { sortOrder: "asc" }, take: 1, select: { secureUrl: true } } } }, lots: { include: { lot: { select: { supplierLot: true } } } } } }, _count: { select: { lines: true } } },
+        include: { supplier: { select: { id: true, code: true, name: true, phone: true } }, currency: { select: { id: true, code: true, name: true } }, lines: { orderBy: { lineNumber: "asc" }, include: { item: { select: { code: true, name: true, supplierProductCode: true, unit: { select: { symbol: true } }, images: { orderBy: { sortOrder: "asc" }, take: 1, select: { secureUrl: true } } } }, lots: { include: { lot: { select: { supplierLot: true } } } } } }, _count: { select: { lines: true } } },
       }),
       prisma.purchase.count({ where }),
+      prisma.supplier.findMany({ where: { companyId: user.companyId, active: true }, orderBy: { name: "asc" }, select: { id: true, code: true, name: true } }),
+      prisma.currency.findMany({ where: { companyId: user.companyId }, orderBy: { code: "asc" }, select: { id: true, code: true, name: true } }),
     ]);
-    return apiSuccess({ items, page, pageSize, total });
+    return apiSuccess({ items, page, pageSize, total, facets: { suppliers, currencies } });
   } catch (error) {
     const response = knownError(error);
     if (response) return response;

@@ -17,6 +17,7 @@ import { FiscalAttentionInbox } from "@/components/electronic-billing/fiscal-att
 import { FiscalDashboard } from "@/components/electronic-billing/fiscal-dashboard";
 import { FiscalReferenceCatalogs } from "@/components/electronic-billing/fiscal-reference-catalogs";
 import { FiscalReports } from "@/components/electronic-billing/fiscal-reports";
+import { AdvancedFilterField, AdvancedFiltersDrawer } from "@/components/common/advanced-filters-drawer";
 
 type Kind = ElectronicDocumentKind;
 type Document = { id: string; kind: Kind | "INVOICE" | "RECEIPT"; status: string; remoteId?: string; number?: string; series?: string; correlativo?: string; remoteStatus?: string; sunatCode?: string; sunatDescription?: string; lastError?: string; ticket?: string; createdAt: string; submittedAt?: string; sale?: { number: string; customer: { name: string } } | null; createdBy: { name: string; username: string } };
@@ -77,6 +78,10 @@ export function ElectronicBillingWorkspace({ permissions, isSuperadmin }: { perm
   const [operationKey, setOperationKey] = useState("");
   const [search, setSearch] = useState("");
   const [view, setView] = useState<View>("ALL");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<string>();
+  const [kindFilter, setKindFilter] = useState<string>();
+  const [creatorFilter, setCreatorFilter] = useState<string>();
   const [detailId, setDetailId] = useState<string>();
   const [exportOpen, setExportOpen] = useState(false);
   const [exportRange, setExportRange] = useState<[dayjs.Dayjs, dayjs.Dayjs] | null>(null);
@@ -89,8 +94,8 @@ export function ElectronicBillingWorkspace({ permissions, isSuperadmin }: { perm
       || (view === "ATTENTION" && ["PENDING", "REJECTED", "ERROR"].includes(item.status))
       || (view === "CANCELLATIONS" && ["VOIDED_DOCUMENT", "REVERSION"].includes(item.kind))
       || (view === "SUMMARIES" && item.kind === "DAILY_SUMMARY");
-    return inView && matchesSearch(search, labels[item.kind], item.number, item.series, item.correlativo, item.remoteStatus, item.sunatDescription, item.sale?.number, item.sale?.customer.name);
-  }), [records.data, search, view]);
+    return inView && matchesSearch(search, labels[item.kind], item.number, item.series, item.correlativo, item.remoteStatus, item.sunatDescription, item.sale?.number, item.sale?.customer.name) && (!statusFilter || item.status === statusFilter) && (!kindFilter || item.kind === kindFilter) && (!creatorFilter || item.createdBy.username === creatorFilter);
+  }), [creatorFilter, kindFilter, records.data, search, statusFilter, view]);
   const create = useMutation({
     mutationFn: (values: FormValue) => {
       const { kind, ...fields } = values;
@@ -187,7 +192,7 @@ export function ElectronicBillingWorkspace({ permissions, isSuperadmin }: { perm
   const selectedSeriesType = seriesTypeByKind[selectedKind];
   const selectedSeriesMissing = Boolean(configuration?.enabled && selectedSeriesType && !availableForSelected.length);
   return <>
-    <div className="page-heading"><ModuleHeadingIntro title="Comprobantes SUNAT" eyebrow="Facturación electrónica" description="Emite, sincroniza y administra documentos, pagos, catálogos y alertas fiscales desde LKINNOVA." /><Space wrap className="module-actions"><TableSearch value={search} onChange={setSearch} placeholder="Buscar documento, estado o cliente" /><Button icon={<DownloadOutlined />} onClick={() => setExportOpen(true)}>Exportar ZIP</Button><Button icon={<CloudSyncOutlined />} loading={synchronize.isPending} disabled={!permissions.includes("sales.issue")} onClick={() => synchronize.mutate()}>Sincronizar API</Button><Tooltip title="Actualizar vista y series"><Button icon={<ReloadOutlined />} loading={records.isFetching} onClick={() => records.refetch()} /></Tooltip></Space></div>
+    <div className="page-heading"><ModuleHeadingIntro title="Comprobantes SUNAT" eyebrow="Facturación electrónica" description="Emite, sincroniza y administra documentos, pagos, catálogos y alertas fiscales desde LKINNOVA." /><Space wrap className="module-actions"><TableSearch value={search} onChange={setSearch} placeholder="Buscar documento, estado o cliente" /><AdvancedFiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} activeCount={[statusFilter, kindFilter, creatorFilter].filter(Boolean).length} onClear={() => { setStatusFilter(undefined); setKindFilter(undefined); setCreatorFilter(undefined); }}><AdvancedFilterField label="Estado"><Select allowClear placeholder="Todos los estados" value={statusFilter} onChange={setStatusFilter} options={Object.entries(statuses).map(([value, [label]]) => ({ value, label }))} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Tipo de documento"><Select allowClear showSearch optionFilterProp="label" placeholder="Todos los tipos" value={kindFilter} onChange={setKindFilter} options={Object.entries(labels).map(([value, label]) => ({ value, label }))} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Creado por"><Select allowClear showSearch optionFilterProp="label" placeholder="Todos los usuarios" value={creatorFilter} onChange={setCreatorFilter} options={Array.from(new Map((records.data?.items ?? []).map((item) => [item.createdBy.username, { value: item.createdBy.username, label: `${item.createdBy.name} (@${item.createdBy.username})` }])).values())} style={{ width: "100%" }} /></AdvancedFilterField></AdvancedFiltersDrawer><Button icon={<DownloadOutlined />} onClick={() => setExportOpen(true)}>Exportar ZIP</Button><Button icon={<CloudSyncOutlined />} loading={synchronize.isPending} disabled={!permissions.includes("sales.issue")} onClick={() => synchronize.mutate()}>Sincronizar API</Button><Tooltip title="Actualizar vista y series"><Button icon={<ReloadOutlined />} loading={records.isFetching} onClick={() => records.refetch()} /></Tooltip></Space></div>
     {!configuration?.enabled && !records.isLoading ? <Alert type="warning" showIcon message="La facturación electrónica aún no está configurada para esta empresa." description="Configura la URL, credenciales y RUC en el servidor. Las credenciales nunca se envían al navegador." style={{ marginBottom: 16 }} /> : null}
     {configuration?.seriesError ? <Alert type="warning" showIcon message="No se pudieron sincronizar las series con la plataforma SUNAT." description={configuration.seriesError} style={{ marginBottom: 16 }} action={<Button size="small" onClick={() => records.refetch()}>Reintentar</Button>} /> : null}
     <Tabs defaultActiveKey="dashboard" items={[

@@ -13,6 +13,7 @@ import { ResponsiveTable as Table } from "@/components/common/responsive-table";
 import { TableSearch, matchesSearch } from "@/components/common/table-search";
 import { formatPercentage, formatQuantity, UNIT_COST_PRECISION } from "@/lib/format/number";
 import { quotationTotals } from "@/modules/quotations/domain/quotation-calculations";
+import { AdvancedFilterField, AdvancedFiltersDrawer } from "@/components/common/advanced-filters-drawer";
 
 type Variant = { id: string; sku: string; product: { code: string; name: string }; size: { name: string }; color: { name: string }; secondaryColor?: { name: string }; inventoryItem: { unit: { symbol: string } } };
 type Currency = { id: string; code: string; name: string; symbol: string; isBase: boolean; exchangeRates: { rate: string; rateDate: string }[] };
@@ -41,6 +42,10 @@ export function QuotationsWorkspace({ permissions }: { permissions: string[] }) 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Quotation>();
   const [search, setSearch] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<string>();
+  const [customerFilter, setCustomerFilter] = useState<string>();
+  const [currencyFilter, setCurrencyFilter] = useState<string>();
   const [form] = Form.useForm<QuotationForm>();
   const records = useQuery({ queryKey: ["quotations"], queryFn: () => api<{ items: Quotation[] }>("/api/v1/quotations") });
   const options = useQuery({ queryKey: ["quotation-options"], queryFn: () => api<Options>("/api/v1/quotations/options") });
@@ -49,7 +54,7 @@ export function QuotationsWorkspace({ permissions }: { permissions: string[] }) 
   const currencyId = Form.useWatch("currencyId", form);
   const selectedCurrency = options.data?.currencies.find((currency) => currency.id === currencyId);
   const preview = quotationTotals(lines.map((line) => ({ quantity: line?.quantity ?? 0, unitPrice: line?.unitPrice ?? 0 })), discountRate, options.data?.igvRate ?? 18, Form.useWatch("exchangeRate", form) ?? 1);
-  const filtered = (records.data?.items ?? []).filter((quotation) => matchesSearch(search, quotation.number, quotation.customer.name, quotation.customer.code, quotation.salesOrder?.number));
+  const filtered = (records.data?.items ?? []).filter((quotation) => matchesSearch(search, quotation.number, quotation.customer.name, quotation.customer.code, quotation.salesOrder?.number) && (!statusFilter || quotation.status === statusFilter) && (!customerFilter || quotation.customer.id === customerFilter) && (!currencyFilter || quotation.currency.id === currencyFilter));
 
   const refresh = async () => Promise.all([
     queryClient.invalidateQueries({ queryKey: ["quotations"] }),
@@ -110,7 +115,7 @@ export function QuotationsWorkspace({ permissions }: { permissions: string[] }) 
   ];
 
   return <>
-    <div className="page-heading"><ModuleHeadingIntro title="Cotizaciones" eyebrow="Ventas" description="Prepara propuestas comerciales sin afectar stock y convierte las aprobadas en pedidos." /><Space wrap className="module-actions"><TableSearch value={search} onChange={setSearch} placeholder="Buscar cotización, cliente o pedido" /><Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => records.refetch()} /></Tooltip></Space></div>
+    <div className="page-heading"><ModuleHeadingIntro title="Cotizaciones" eyebrow="Ventas" description="Prepara propuestas comerciales sin afectar stock y convierte las aprobadas en pedidos." /><Space wrap className="module-actions"><TableSearch value={search} onChange={setSearch} placeholder="Buscar cotización, cliente o pedido" /><AdvancedFiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} activeCount={[statusFilter, customerFilter, currencyFilter].filter(Boolean).length} onClear={() => { setStatusFilter(undefined); setCustomerFilter(undefined); setCurrencyFilter(undefined); }}><AdvancedFilterField label="Estado"><Select allowClear placeholder="Todos los estados" value={statusFilter} onChange={setStatusFilter} options={Object.entries(statuses).map(([value, [label]]) => ({ value, label }))} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Cliente"><Select allowClear showSearch optionFilterProp="label" placeholder="Todos los clientes" value={customerFilter} onChange={setCustomerFilter} options={options.data?.customers.map((customer) => ({ value: customer.id, label: `${customer.code} · ${customer.name}` }))} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Moneda"><Select allowClear placeholder="Todas las monedas" value={currencyFilter} onChange={setCurrencyFilter} options={options.data?.currencies.map((currency) => ({ value: currency.id, label: `${currency.code} · ${currency.name}` }))} style={{ width: "100%" }} /></AdvancedFilterField></AdvancedFiltersDrawer><Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => records.refetch()} /></Tooltip></Space></div>
     <Card className="section-card" title="Cotizaciones comerciales" extra={permissions.includes("quotations.create") ? <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>Nueva cotización</Button> : null}>
       {records.error ? <Alert type="error" showIcon message={records.error.message} style={{ marginBottom: 16 }} /> : null}
       <Table rowKey="id" loading={records.isLoading} columns={columns} dataSource={filtered} expandable={{ expandedRowRender: (row) => <Table rowKey="id" size="small" sticky={false} pagination={false} columns={lineColumns.map((column) => column.title === "Precio unit." ? { ...column, render: (value: string) => `${row.currency.symbol} ${new Decimal(value).toFixed(2)}` } : column)} dataSource={row.lines} /> }} scroll={{ x: 1400 }} pagination={{ pageSize: 8, pageSizeOptions: [8, 16, 32] }} locale={{ emptyText: <Empty description="Aún no hay cotizaciones registradas" /> }} />

@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { ModuleHeadingIntro } from "@/components/common/module-heading-intro";
 import { ResponsiveTable as Table } from "@/components/common/responsive-table";
 import { describeUserAgent, type SessionEndReasonValue } from "@/modules/auth/application/session-monitoring";
+import { AdvancedFilterField, AdvancedFiltersDrawer } from "@/components/common/advanced-filters-drawer";
 
 dayjs.extend(relativeTime);
 dayjs.locale("es");
@@ -72,6 +73,7 @@ function exactDate(value: string) {
 export function SessionsWorkspace({ canRevoke }: { canRevoke: boolean }) {
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<"all" | "active" | "closed">("all");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search.trim());
   const [page, setPage] = useState(1);
@@ -153,7 +155,7 @@ export function SessionsWorkspace({ canRevoke }: { canRevoke: boolean }) {
   return <>
     <div className="page-heading">
       <ModuleHeadingIntro title="Sesiones" eyebrow="Seguridad" description="Consulta accesos, duración, IP aproximada, dispositivo y cierres. La última actividad se actualiza como máximo cada dos minutos." />
-      <Space wrap className="module-actions"><Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" loading={sessions.isFetching} onClick={() => sessions.refetch()} /></Tooltip></Space>
+      <Space wrap className="module-actions"><AdvancedFiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} activeCount={status === "all" ? 0 : 1} onClear={() => { setStatus("all"); setPage(1); }}><AdvancedFilterField label="Estado"><Select value={status} onChange={(value) => { setStatus(value); setPage(1); }} options={[{ value: "all", label: "Todas las sesiones" }, { value: "active", label: "Solo activas" }, { value: "closed", label: "Solo cerradas" }]} style={{ width: "100%" }} /></AdvancedFilterField></AdvancedFiltersDrawer><Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" loading={sessions.isFetching} onClick={() => sessions.refetch()} /></Tooltip></Space>
     </div>
     <div className="session-overview" aria-label="Resumen de sesiones">
       <span><strong>{summary?.active ?? 0}</strong> activas</span>
@@ -164,7 +166,6 @@ export function SessionsWorkspace({ canRevoke }: { canRevoke: boolean }) {
     <Card className="section-card" title="Actividad de acceso">
       <div className="session-toolbar">
         <Input allowClear value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} prefix={<SearchOutlined />} placeholder="Buscar usuario o IP" />
-        <Select value={status} onChange={(value) => { setStatus(value); setPage(1); }} options={[{ value: "all", label: "Todas las sesiones" }, { value: "active", label: "Solo activas" }, { value: "closed", label: "Solo cerradas" }]} />
       </div>
       {sessions.error ? <Alert type="error" showIcon message={sessions.error.message} style={{ marginBottom: 16 }} /> : null}
       <Table

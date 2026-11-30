@@ -2,7 +2,7 @@
 
 import { CheckOutlined, DeleteOutlined, DownloadOutlined, EditOutlined, ExperimentOutlined, PlusOutlined, ReloadOutlined, RocketOutlined, StopOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Card, Empty, Form, Input, InputNumber, Modal, Radio, Space, Tag, Tooltip, Typography } from "antd";
+import { Alert, Button, Card, Empty, Form, Input, InputNumber, Modal, Radio, Select, Space, Tag, Tooltip, Typography } from "antd";
 import type { FormInstance } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import Decimal from "decimal.js";
@@ -19,6 +19,7 @@ import { ItemQuickCreateModal } from "@/components/common/quick-create/item-quic
 import { ProductCreateModal } from "@/components/common/quick-create/product-create-modal";
 import { WarehouseQuickCreateModal } from "@/components/common/quick-create/catalog-quick-create";
 import { formatQuantity, QUANTITY_PRECISION } from "@/lib/format/number";
+import { AdvancedFilterField, AdvancedFiltersDrawer } from "@/components/common/advanced-filters-drawer";
 
 type Material = { id: string; code: string; name: string; type?: string; lotTrackingMode?: string; active?: boolean; unitCost?: string; currencyCode?: string; currencySymbol?: string; unit: { symbol: string } };
 type Product = { id: string; code: string; name: string; variants: { sku: string; size: { name: string }; color: { name: string } }[] };
@@ -52,6 +53,9 @@ export function RecipesWorkspace({ permissions, canCreate, canActivate, canUpdat
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false); const [form] = Form.useForm<RecipeForm>();
   const [search, setSearch] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<string>();
+  const [destinationFilter, setDestinationFilter] = useState<"PRODUCT" | "INVENTORY">();
   const [editingRecipe, setEditingRecipe] = useState<Recipe>();
   const [warehouseRecipe, setWarehouseRecipe] = useState<Recipe>(); const [warehouseForm] = Form.useForm<WarehouseForm>();
   const [quickProductOpen, setQuickProductOpen] = useState(false);
@@ -61,7 +65,7 @@ export function RecipesWorkspace({ permissions, canCreate, canActivate, canUpdat
   const resultType = Form.useWatch("resultType", form) ?? "PRODUCT";
   const outputItemId = Form.useWatch("outputItemId", form);
   const recipes = useQuery({ queryKey: ["recipes"], queryFn: () => api<{ items: Recipe[] }>("/api/v1/recipes") });
-  const filteredRecipes = (recipes.data?.items ?? []).filter((recipe) => matchesSearch(search, recipe.code, recipe.name, recipe.product?.name, recipe.outputItem?.name));
+  const filteredRecipes = (recipes.data?.items ?? []).filter((recipe) => matchesSearch(search, recipe.code, recipe.name, recipe.product?.name, recipe.outputItem?.name) && (!statusFilter || recipe.status === statusFilter) && (!destinationFilter || (destinationFilter === "PRODUCT" ? Boolean(recipe.product) : Boolean(recipe.outputItem))));
   const options = useQuery({ queryKey: ["recipe-options"], queryFn: () => api<Options>("/api/v1/recipes/options") });
   const outputUnit = options.data?.outputItems.find((item) => item.id === outputItemId)?.unit.symbol;
   const materialOptions = useMemo(() => {
@@ -146,7 +150,7 @@ export function RecipesWorkspace({ permissions, canCreate, canActivate, canUpdat
     </Space> },
   ];
   return <>
-    <div className="page-heading"><ModuleHeadingIntro title="Recetas" eyebrow="Formulaciones" description="Define una sola vez los ingredientes y decide si el resultado se envía a Producción o se elabora para ingresar a Almacén." /><Space wrap className="module-actions"><TableSearch value={search} onChange={setSearch} placeholder="Buscar código, nombre o producto" /><Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => recipes.refetch()} /></Tooltip><ModuleImportButton module="recipes" permissions={permissions} /></Space></div>
+    <div className="page-heading"><ModuleHeadingIntro title="Recetas" eyebrow="Formulaciones" description="Define una sola vez los ingredientes y decide si el resultado se envía a Producción o se elabora para ingresar a Almacén." /><Space wrap className="module-actions"><TableSearch value={search} onChange={setSearch} placeholder="Buscar código, nombre o producto" /><AdvancedFiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} activeCount={[statusFilter, destinationFilter].filter(Boolean).length} onClear={() => { setStatusFilter(undefined); setDestinationFilter(undefined); }}><AdvancedFilterField label="Estado"><Select allowClear placeholder="Todos los estados" value={statusFilter} onChange={setStatusFilter} options={[{ value: "DRAFT", label: "Borrador" }, { value: "ACTIVE", label: "Activa" }, { value: "INACTIVE", label: "Inactiva" }]} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Destino"><Select allowClear placeholder="Todos los destinos" value={destinationFilter} onChange={setDestinationFilter} options={[{ value: "PRODUCT", label: "Producción" }, { value: "INVENTORY", label: "Almacén / Producción" }]} style={{ width: "100%" }} /></AdvancedFilterField></AdvancedFiltersDrawer><Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => recipes.refetch()} /></Tooltip><ModuleImportButton module="recipes" permissions={permissions} /></Space></div>
     <Card className="section-card" title="Recetas registradas" extra={canCreate ? <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>Nueva receta</Button> : null}>{recipes.error ? <Alert type="error" showIcon message={recipes.error.message} style={{ marginBottom: 16 }} /> : null}<Table rowKey="id" loading={recipes.isLoading} columns={columns} dataSource={filteredRecipes} expandable={{ expandedRowRender: (row) => { const version = row.versions[0]; const symbol = version?.costCurrency === "USD" ? "$" : version?.costCurrency && version.costCurrency !== "PEN" ? `${version.costCurrency} ` : "S/"; const yieldQuantity = new Decimal(version?.yieldQuantity ?? 0); const unitCost = yieldQuantity.greaterThan(0) ? new Decimal(version?.calculatedCost ?? 0).div(yieldQuantity) : null; const yieldUnit = row.product ? "par" : row.outputItem?.unit.symbol ?? "und."; return version ? <><Typography.Text strong>Versión {version.version}{version.isActive ? " · activa" : ""}</Typography.Text><Typography.Paragraph type="secondary">Costo calculado (sin IGV): {symbol} {new Decimal(version.calculatedCost ?? 0).toFixed(2)}{unitCost ? ` · Costo unitario: ${symbol} ${unitCost.toFixed(2)} por ${yieldUnit}` : ""}{version.manualCost !== null && version.manualCost !== undefined ? ` · Costo manual: ${symbol} ${new Decimal(version.manualCost ?? 0).toFixed(2)}` : ""}</Typography.Paragraph>{version.notes ? <Typography.Paragraph type="secondary">{version.notes}</Typography.Paragraph> : null}<Table rowKey="id" size="small" sticky={false} pagination={false} columns={ingredientColumns} dataSource={version.ingredients} /></> : null; } }} scroll={{ x: 1460 }} pagination={{ pageSize: 8, pageSizeOptions: [8, 16, 32] }} locale={{ emptyText: <Empty description="Aún no hay recetas registradas" /> }} /></Card>
     <Modal className="compact-form-modal" title={editingRecipe ? `Editar ${editingRecipe.code}` : "Nueva receta"} open={open} onCancel={() => { setOpen(false); setEditingRecipe(undefined); }} onOk={() => form.submit()} okText={editingRecipe ? (editingRecipe.status === "DRAFT" ? "Guardar cambios" : "Guardar nueva versión") : "Crear borrador"} confirmLoading={create.isPending || update.isPending} width={900} destroyOnHidden>
       {!materialOptions.length ? <Alert type="warning" showIcon message="Primero registra los ingredientes en Almacén." style={{ marginBottom: 16 }} /> : null}

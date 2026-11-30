@@ -2,7 +2,7 @@
 
 import { CheckOutlined, EditOutlined, InboxOutlined, PlusOutlined, ReloadOutlined, SendOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Card, DatePicker, Empty, Form, Input, InputNumber, Modal, Space, Tag, Tooltip, Typography } from "antd";
+import { Alert, Button, Card, DatePicker, Empty, Form, Input, InputNumber, Modal, Select, Space, Tag, Tooltip, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import dayjs, { type Dayjs } from "dayjs";
 import Decimal from "decimal.js";
@@ -16,6 +16,7 @@ import { CreatableSelect } from "@/components/common/quick-create/creatable-sele
 import { ContactQuickCreateModal } from "@/components/common/quick-create/catalog-quick-create";
 import { ProductCreateModal } from "@/components/common/quick-create/product-create-modal";
 import { formatQuantity } from "@/lib/format/number";
+import { AdvancedFilterField, AdvancedFiltersDrawer } from "@/components/common/advanced-filters-drawer";
 
 type Variant = { id: string; sku: string; product: { code: string; name: string }; size: { name: string }; color: { name: string }; inventoryItem: { unit: { symbol: string } } };
 type Options = { customers: { id: string; code: string; name: string; taxId?: string }[]; variants: Variant[] };
@@ -32,10 +33,13 @@ export function OrdersWorkspace({ permissions }: { permissions: string[] }) {
   const [quickCustomerOpen, setQuickCustomerOpen] = useState(false);
   const [quickProductOpen, setQuickProductOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<string>();
+  const [customerFilter, setCustomerFilter] = useState<string>();
   const [editing, setEditing] = useState<Order>();
   const [form] = Form.useForm<OrderForm>();
   const orders = useQuery({ queryKey: ["orders"], queryFn: () => api<{ items: Order[] }>("/api/v1/orders") });
-  const filteredOrders = (orders.data?.items ?? []).filter((order) => matchesSearch(search, order.number, order.customer.name, order.customer.code));
+  const filteredOrders = (orders.data?.items ?? []).filter((order) => matchesSearch(search, order.number, order.customer.name, order.customer.code) && (!statusFilter || order.status === statusFilter) && (!customerFilter || order.customer.code === customerFilter));
   const options = useQuery({ queryKey: ["order-options"], queryFn: () => api<Options>("/api/v1/orders/options") });
   const refresh = async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ["orders"] }), queryClient.invalidateQueries({ queryKey: ["pick-pack-options"] }), queryClient.invalidateQueries({ queryKey: ["inventory"] }), queryClient.invalidateQueries({ queryKey: ["kardex"] })]); };
   const save = useMutation({ mutationFn: (values: OrderForm) => api(editing ? `/api/v1/orders/${editing.id}` : "/api/v1/orders", { method: editing ? "PATCH" : "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...values, requestedAt: values.requestedAt.format("YYYY-MM-DD"), promisedAt: values.promisedAt?.format("YYYY-MM-DD") }) }), onSuccess: async () => { toast.success(editing ? "Pedido actualizado." : "Pedido creado como borrador."); setOpen(false); setEditing(undefined); form.resetFields(); await refresh(); }, onError: (error) => toast.error(error.message) });
@@ -67,7 +71,7 @@ export function OrdersWorkspace({ permissions }: { permissions: string[] }) {
   ];
 
   return <>
-    <div className="page-heading"><ModuleHeadingIntro title="Pedidos" eyebrow="Ventas" description="Registra pedidos por cliente y variante. Al confirmar se reserva el stock; Pick & Pack registra la preparación y habilita el despacho final." /><Space wrap className="module-actions"><TableSearch value={search} onChange={setSearch} placeholder="Buscar número o cliente" /><Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => orders.refetch()} /></Tooltip><ModuleImportButton module="orders" permissions={permissions} /></Space></div>
+    <div className="page-heading"><ModuleHeadingIntro title="Pedidos" eyebrow="Ventas" description="Registra pedidos por cliente y variante. Al confirmar se reserva el stock; Pick & Pack registra la preparación y habilita el despacho final." /><Space wrap className="module-actions"><TableSearch value={search} onChange={setSearch} placeholder="Buscar número o cliente" /><AdvancedFiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} activeCount={[statusFilter, customerFilter].filter(Boolean).length} onClear={() => { setStatusFilter(undefined); setCustomerFilter(undefined); }}><AdvancedFilterField label="Estado"><Select allowClear placeholder="Todos los estados" value={statusFilter} onChange={setStatusFilter} options={Object.entries(labels).map(([value, [label]]) => ({ value, label }))} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Cliente"><Select allowClear showSearch optionFilterProp="label" placeholder="Todos los clientes" value={customerFilter} onChange={setCustomerFilter} options={options.data?.customers.map((customer) => ({ value: customer.code, label: `${customer.code} · ${customer.name}` }))} style={{ width: "100%" }} /></AdvancedFilterField></AdvancedFiltersDrawer><Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => orders.refetch()} /></Tooltip><ModuleImportButton module="orders" permissions={permissions} /></Space></div>
     <Card className="section-card" title="Órdenes de pedido" extra={permissions.includes("orders.create") ? <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>Nuevo pedido</Button> : null}>{orders.error ? <Alert type="error" showIcon message={orders.error.message} style={{ marginBottom: 16 }} /> : null}<Table rowKey="id" loading={orders.isLoading} columns={columns} dataSource={filteredOrders} expandable={{ expandedRowRender: (row) => <Table rowKey="id" size="small" sticky={false} pagination={false} columns={lineColumns} dataSource={row.lines} /> }} scroll={{ x: 1200 }} pagination={{ pageSize: 8, pageSizeOptions: [8, 16, 32] }} locale={{ emptyText: <Empty description="Aún no hay pedidos registrados" /> }} /></Card>
     <Modal className="compact-form-modal" title={editing ? `Editar ${editing.number}` : "Nuevo pedido"} open={open} onCancel={() => { setOpen(false); setEditing(undefined); }} onOk={() => form.submit()} okText={editing ? "Guardar cambios" : "Crear borrador"} confirmLoading={save.isPending} width={900} destroyOnHidden>
       <Form form={form} layout="vertical" onFinish={(values) => save.mutate(values)}>

@@ -11,6 +11,7 @@ import { ResponsiveTable as Table } from "@/components/common/responsive-table";
 import { TableSearch, matchesSearch } from "@/components/common/table-search";
 import { useState } from "react";
 import { toast } from "sonner";
+import { AdvancedFilterField, AdvancedFiltersDrawer } from "@/components/common/advanced-filters-drawer";
 
 type Size = { id: string; code: string; name: string; sortOrder: number };
 type Color = { id: string; code: string; name: string; hex?: string };
@@ -30,6 +31,10 @@ export function ProductsWorkspace({ permissions, canCreate, canManageImages, clo
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [activeFilter, setActiveFilter] = useState<boolean>();
+  const [sizeFilter, setSizeFilter] = useState<string>();
+  const [colorFilter, setColorFilter] = useState<string>();
   const [optionType, setOptionType] = useState<"SIZE" | "COLOR">();
   const [imageProductId, setImageProductId] = useState<string>();
   const [editingProduct, setEditingProduct] = useState<Product>();
@@ -37,7 +42,7 @@ export function ProductsWorkspace({ permissions, canCreate, canManageImages, clo
   const [optionForm] = Form.useForm<OptionForm>();
   const [editForm] = Form.useForm<EditProductForm>();
   const products = useQuery({ queryKey: ["products"], queryFn: () => api<{ items: Product[] }>("/api/v1/products") });
-  const filteredProducts = (products.data?.items ?? []).filter((product) => matchesSearch(search, product.code, product.matrixCode, product.name));
+  const filteredProducts = (products.data?.items ?? []).filter((product) => matchesSearch(search, product.code, product.matrixCode, product.name) && (activeFilter === undefined || product.active === activeFilter) && (!sizeFilter || product.variants.some((variant) => variant.size.id === sizeFilter)) && (!colorFilter || product.variants.some((variant) => variant.color.id === colorFilter || variant.secondaryColor?.id === colorFilter)));
   const options = useQuery({ queryKey: ["product-options"], queryFn: () => api<Options>("/api/v1/products/options") });
   const create = useMutation({ mutationFn: (values: ProductForm) => api("/api/v1/products", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(values) }), onSuccess: async () => { toast.success("Producto y variantes creados."); setOpen(false); form.resetFields(); await Promise.all([queryClient.invalidateQueries({ queryKey: ["products"] }), queryClient.invalidateQueries({ queryKey: ["inventory"] }), queryClient.invalidateQueries({ queryKey: ["inventory-options"] })]); }, onError: (error) => toast.error(error.message) });
   const createOption = useMutation({ mutationFn: (values: OptionForm) => api("/api/v1/products/options", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ type: optionType, ...values }) }), onSuccess: async () => { toast.success(optionType === "SIZE" ? "Talla creada." : "Color creado."); setOptionType(undefined); optionForm.resetFields(); await queryClient.invalidateQueries({ queryKey: ["product-options"] }); }, onError: (error) => toast.error(error.message) });
@@ -79,7 +84,7 @@ export function ProductsWorkspace({ permissions, canCreate, canManageImages, clo
   ];
 
   return <>
-    <div className="page-heading"><ModuleHeadingIntro title="Productos" eyebrow="Operativo" description={`Gestiona modelos de calzado y variantes por talla, color y SKU vinculadas al inventario.${cloudinaryConfigured ? "" : " Las imágenes estarán disponibles cuando Cloudinary esté configurado."}`} /><Space wrap className="module-actions"><TableSearch value={search} onChange={setSearch} placeholder="Buscar código, matriz o nombre" /><Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => products.refetch()} /></Tooltip><ModuleImportButton module="products" permissions={permissions} /></Space></div>
+    <div className="page-heading"><ModuleHeadingIntro title="Productos" eyebrow="Operativo" description={`Gestiona modelos de calzado y variantes por talla, color y SKU vinculadas al inventario.${cloudinaryConfigured ? "" : " Las imágenes estarán disponibles cuando Cloudinary esté configurado."}`} /><Space wrap className="module-actions"><TableSearch value={search} onChange={setSearch} placeholder="Buscar código, matriz o nombre" /><AdvancedFiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} activeCount={[activeFilter, sizeFilter, colorFilter].filter((value) => value !== undefined).length} onClear={() => { setActiveFilter(undefined); setSizeFilter(undefined); setColorFilter(undefined); }}><AdvancedFilterField label="Estado"><Select allowClear placeholder="Todos los estados" value={activeFilter} onChange={setActiveFilter} options={[{ value: true, label: "Activos" }, { value: false, label: "Inactivos" }]} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Talla"><Select allowClear showSearch optionFilterProp="label" placeholder="Todas las tallas" value={sizeFilter} onChange={setSizeFilter} options={options.data?.sizes.map((size) => ({ value: size.id, label: `${size.code} · ${size.name}` }))} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Color"><Select allowClear showSearch optionFilterProp="label" placeholder="Todos los colores" value={colorFilter} onChange={setColorFilter} options={options.data?.colors.map((color) => ({ value: color.id, label: `${color.code} · ${color.name}` }))} style={{ width: "100%" }} /></AdvancedFilterField></AdvancedFiltersDrawer><Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => products.refetch()} /></Tooltip><ModuleImportButton module="products" permissions={permissions} /></Space></div>
     <Card className="section-card" title="Productos y variantes" extra={canCreate ? <Space wrap><Button icon={<SettingOutlined />} onClick={() => setOptionType("SIZE")}>Nueva talla</Button><Button icon={<SettingOutlined />} onClick={() => setOptionType("COLOR")}>Nuevo color</Button><Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>Nuevo producto</Button></Space> : null}>{products.error ? <Alert type="error" showIcon message={products.error.message} style={{ marginBottom: 16 }} /> : null}<Table rowKey="id" loading={products.isLoading} columns={columns} dataSource={filteredProducts} expandable={{ expandedRowRender: (row) => <Table rowKey="id" size="small" sticky={false} pagination={false} columns={variantColumns(row)} dataSource={row.variants} scroll={{ x: 760 }} /> }} scroll={{ x: 1080 }} pagination={{ pageSize: 8, pageSizeOptions: [8, 16, 32] }} locale={{ emptyText: <Empty description="Aún no hay productos registrados" /> }} /></Card>
     <Modal className="compact-form-modal" title="Nuevo producto" open={open} onCancel={() => setOpen(false)} onOk={() => form.submit()} okText="Crear producto" confirmLoading={create.isPending} width={900} destroyOnHidden>
       {(!options.data?.sizes.length || !options.data?.colors.length) ? <Alert type="warning" showIcon message="Crea al menos una talla y un color antes de registrar variantes." style={{ marginBottom: 16 }} /> : null}

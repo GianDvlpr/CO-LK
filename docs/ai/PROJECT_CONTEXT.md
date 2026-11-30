@@ -78,7 +78,7 @@ La separación modular todavía es pragmática: varios módulos tienen Route Han
 | Cotizaciones | `/dashboard/quotations` | `/api/v1/quotations` |
 | Pedidos | `/dashboard/orders` | `/api/v1/orders` |
 | Ventas | `/dashboard/sales` | `/api/v1/sales` |
-| Asistente IA | Widget flotante global; respaldo en `/dashboard/ai-assistant` | `/api/v1/ai-chat` |
+| Asistente IA | Widget flotante global disponible en el dashboard | `/api/v1/ai-chat` |
 | Pick & Pack | `/dashboard/pick-pack` | `/api/v1/pick-pack` |
 | Calendario | `/dashboard/calendar` | `/api/v1/calendar` |
 | Pizarra | `/dashboard/whiteboard` | `/api/v1/whiteboard` |

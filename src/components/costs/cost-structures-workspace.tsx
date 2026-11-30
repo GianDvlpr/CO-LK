@@ -2,7 +2,7 @@
 
 import { CalculatorOutlined, EditOutlined, ReloadOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Card, Empty, Form, Input, InputNumber, Modal, Space, Tag, Tooltip, Typography } from "antd";
+import { Alert, Button, Card, Empty, Form, Input, InputNumber, Modal, Select, Space, Tag, Tooltip, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import Decimal from "decimal.js";
 import { useState } from "react";
@@ -11,6 +11,7 @@ import { ModuleHeadingIntro } from "@/components/common/module-heading-intro";
 import { ResponsiveTable as Table } from "@/components/common/responsive-table";
 import { TableSearch, matchesSearch } from "@/components/common/table-search";
 import { formatQuantity } from "@/lib/format/number";
+import { AdvancedFilterField, AdvancedFiltersDrawer } from "@/components/common/advanced-filters-drawer";
 
 type CostRow = {
   recipeId: string;
@@ -56,6 +57,9 @@ const money = (value: string) => `S/ ${new Decimal(value || 0).toFixed(2)}`;
 export function CostStructuresWorkspace({ canManage }: { canManage: boolean }) {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [activeFilter, setActiveFilter] = useState<boolean>();
+  const [unitFilter, setUnitFilter] = useState<string>();
   const [editing, setEditing] = useState<CostRow>();
   const [form] = Form.useForm<CostForm>();
   const costs = useQuery({ queryKey: ["cost-structures"], queryFn: () => api<{ items: CostRow[] }>("/api/v1/costs") });
@@ -69,7 +73,7 @@ export function CostStructuresWorkspace({ canManage }: { canManage: boolean }) {
     },
     onError: (error) => toast.error(error.message),
   });
-  const rows = (costs.data?.items ?? []).filter((row) => matchesSearch(search, row.recipeCode, row.recipeName, row.destinationCode, row.destinationName));
+  const rows = (costs.data?.items ?? []).filter((row) => matchesSearch(search, row.recipeCode, row.recipeName, row.destinationCode, row.destinationName) && (activeFilter === undefined || row.isActive === activeFilter) && (!unitFilter || row.yieldUnit === unitFilter));
   const openEdit = (row: CostRow) => {
     setEditing(row);
     form.setFieldsValue({ laborTariff: Number(row.laborTariff), energyTariff: Number(row.energyTariff), waterTariff: Number(row.waterTariff), machineryCost: Number(row.machineryCost), notes: row.notes ?? undefined });
@@ -93,7 +97,7 @@ export function CostStructuresWorkspace({ canManage }: { canManage: boolean }) {
   return <>
     <div className="page-heading">
       <ModuleHeadingIntro title="Estructura de costos" eyebrow="Costeo" description="Calcula el costo por lote y por unidad usando materiales más cuatro importes directos: mano de obra, energía, agua y maquinaria." />
-      <Space wrap className="module-actions"><TableSearch value={search} onChange={setSearch} placeholder="Buscar receta o producto" /><Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => costs.refetch()} /></Tooltip></Space>
+      <Space wrap className="module-actions"><TableSearch value={search} onChange={setSearch} placeholder="Buscar receta o producto" /><AdvancedFiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} activeCount={[activeFilter, unitFilter].filter((value) => value !== undefined).length} onClear={() => { setActiveFilter(undefined); setUnitFilter(undefined); }}><AdvancedFilterField label="Estado"><Select allowClear placeholder="Todos los estados" value={activeFilter} onChange={setActiveFilter} options={[{ value: true, label: "Activa" }, { value: false, label: "Borrador" }]} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Unidad de rendimiento"><Select allowClear placeholder="Todas las unidades" value={unitFilter} onChange={setUnitFilter} options={Array.from(new Set((costs.data?.items ?? []).map((row) => row.yieldUnit))).map((unit) => ({ value: unit, label: unit }))} style={{ width: "100%" }} /></AdvancedFilterField></AdvancedFiltersDrawer><Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => costs.refetch()} /></Tooltip></Space>
     </div>
     <Alert type="info" showIcon icon={<CalculatorOutlined />} message="Las cuatro tarifas son importes totales por una ejecución completa de la receta. No se solicitan horas, kWh ni consumo de agua." style={{ marginBottom: 16 }} />
     <Card className="section-card" title="Costos por receta">

@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { ModuleHeadingIntro } from "@/components/common/module-heading-intro";
 import { ResponsiveTable as Table } from "@/components/common/responsive-table";
 import { TableSearch, matchesSearch } from "@/components/common/table-search";
+import { AdvancedFilterField, AdvancedFiltersDrawer } from "@/components/common/advanced-filters-drawer";
 
 type CatalogType = "SUPPLIER" | "CUSTOMER" | "WAREHOUSE" | "UNIT" | "CURRENCY";
 type DocumentType = "DNI" | "RUC";
@@ -117,6 +118,9 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
   const [checkedDocument, setCheckedDocument] = useState<string>();
   const [form] = Form.useForm<CatalogForm>();
   const [search, setSearch] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [activeFilter, setActiveFilter] = useState<boolean>();
+  const [documentFilter, setDocumentFilter] = useState<DocumentType>();
   const [brandCustomer, setBrandCustomer] = useState<Contact>();
   const [newBrand, setNewBrand] = useState("");
   const [editingBrand, setEditingBrand] = useState<{ id: string; name: string }>();
@@ -305,7 +309,7 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
     return <Table
       rowKey="id"
       loading={catalogs.isLoading}
-      dataSource={data.filter((row) => matchesSearch(search, row.code, row.name, row.taxId, row.symbol))}
+      dataSource={data.filter((row) => matchesSearch(search, row.code, row.name, row.taxId, row.symbol) && (activeFilter === undefined || row.active === activeFilter) && (!(type === "SUPPLIER" || type === "CUSTOMER") || !documentFilter || row.documentType === documentFilter))}
       columns={[...columns, ...actionColumns]}
       scroll={{ x: type === "SUPPLIER" || type === "CUSTOMER" ? 900 : 720 }}
       pagination={{ pageSize: 8, pageSizeOptions: [8, 16, 32] }}
@@ -325,11 +329,11 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
   return <>
     <div className="page-heading">
       <ModuleHeadingIntro title="Catálogos" eyebrow="Maestros" description="Administra los datos base usados por compras, almacén, producción y pedidos." />
-      <Space wrap className="module-actions"><TableSearch value={search} onChange={setSearch} placeholder="Buscar código, nombre o documento" />{canManage ? <Button icon={<CloudSyncOutlined />} loading={syncSunatClients.isPending} onClick={() => syncSunatClients.mutate()}>Sincronizar clientes SUNAT</Button> : null}<Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => catalogs.refetch()} /></Tooltip></Space>
+      <Space wrap className="module-actions"><TableSearch value={search} onChange={setSearch} placeholder="Buscar código, nombre o documento" /><AdvancedFiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} activeCount={[activeFilter, documentFilter].filter((value) => value !== undefined).length} onClear={() => { setActiveFilter(undefined); setDocumentFilter(undefined); }}><AdvancedFilterField label="Estado"><Select allowClear placeholder="Todos los estados" value={activeFilter} onChange={setActiveFilter} options={[{ value: true, label: "Activos" }, { value: false, label: "Inactivos" }]} style={{ width: "100%" }} /></AdvancedFilterField>{active === "SUPPLIER" || active === "CUSTOMER" ? <AdvancedFilterField label="Tipo de documento"><Select allowClear placeholder="Todos los documentos" value={documentFilter} onChange={setDocumentFilter} options={[{ value: "DNI", label: "DNI" }, { value: "RUC", label: "RUC" }]} style={{ width: "100%" }} /></AdvancedFilterField> : null}</AdvancedFiltersDrawer>{canManage ? <Button icon={<CloudSyncOutlined />} loading={syncSunatClients.isPending} onClick={() => syncSunatClients.mutate()}>Sincronizar clientes SUNAT</Button> : null}<Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => catalogs.refetch()} /></Tooltip></Space>
     </div>
     <Card className="section-card" title={labels[active].plural} extra={canManage ? <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>Nuevo {labels[active].singular}</Button> : null}>
       {catalogs.error ? <Alert type="error" showIcon message={catalogs.error.message} style={{ marginBottom: 16 }} /> : null}
-      <Tabs activeKey={active} onChange={(key) => setActive(key as CatalogType)} items={tabs} />
+      <Tabs activeKey={active} onChange={(key) => { setActive(key as CatalogType); setDocumentFilter(undefined); }} items={tabs} />
     </Card>
     {settings.data ? <Card className="section-card" title="Configuración general" style={{ marginTop: 16 }}>
       <Form form={settingsForm} layout="vertical" initialValues={{ igvRate: Number(settings.data.igvRate) }} onFinish={(values) => updateSettings.mutate(values)}>

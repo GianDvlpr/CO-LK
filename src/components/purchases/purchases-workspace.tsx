@@ -19,12 +19,14 @@ import { ContactQuickCreateModal, CurrencyQuickCreateModal, WarehouseQuickCreate
 import { ItemQuickCreateModal } from "@/components/common/quick-create/item-quick-create";
 import { formatPercentage, formatQuantity, formatUnitCost, QUANTITY_PRECISION, UNIT_COST_PRECISION } from "@/lib/format/number";
 import { buildPurchaseRequestMessage, normalizeWhatsAppPhone } from "@/modules/purchases/domain/whatsapp-request";
+import { AdvancedFilterField, AdvancedFiltersDrawer } from "@/components/common/advanced-filters-drawer";
 
 type PurchaseLine = { id: string; lineNumber: number; presentationType: string; presentationQty: string; contentPerUnit: string; receivedQuantity: string; pricePerBaseUnit: string; taxRate: string; total: string; item: { code: string; name: string; supplierProductCode?: string | null; unit: { symbol: string }; images: { secureUrl: string }[] }; lots: { lot: { supplierLot: string | null } }[] };
 type Purchase = {
   id: string; code: string; receptionDate: string; documentNumber: string; status: string;
-  total: string; supplier: { code: string; name: string; phone?: string | null }; currency: { code: string }; lines: PurchaseLine[]; _count: { lines: number };
+  total: string; supplier: { id: string; code: string; name: string; phone?: string | null }; currency: { id: string; code: string; name: string }; lines: PurchaseLine[]; _count: { lines: number };
 };
+type PurchaseList = { items: Purchase[]; total: number; facets: { suppliers: Option[]; currencies: Option[] } };
 type Option = { id: string; code: string; name: string };
 type ItemOption = Option & { supplierId?: string | null; lotTrackingMode: "NONE" | "OPTIONAL" | "REQUIRED"; supplierProductCode?: string | null; referenceNetPrice?: string | null; referenceTaxRate?: string | null; unit: { symbol: string }; supplier?: { id: string; name: string } | null };
 type Options = { suppliers: Option[]; warehouses: Option[]; currencies: (Option & { isBase: boolean; symbol: string })[]; items: ItemOption[]; igvRate?: string };
@@ -55,14 +57,24 @@ export function PurchasesWorkspace({ permissions, canCreate, canApprove, canReje
   const deferredSearch = useDeferredValue(search.trim());
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(8);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<string>();
+  const [supplierFilter, setSupplierFilter] = useState<string>();
+  const [currencyFilter, setCurrencyFilter] = useState<string>();
+  const [dateFilter, setDateFilter] = useState<[Dayjs, Dayjs] | null>(null);
   const [form] = Form.useForm<PurchaseForm>();
   const watchedLines = Form.useWatch("lines", form) ?? [];
   const selectedSupplierId = Form.useWatch("supplierId", form);
   const selectedCurrencyId = Form.useWatch("currencyId", form);
 
+  const purchaseParams = new URLSearchParams({ page: String(page), pageSize: String(pageSize), search: deferredSearch });
+  if (statusFilter) purchaseParams.set("status", statusFilter);
+  if (supplierFilter) purchaseParams.set("supplierId", supplierFilter);
+  if (currencyFilter) purchaseParams.set("currencyId", currencyFilter);
+  if (dateFilter) { purchaseParams.set("from", dateFilter[0].format("YYYY-MM-DD")); purchaseParams.set("to", dateFilter[1].format("YYYY-MM-DD")); }
   const purchases = useQuery({
-    queryKey: ["purchases", page, pageSize, deferredSearch],
-    queryFn: () => api<{ items: Purchase[]; total: number }>(`/api/v1/purchases?page=${page}&pageSize=${pageSize}&search=${encodeURIComponent(deferredSearch)}`),
+    queryKey: ["purchases", page, pageSize, deferredSearch, statusFilter, supplierFilter, currencyFilter, dateFilter?.[0].format("YYYY-MM-DD"), dateFilter?.[1].format("YYYY-MM-DD")],
+    queryFn: () => api<PurchaseList>(`/api/v1/purchases?${purchaseParams.toString()}`),
     placeholderData: keepPreviousData,
   });
   const options = useQuery({
@@ -199,7 +211,7 @@ export function PurchasesWorkspace({ permissions, canCreate, canApprove, canReje
   return <>
     <div className="page-heading">
       <ModuleHeadingIntro title="Compras y recepciones" eyebrow="Operativo" description="Registra documentos de proveedor, presentaciones, lotes, moneda, IGV y aprobación de entradas al kardex." />
-      <Space wrap className="module-actions"><TableSearch value={search} onChange={(value) => { setSearch(value); setPage(1); }} placeholder="Buscar código, documento o proveedor" /><Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => purchases.refetch()} /></Tooltip><ModuleImportButton module="purchases" permissions={permissions} /></Space>
+      <Space wrap className="module-actions"><TableSearch value={search} onChange={(value) => { setSearch(value); setPage(1); }} placeholder="Buscar código, documento o proveedor" /><AdvancedFiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} activeCount={[statusFilter, supplierFilter, currencyFilter, dateFilter].filter(Boolean).length} onClear={() => { setStatusFilter(undefined); setSupplierFilter(undefined); setCurrencyFilter(undefined); setDateFilter(null); setPage(1); }}><AdvancedFilterField label="Período de recepción"><DatePicker.RangePicker value={dateFilter} onChange={(value) => { setDateFilter(value ? [value[0]!, value[1]!] : null); setPage(1); }} format="DD/MM/YYYY" style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Estado"><Select allowClear placeholder="Todos los estados" value={statusFilter} onChange={(value) => { setStatusFilter(value); setPage(1); }} options={Object.entries(statusLabel).map(([value, label]) => ({ value, label }))} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Proveedor"><Select allowClear showSearch optionFilterProp="label" placeholder="Todos los proveedores" value={supplierFilter} onChange={(value) => { setSupplierFilter(value); setPage(1); }} options={purchases.data?.facets.suppliers.map((supplier) => ({ value: supplier.id, label: `${supplier.code} · ${supplier.name}` }))} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Moneda"><Select allowClear placeholder="Todas las monedas" value={currencyFilter} onChange={(value) => { setCurrencyFilter(value); setPage(1); }} options={purchases.data?.facets.currencies.map((currency) => ({ value: currency.id, label: `${currency.code} · ${currency.name}` }))} style={{ width: "100%" }} /></AdvancedFilterField></AdvancedFiltersDrawer><Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => purchases.refetch()} /></Tooltip><ModuleImportButton module="purchases" permissions={permissions} /></Space>
     </div>
     <Card className="section-card" title="Recepciones registradas" extra={canCreate ? <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>Nueva recepción</Button> : null}>
       {purchases.error ? <Alert type="error" showIcon message={purchases.error.message} action={<Button onClick={() => router.refresh()}>Reintentar</Button>} /> : null}
