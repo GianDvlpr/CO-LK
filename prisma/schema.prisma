@@ -114,6 +114,11 @@ enum SalesOrderStatus {
   CANCELLED
 }
 
+enum SalesOrderOrigin {
+  MANUAL
+  IMAGE_ALREADY_PRODUCED
+}
+
 enum QuotationStatus {
   DRAFT
   SENT
@@ -272,6 +277,7 @@ model Company {
   calendarEvents           CalendarEvent[]
   whiteboards              Whiteboard[]
   electronicDocuments      ElectronicDocument[]
+  orderImageImports        OrderImageImport[]
 
   @@unique([taxId])
   @@map("companies")
@@ -309,6 +315,7 @@ model User {
   whiteboardAssets       WhiteboardAsset[]
   productCostStructures  ProductCostStructure[]
   electronicDocumentsCreated ElectronicDocument[]
+  orderImageImports        OrderImageImport[]
 
   @@unique([companyId, email])
   @@index([companyId, status])
@@ -1332,6 +1339,7 @@ model SalesOrder {
   customerId       String                      @map("customer_id") @db.Uuid
   number           String
   status           SalesOrderStatus            @default(DRAFT)
+  origin           SalesOrderOrigin            @default(MANUAL)
   requestedAt      DateTime                    @map("requested_at") @db.Date
   promisedAt       DateTime?                   @map("promised_at") @db.Date
   notes            String?
@@ -1344,6 +1352,7 @@ model SalesOrder {
   productionOrders ProductionOrderSalesOrder[]
   quotation        Quotation?
   saleLinks        SaleSalesOrder[]
+  imageImport      OrderImageImport?
 
   @@unique([companyId, number])
   @@index([companyId, status, requestedAt])
@@ -1377,6 +1386,7 @@ model Sale {
   lines          SaleLine[]
   payments       SalePayment[]
   electronicDocuments ElectronicDocument[]
+  imageImport      OrderImageImport?
 
   @@unique([companyId, number])
   @@unique([companyId, documentType, documentSeries, documentNumber])
@@ -1384,6 +1394,30 @@ model Sale {
   @@index([companyId, paymentStatus, dueDate])
   @@index([customerId, issueDate])
   @@map("sales")
+}
+
+model OrderImageImport {
+  id                  String     @id @default(uuid()) @db.Uuid
+  companyId           String     @map("company_id") @db.Uuid
+  createdById         String     @map("created_by_id") @db.Uuid
+  salesOrderId        String     @unique @map("sales_order_id") @db.Uuid
+  saleId              String     @unique @map("sale_id") @db.Uuid
+  provider            String
+  sourceImagePublicId String     @unique @map("source_image_public_id")
+  sourceImageUrl      String     @map("source_image_url")
+  sourceFileName      String     @map("source_file_name")
+  sourceMimeType      String     @map("source_mime_type")
+  sourceSizeBytes     Int        @map("source_size_bytes")
+  extractedData       Json       @map("extracted_data")
+  confirmedData       Json       @map("confirmed_data")
+  createdAt           DateTime   @default(now()) @map("created_at")
+  company             Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy           User       @relation(fields: [createdById], references: [id])
+  salesOrder          SalesOrder @relation(fields: [salesOrderId], references: [id])
+  sale                Sale       @relation(fields: [saleId], references: [id])
+
+  @@index([companyId, createdAt])
+  @@map("order_image_imports")
 }
 
 model SaleSalesOrder {

@@ -255,6 +255,14 @@ DRAFT → CONFIRMED → IN_PRODUCTION/READY → DISPATCHED
 - Confirmar reserva producto terminado disponible.
 - Un faltante puede atenderse mediante Producción.
 - Cada línea de pedido puede vincularse a una sola orden de producción, pero una orden de producción puede atender varios pedidos.
+- El flujo excepcional **Desde foto fabricada** recibe una imagen manuscrita y usa OpenAI/ChatGPT o Anthropic/Claude para proponer cliente, fecha, material, código del producto o matriz, referencia de producción y cantidades por talla. Cerco y unicolor/bicolor se extraen solo cuando aparecen; su ausencia no debe inventarse ni bloquear el registro.
+- Las tallas agrupadas, por ejemplo `42.43` o `42-43`, se conservan literalmente. La IA no reparte una cantidad total entre tallas sin evidencia escrita; el usuario resuelve la coincidencia contra el catálogo.
+- Antes de analizar la foto nueva, LKINNOVA intenta descargar desde la API privada del Ubuntu una referencia visual aislada por RUC y autenticada con las credenciales de facturación. Verifica tipo, tamaño, firma y SHA-256; si falla, continúa solo con las reglas textuales y avisa al usuario.
+- La referencia y su lectura validada se envían al proveedor como ejemplo visual dentro de la misma solicitud. Sus valores nunca deben copiarse al pedido nuevo.
+- La lectura de IA nunca crea documentos por sí sola: el usuario debe seleccionar cliente, revisar o corregir cada variante, completar precios y confirmar explícitamente.
+- La foto representa producción terminada antes de su registro en el sistema. Al confirmar se crea un pedido `DISPATCHED`, un Pick & Pack administrativo `DISPATCHED` y una venta `DRAFT` dentro de una sola transacción, sin reservar, validar ni descontar stock y sin crear movimientos de kardex.
+- El origen `IMAGE_ALREADY_PRODUCED`, la imagen original, la lectura de IA, los valores confirmados, el proveedor y la omisión intencional de inventario quedan trazados. `Cerco` se conserva como dato documental; no crea retroactivamente una orden de producción ni consume materiales.
+- La factura o boleta no se emite automáticamente. La venta generada debe revisarse y emitirse manualmente desde Ventas.
 
 Pick & Pack:
 

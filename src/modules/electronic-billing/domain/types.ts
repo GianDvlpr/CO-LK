@@ -187,6 +187,14 @@ export type BinaryDocument = {
   fileName?: string;
 };
 
+export type OrderImageReferencePayload = {
+  content_type: "image/jpeg" | "image/png" | "image/webp";
+  size_bytes: number;
+  sha256: string;
+  image_base64: string;
+  expected?: unknown;
+};
+
 export type StoredRemoteDocument = {
   id: string;
   source_type: string;

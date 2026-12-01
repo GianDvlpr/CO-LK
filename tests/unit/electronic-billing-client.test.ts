@@ -249,4 +249,19 @@ describe("ElectronicBillingClient", () => {
 
     expect(fetcher.mock.calls[0]?.[0]).toBe("http://127.0.0.1:8000/api/v1/documentos-archivo/buscar?q=orden+OC-458&limit=5");
   });
+
+  it("descarga la referencia visual privada usando las credenciales del servidor", async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({
+      estado: "exito",
+      mensaje: "OK",
+      datos: { content_type: "image/jpeg", size_bytes: 4, sha256: "a".repeat(64), image_base64: "/9j/AA==", expected: { customerName: "Cliente" } },
+    }), { status: 200, headers: { "content-type": "application/json" } }));
+    const client = new ElectronicBillingClient(config, fetcher as typeof fetch, async () => undefined);
+
+    const result = await client.getOrderImageReference();
+
+    expect(result.content_type).toBe("image/jpeg");
+    expect(fetcher.mock.calls[0]?.[0]).toBe("http://127.0.0.1:8000/api/v1/ordenes/imagen-referencia");
+    expect(fetcher.mock.calls[0]?.[1]?.headers).toMatchObject({ "X-Api-Key": "key-test", "X-Api-Secret": "secret-test" });
+  });
 });

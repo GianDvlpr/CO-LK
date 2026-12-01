@@ -11,6 +11,7 @@ import type {
   FiscalReportName,
   InvoicePayload,
   OfficialCpeResult,
+  OrderImageReferencePayload,
   RemoteDocument,
   RemoteBranch,
   RemotePaymentSummary,
@@ -319,6 +320,10 @@ export class ElectronicBillingClient {
   searchArchivedDocuments(query: string, limit = 8) {
     const search = new URLSearchParams({ q: query, limit: String(limit) });
     return this.request<StoredRemoteDocument[]>(`documentos-archivo/buscar?${search.toString()}`);
+  }
+
+  getOrderImageReference() {
+    return this.request<OrderImageReferencePayload>("ordenes/imagen-referencia");
   }
 
   getFiscalReport(report: FiscalReportName, query: string) {
