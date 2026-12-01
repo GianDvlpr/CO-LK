@@ -9,7 +9,7 @@ import { readServerEnv } from "@/lib/env/server";
 import { readAiProviderConfig } from "@/modules/ai-chat/infrastructure/config";
 import { ElectronicBillingClient } from "@/modules/electronic-billing/infrastructure/client";
 import { readElectronicBillingConfig } from "@/modules/electronic-billing/infrastructure/config";
-import { orderImageExtractionSchema, parseOrderImageExtractionText, type ExtractedOrderImage } from "@/modules/orders/domain/order-image-extraction";
+import { matchRegisteredCustomer, orderImageExtractionSchema, parseOrderImageExtractionText, type ExtractedOrderImage } from "@/modules/orders/domain/order-image-extraction";
 
 export type OrderImageProvider = "openai" | "anthropic";
 
@@ -202,16 +202,13 @@ export async function previewOrderImage(database: PrismaClient, input: { company
       matchStatus: candidates.length === 1 ? "MATCHED" : candidates.length ? "AMBIGUOUS" : "NOT_FOUND",
     };
   }));
-  const customerNeedle = normalize(extracted.customerName);
-  const customerCandidates = customerNeedle ? customers.filter((customer) => {
-    const candidate = normalize(customer.name);
-    return candidate === customerNeedle || (customerNeedle.length >= 6 && (candidate.includes(customerNeedle) || customerNeedle.includes(candidate)));
-  }) : [];
+  const customerMatch = matchRegisteredCustomer(extracted.customerName, customers);
   return {
     extracted,
     lines,
     variantOptions,
-    suggestedCustomerId: customerCandidates.length === 1 ? customerCandidates[0].id : null,
+    suggestedCustomerId: customerMatch.suggestedCustomerId,
+    customerMatch,
     referenceUsed: Boolean(visualReference.reference),
     referenceWarning: visualReference.warning ?? null,
   };
@@ -227,7 +224,6 @@ export type ConfirmOrderImageInput = {
   documentType: Extract<SaleDocumentType, "INVOICE" | "RECEIPT">;
   paymentMethod: SalePaymentMethod;
   provider: OrderImageProvider;
-  notes?: string;
   extractedData: unknown;
   lines: { productVariantId: string; quantity: Decimal.Value; unitPrice: Decimal.Value; sourceRowIndex: number; material: string | null; hasFence: boolean | null; colorMode: "UNICOLOR" | "BICOLOR" | null }[];
   source: { publicId: string; secureUrl: string; fileName: string; mimeType: string; sizeBytes: number };
@@ -266,7 +262,6 @@ export async function createAlreadyProducedOrderSale(database: PrismaClient, com
       "Creado desde foto de producción ya terminada. Despacho administrativo sin reserva ni movimiento de stock.",
       uniqueMaterials.length ? `Material: ${uniqueMaterials.join(" | ")}` : null,
       extracted.data.productionReference ? `Referencia de producción: ${extracted.data.productionReference}` : null,
-      command.notes?.trim(),
     ].filter(Boolean).join("\n");
     const order = await tx.salesOrder.create({ data: {
       companyId: command.companyId,

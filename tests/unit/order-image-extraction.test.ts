@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { orderImageExtractionSchema, parseOrderImageExtractionText } from "@/modules/orders/domain/order-image-extraction";
+import { matchRegisteredCustomer, orderImageExtractionSchema, parseOrderImageExtractionText } from "@/modules/orders/domain/order-image-extraction";
 
 describe("lectura estructurada de una hoja de producción", () => {
   it("acepta cliente, fecha, material, código, referencia y cantidades por talla", () => {
@@ -26,5 +26,36 @@ describe("lectura estructurada de una hoja de producción", () => {
   it("recupera el JSON cuando el proveedor agrega una frase breve", () => {
     expect(parseOrderImageExtractionText("Resultado: {\"date\":null,\"customerName\":null,\"productionReference\":null,\"rows\":[],\"warnings\":[]}"))
       .toEqual({ date: null, customerName: null, productionReference: null, rows: [], warnings: [] });
+  });
+
+  it("contrasta el nombre leído con clientes registrados tolerando errores menores y razón social", () => {
+    const match = matchRegisteredCustomer("Inversiones Osequitap", [
+      { id: "customer-1", code: "CLI-000001", name: "INVERSIONES OSEQUITAR S.A.C." },
+      { id: "customer-2", code: "CLI-000002", name: "Calzados Jaguar" },
+    ]);
+
+    expect(match.status).toBe("MATCHED");
+    expect(match.suggestedCustomerId).toBe("customer-1");
+    expect(match.candidates[0]).toMatchObject({ id: "customer-1", code: "CLI-000001" });
+  });
+
+  it("no autoselecciona cuando hay clientes registrados indistinguibles", () => {
+    const match = matchRegisteredCustomer("Calzados Jaguar", [
+      { id: "customer-1", code: "CLI-000001", name: "Calzados Jaguar S.A.C." },
+      { id: "customer-2", code: "CLI-000002", name: "Calzados Jaguar E.I.R.L." },
+    ]);
+
+    expect(match.status).toBe("AMBIGUOUS");
+    expect(match.suggestedCustomerId).toBeNull();
+    expect(match.candidates).toHaveLength(2);
+  });
+
+  it("exige selección manual cuando el nombre no se parece a ningún cliente", () => {
+    const match = matchRegisteredCustomer("Cliente desconocido", [
+      { id: "customer-1", code: "CLI-000001", name: "Inversiones Osequitar" },
+    ]);
+
+    expect(match.status).toBe("NOT_FOUND");
+    expect(match.suggestedCustomerId).toBeNull();
   });
 });

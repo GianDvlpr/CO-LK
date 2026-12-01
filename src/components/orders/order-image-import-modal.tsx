@@ -35,10 +35,20 @@ type Analysis = {
   lines: Omit<ReviewLine, "unitPrice">[];
   variantOptions: { id: string; label: string }[];
   suggestedCustomerId: string | null;
+  customerMatch: {
+    status: "MATCHED" | "AMBIGUOUS" | "NOT_FOUND";
+    suggestedCustomerId: string | null;
+    candidates: Array<Customer & { score: number }>;
+  };
   referenceUsed: boolean;
   referenceWarning: string | null;
 };
-type FormValue = { provider: Provider; customerId: string; requestedAt: Dayjs; currencyId: string; exchangeRate: number; documentType: "INVOICE" | "RECEIPT"; paymentMethod: string; notes?: string };
+type FormValue = { provider: Provider; customerId: string; requestedAt: Dayjs; currencyId: string; exchangeRate: number; documentType: "INVOICE" | "RECEIPT"; paymentMethod: string };
+
+function currencyExchangeRate(currency?: Currency) {
+  if (!currency || currency.isBase) return 1;
+  return Number(currency.exchangeRates[0]?.rate ?? 1);
+}
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
@@ -64,6 +74,7 @@ export function OrderImageImportModal({
 }) {
   const queryClient = useQueryClient();
   const [form] = Form.useForm<FormValue>();
+  const selectedCurrencyId = Form.useWatch("currencyId", form);
   const [file, setFile] = useState<File>();
   const [previewUrl, setPreviewUrl] = useState<string>();
   const [analysis, setAnalysis] = useState<Analysis>();
@@ -79,13 +90,14 @@ export function OrderImageImportModal({
   };
   useEffect(() => {
     if (!open) return;
+    const defaultCurrency = currencies.find((item) => item.isBase) ?? currencies[0];
     form.setFieldsValue({
       provider: providers[0]?.value,
       requestedAt: dayjs(),
-      currencyId: currencies.find((item) => item.isBase)?.id ?? currencies[0]?.id,
-      exchangeRate: currencies.find((item) => item.isBase) ? 1 : Number(currencies[0]?.exchangeRates[0]?.rate ?? 1),
+      currencyId: defaultCurrency?.id,
+      exchangeRate: currencyExchangeRate(defaultCurrency),
       documentType: "INVOICE",
-      paymentMethod: "TRANSFER",
+      paymentMethod: "CREDIT",
     });
   }, [open, providers, currencies, form]);
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
@@ -112,7 +124,7 @@ export function OrderImageImportModal({
       setAnalysis(value);
       setLines(value.lines.map((line) => ({ ...line, unitPrice: 0 })));
       if (value.extracted.date) form.setFieldValue("requestedAt", dayjs(value.extracted.date));
-      if (value.suggestedCustomerId) form.setFieldValue("customerId", value.suggestedCustomerId);
+      form.setFieldValue("customerId", value.suggestedCustomerId ?? undefined);
       toast.success("Lectura terminada. Revisa cada talla antes de confirmar.");
     },
     onError: (error) => toast.error(error.message),
@@ -124,9 +136,11 @@ export function OrderImageImportModal({
       if (!file || !analysis) throw new Error("Analiza la foto antes de confirmar.");
       if (lines.some((line) => !line.productVariantId || line.quantity <= 0 || line.unitPrice < 0)) throw new Error("Confirma variante, cantidad y precio en todas las tallas.");
       const body = new FormData();
+      const currency = currencies.find((item) => item.id === values.currencyId);
       body.append("file", file);
       body.append("payload", JSON.stringify({
         ...values,
+        exchangeRate: currency?.code === "USD" ? values.exchangeRate : currencyExchangeRate(currency),
         requestedAt: values.requestedAt.format("YYYY-MM-DD"),
         extractedData: analysis.extracted,
         lines: lines.map((line) => ({ productVariantId: line.productVariantId, quantity: line.quantity, unitPrice: line.unitPrice, sourceRowIndex: line.rowIndex, material: line.material, hasFence: line.hasFence, colorMode: line.colorMode })),
@@ -151,6 +165,32 @@ export function OrderImageImportModal({
     id: variant.id,
     label: `${variant.sku} · ${variant.product.name} · ${variant.size.name} · ${variant.color.name}${variant.secondaryColor ? ` / ${variant.secondaryColor.name}` : ""}`,
   })), [analysis, variants]);
+  const selectedCurrency = currencies.find((currency) => currency.id === selectedCurrencyId);
+  const customerMatchPresentation = useMemo(() => {
+    if (!analysis) return null;
+    const readName = analysis.extracted.customerName ?? "no identificado";
+    const candidates = analysis.customerMatch.candidates.map((candidate) => `${candidate.code} · ${candidate.name}`).join("; ");
+    const bestCandidate = analysis.customerMatch.candidates[0];
+    if (analysis.customerMatch.status === "MATCHED") {
+      return {
+        type: "success" as const,
+        message: `Cliente registrado coincidente: ${bestCandidate ? `${bestCandidate.code} · ${bestCandidate.name}` : "seleccionado"}`,
+        description: `Nombre leído en la foto: ${readName}. Confirma que el cliente seleccionado sea correcto antes de crear la venta.`,
+      };
+    }
+    if (analysis.customerMatch.status === "AMBIGUOUS") {
+      return {
+        type: "warning" as const,
+        message: "El nombre coincide con más de un cliente registrado",
+        description: `Nombre leído: ${readName}. Coincidencias posibles: ${candidates}. Selecciona manualmente el cliente correcto.`,
+      };
+    }
+    return {
+      type: "warning" as const,
+      message: "El nombre leído no coincide con un cliente registrado",
+      description: `Nombre leído: ${readName}. Selecciona manualmente un cliente activo antes de confirmar.`,
+    };
+  }, [analysis]);
   const updateLine = (key: string, value: Partial<ReviewLine>) => setLines((current) => current.map((line) => line.key === key ? { ...line, ...value } : line));
   const updateRowMetadata = (rowIndex: number, value: Pick<Partial<ReviewLine>, "material" | "hasFence" | "colorMode">) => setLines((current) => current.map((line) => line.rowIndex === rowIndex ? { ...line, ...value } : line));
   const columns: ColumnsType<ReviewLine> = [
@@ -180,12 +220,11 @@ export function OrderImageImportModal({
         <Form.Item name="provider" label="IA para leer la foto" rules={[{ required: true }]}><Select options={providers} placeholder="Selecciona un proveedor" /></Form.Item>
         <Form.Item name="customerId" label="Cliente" rules={[{ required: true }]}><Select showSearch optionFilterProp="label" options={customers.map((item) => ({ value: item.id, label: `${item.code} · ${item.name}` }))} /></Form.Item>
         <Form.Item name="requestedAt" label="Fecha" rules={[{ required: true }]}><DatePicker style={{ width: "100%" }} /></Form.Item>
-        <Form.Item name="currencyId" label="Moneda" rules={[{ required: true }]}><Select onChange={(currencyId) => { const currency = currencies.find((item) => item.id === currencyId); form.setFieldValue("exchangeRate", currency?.isBase ? 1 : Number(currency?.exchangeRates[0]?.rate ?? 0)); }} options={currencies.map((item) => ({ value: item.id, label: `${item.code} · ${item.name}` }))} /></Form.Item>
-        <Form.Item name="exchangeRate" label="Tipo de cambio" rules={[{ required: true }]}><InputNumber min={0.000001} precision={6} style={{ width: "100%" }} /></Form.Item>
+        <Form.Item name="currencyId" label="Moneda" rules={[{ required: true }]}><Select onChange={(currencyId) => { const currency = currencies.find((item) => item.id === currencyId); form.setFieldValue("exchangeRate", currencyExchangeRate(currency)); }} options={currencies.map((item) => ({ value: item.id, label: `${item.code} · ${item.name}` }))} /></Form.Item>
+        {selectedCurrency?.code === "USD" ? <Form.Item name="exchangeRate" label="Tipo de cambio" rules={[{ required: true, message: "Ingresa el tipo de cambio." }, { type: "number", min: 0.000001, message: "El tipo de cambio debe ser mayor que cero." }]}><InputNumber min={0.000001} precision={6} style={{ width: "100%" }} /></Form.Item> : null}
         <Form.Item name="documentType" label="Comprobante previsto" rules={[{ required: true }]}><Select options={[{ value: "INVOICE", label: "Factura" }, { value: "RECEIPT", label: "Boleta" }]} /></Form.Item>
         <Form.Item name="paymentMethod" label="Forma de pago" rules={[{ required: true }]}><Select options={[{ value: "CASH", label: "Efectivo" }, { value: "TRANSFER", label: "Transferencia" }, { value: "CARD", label: "Tarjeta" }, { value: "CREDIT", label: "Crédito" }, { value: "OTHER", label: "Otro" }]} /></Form.Item>
       </div>
-      <Form.Item name="notes" label="Observaciones"><Input.TextArea rows={2} maxLength={500} /></Form.Item>
     </Form>
     <Space align="start" wrap style={{ width: "100%", marginBottom: 16 }}>
       <Upload.Dragger accept="image/jpeg,image/png,image/webp" maxCount={1} showUploadList={false} beforeUpload={(selected) => { chooseFile(selected as File); return false; }} style={{ width: 420 }}>
@@ -195,7 +234,8 @@ export function OrderImageImportModal({
       </Upload.Dragger>
       {previewUrl ? <Image src={previewUrl} alt="Foto del formato de producción" width={180} height={150} style={{ objectFit: "contain", borderRadius: 8 }} /> : null}
     </Space>
-    {analysis ? <Alert type="info" showIcon message={`Cliente leído: ${analysis.extracted.customerName ?? "no identificado"}`} description={`Fecha: ${analysis.extracted.date ? dayjs(analysis.extracted.date).format("DD/MM/YYYY") : "por revisar"}${analysis.extracted.productionReference ? ` · Referencia: ${analysis.extracted.productionReference}` : ""} · ${analysis.referenceUsed ? "Referencia visual privada aplicada" : "Sin referencia visual"}`} style={{ marginBottom: 16 }} /> : null}
+    {customerMatchPresentation ? <Alert type={customerMatchPresentation.type} showIcon message={customerMatchPresentation.message} description={customerMatchPresentation.description} style={{ marginBottom: 16 }} /> : null}
+    {analysis ? <Alert type="info" showIcon message={`Fecha: ${analysis.extracted.date ? dayjs(analysis.extracted.date).format("DD/MM/YYYY") : "por revisar"}`} description={`${analysis.extracted.productionReference ? `Referencia: ${analysis.extracted.productionReference} · ` : ""}${analysis.referenceUsed ? "Referencia visual privada aplicada" : "Sin referencia visual"}`} style={{ marginBottom: 16 }} /> : null}
     {analysis?.referenceWarning ? <Alert type="warning" showIcon message="No se aplicó la referencia visual" description={analysis.referenceWarning} style={{ marginBottom: 16 }} /> : null}
     {analysis?.extracted.warnings.length ? <Alert type="warning" showIcon message="Dudas de la lectura" description={analysis.extracted.warnings.join(" · ")} style={{ marginBottom: 16 }} /> : null}
     {analysis ? <Table rowKey="key" size="small" sticky={false} pagination={false} columns={columns} dataSource={lines} scroll={{ x: 1100 }} /> : <Alert type="info" showIcon message="La IA no creará documentos hasta que analices, revises y confirmes la lectura." />}

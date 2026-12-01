@@ -20,7 +20,6 @@ const payloadSchema = z.object({
   documentType: z.enum(["INVOICE", "RECEIPT"]),
   paymentMethod: z.enum(["CASH", "TRANSFER", "CARD", "CREDIT", "OTHER"]),
   provider: z.enum(["openai", "anthropic"]),
-  notes: z.string().trim().max(500).optional(),
   extractedData: z.unknown(),
   lines: z.array(z.object({
     productVariantId: z.uuid(),

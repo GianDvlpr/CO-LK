@@ -19,6 +19,81 @@ export const orderImageExtractionSchema = z.object({
 
 export type ExtractedOrderImage = z.infer<typeof orderImageExtractionSchema>;
 
+export type RegisteredCustomer = { id: string; code: string; name: string };
+export type RegisteredCustomerMatch = {
+  status: "MATCHED" | "AMBIGUOUS" | "NOT_FOUND";
+  suggestedCustomerId: string | null;
+  candidates: Array<RegisteredCustomer & { score: number }>;
+};
+
+function normalizeCustomerName(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .replaceAll(".", "")
+    .replace(/[^A-Z0-9]+/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+function withoutLegalSuffix(value: string) {
+  const suffixes = new Set(["SAC", "SA", "EIRL", "SRL", "SAA"]);
+  const tokens = value.split(" ");
+  while (tokens.length > 1 && suffixes.has(tokens.at(-1) ?? "")) tokens.pop();
+  return tokens.join(" ");
+}
+
+function levenshteinSimilarity(left: string, right: string) {
+  if (left === right) return 1;
+  if (!left || !right) return 0;
+  let previous = Array.from({ length: right.length + 1 }, (_, index) => index);
+  for (let leftIndex = 1; leftIndex <= left.length; leftIndex += 1) {
+    const current = [leftIndex];
+    for (let rightIndex = 1; rightIndex <= right.length; rightIndex += 1) {
+      current[rightIndex] = Math.min(
+        current[rightIndex - 1] + 1,
+        previous[rightIndex] + 1,
+        previous[rightIndex - 1] + (left[leftIndex - 1] === right[rightIndex - 1] ? 0 : 1),
+      );
+    }
+    previous = current;
+  }
+  return 1 - previous[right.length] / Math.max(left.length, right.length);
+}
+
+function customerNameScore(readName: string, registeredName: string) {
+  const read = normalizeCustomerName(readName);
+  const registered = normalizeCustomerName(registeredName);
+  if (!read || !registered) return 0;
+  if (read === registered) return 1;
+
+  const readCore = withoutLegalSuffix(read);
+  const registeredCore = withoutLegalSuffix(registered);
+  if (readCore === registeredCore) return 0.99;
+
+  const readCompact = readCore.replaceAll(" ", "");
+  const registeredCompact = registeredCore.replaceAll(" ", "");
+  const shortest = Math.min(readCompact.length, registeredCompact.length);
+  if (shortest >= 6 && (readCompact.includes(registeredCompact) || registeredCompact.includes(readCompact))) return 0.94;
+  return levenshteinSimilarity(readCompact, registeredCompact);
+}
+
+export function matchRegisteredCustomer(readName: string | null, customers: RegisteredCustomer[]): RegisteredCustomerMatch {
+  if (!readName?.trim()) return { status: "NOT_FOUND", suggestedCustomerId: null, candidates: [] };
+  const ranked = customers
+    .map((customer) => ({ ...customer, score: Number(customerNameScore(readName, customer.name).toFixed(3)) }))
+    .filter((customer) => customer.score >= 0.55)
+    .sort((left, right) => right.score - left.score || left.name.localeCompare(right.name, "es"))
+    .slice(0, 3);
+  const [best, second] = ranked;
+  if (!best || best.score < 0.78) return { status: "NOT_FOUND", suggestedCustomerId: null, candidates: ranked };
+  if (second && best.score - second.score < 0.06) {
+    return { status: "AMBIGUOUS", suggestedCustomerId: null, candidates: ranked };
+  }
+  return { status: "MATCHED", suggestedCustomerId: best.id, candidates: ranked };
+}
+
 export function parseOrderImageExtractionText(text: string) {
   const cleaned = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
   try {
