@@ -106,7 +106,7 @@ describe("import workbooks", () => {
 
   it("convierte encabezados amigables, tolera columnas reordenadas y admite encabezados técnicos", async () => {
     const bytes = await createWorkbook("products", {
-      Productos: [["PROD-TEMP-1", null, "I0034", "Zapato clásico", "Calzado", "Modelo de prueba", "SI", null, "38", "NEG", null, "UN", 0, 120, "SI"]],
+      Productos: [["PROD-TEMP-1", null, "I0034", "Zapato clásico", "Calzado", "Modelo de prueba", "SI", null, "D38", "NEG", null, "UN", 0, 120, "SI"]],
     });
     const reordered = new ExcelJS.Workbook();
     await reordered.xlsx.load(Buffer.from(bytes as ArrayBuffer) as unknown as Parameters<typeof reordered.xlsx.load>[0]);
@@ -196,7 +196,7 @@ describe("import workbooks", () => {
 
   it("acepta un reporte que conserva el mismo formato de la plantilla", async () => {
     const bytes = await createWorkbook("products", {
-      Productos: [["ZAP-001", "ZAP-001", "I0034", "Zapato clásico", "Calzado", "Modelo de prueba", "SI", "ZAP-001-38-NEG", "38", "NEG", null, "UN", 0, 120, "SI"]],
+      Productos: [["ZAP-001", "ZAP-001", "I0034", "Zapato clásico", "Calzado", "Modelo de prueba", "SI", "ZAP-001-D38-NEG", "D38", "NEG", null, "UN", 0, 120, "SI"]],
     });
     const result = await validateWorkbook("products", bytes as ArrayBuffer);
 
@@ -207,7 +207,7 @@ describe("import workbooks", () => {
 
   it("acepta registros nuevos sin código usando una referencia de carga", async () => {
     const bytes = await createWorkbook("orders", {
-      Pedidos: [["PEDIDO-NUEVO-1", null, "CLI-01", "2026-10-01", null, "PEN", 1, "BORRADOR", null, 1, "SKU-01", 2, 10]],
+      Pedidos: [["PEDIDO-NUEVO-1", null, "CLI-01", null, "2026-10-01", null, "PEN", 1, "BORRADOR", null, 1, "SKU-01", null, null, null, 2, 10]],
     });
     const result = await validateWorkbook("orders", bytes as ArrayBuffer);
 
@@ -217,8 +217,8 @@ describe("import workbooks", () => {
   it("detecta claves repetidas antes de confirmar la importación", async () => {
     const bytes = await createWorkbook("orders", {
       Pedidos: [
-        ["REF-1", "PED-001", "CLI-01", "2026-10-01", null, "PEN", 1, "BORRADOR", null, 1, "SKU-01", 2, 10],
-        ["REF-2", "ped-001", "CLI-02", "2026-10-02", null, "PEN", 1, "BORRADOR", null, 1, "SKU-02", 3, 12],
+        ["REF-1", "PED-001", "CLI-01", null, "2026-10-01", null, "PEN", 1, "BORRADOR", null, 1, "SKU-01", null, null, null, 2, 10],
+        ["REF-2", "ped-001", "CLI-02", null, "2026-10-02", null, "PEN", 1, "BORRADOR", null, 1, "SKU-02", null, null, null, 3, 12],
       ],
     });
     const result = await validateWorkbook("orders", bytes as ArrayBuffer);
@@ -229,8 +229,8 @@ describe("import workbooks", () => {
   it("omite una fila idéntica repetida y la informa como advertencia", async () => {
     const bytes = await createWorkbook("orders", {
       Pedidos: [
-        ["REF-1", "PED-001", "CLI-01", "2026-10-01", null, "PEN", 1, "BORRADOR", null, 1, "SKU-01", 2, 10],
-        ["REF-1", "PED-001", "CLI-01", "2026-10-01", null, "PEN", 1, "BORRADOR", null, 1, "SKU-01", 2, 10],
+        ["REF-1", "PED-001", "CLI-01", null, "2026-10-01", null, "PEN", 1, "BORRADOR", null, 1, "SKU-01", null, null, null, 2, 10],
+        ["REF-1", "PED-001", "CLI-01", null, "2026-10-01", null, "PEN", 1, "BORRADOR", null, 1, "SKU-01", null, null, null, 2, 10],
       ],
     });
     const result = await validateWorkbook("orders", bytes as ArrayBuffer);
@@ -287,7 +287,7 @@ describe("import workbooks", () => {
 
   it("detalla la columna y la corrección sugerida cuando falta un dato obligatorio", async () => {
     const bytes = await createWorkbook("orders", {
-      Pedidos: [["PEDIDO-1", null, null, "2026-10-01", null, "PEN", 1, "BORRADOR", null, 1, "SKU-01", 2, 10]],
+      Pedidos: [["PEDIDO-1", null, null, null, "2026-10-01", null, "PEN", 1, "BORRADOR", null, 1, "SKU-01", null, null, null, 2, 10]],
     });
     const result = await validateWorkbook("orders", bytes as ArrayBuffer);
     const error = result.errors.find((item) => item.field === "cliente_codigo");

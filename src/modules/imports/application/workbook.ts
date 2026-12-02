@@ -62,7 +62,7 @@ export const workbookSpecs: Record<ImportModule, ModuleSpec> = {
   orders: {
     label: "Pedidos", permission: "orders.read", file: "pedidos",
     sheets: [
-      { name: "Pedidos", columns: ["referencia_carga", "numero_pedido", "cliente_codigo", "fecha", "fecha_requerida", "moneda", "tipo_cambio_pen", "estado", "observaciones", "linea_numero", "sku", "cantidad", "precio_neto_unitario", "tasa_igv", "subtotal_neto", "igv", "total_linea"], required: ["referencia_carga", "cliente_codigo", "fecha", "linea_numero", "sku", "cantidad", "precio_neto_unitario"], uniqueBy: [["referencia_carga", "sku"], ["referencia_carga", "linea_numero"], ["numero_pedido", "sku"], ["numero_pedido", "linea_numero"]], numeric: ["linea_numero", "cantidad", "precio_neto_unitario"] },
+      { name: "Pedidos", columns: ["referencia_carga", "numero_pedido", "cliente_codigo", "marca_cliente", "fecha", "fecha_requerida", "moneda", "tipo_cambio_pen", "estado", "observaciones", "linea_numero", "sku", "cerco_codigo", "inserto_punta_codigo", "inserto_talon_codigo", "cantidad", "precio_neto_unitario", "tasa_igv", "subtotal_neto", "igv", "total_linea"], required: ["referencia_carga", "cliente_codigo", "fecha", "linea_numero", "sku", "cantidad", "precio_neto_unitario"], uniqueBy: [["referencia_carga", "sku"], ["referencia_carga", "linea_numero"], ["numero_pedido", "sku"], ["numero_pedido", "linea_numero"]], numeric: ["linea_numero", "cantidad", "precio_neto_unitario"] },
     ],
   },
 };
@@ -87,9 +87,10 @@ function exampleValue(column: string): string | number {
     cantidad: 100, costo_unitario_pen: 4.5, receta_codigo: "(se genera)", tipo_resultado: "ALMACEN", resultado_codigo: "IE-000001", producto_codigo: "(se genera)",
     costo_manual: 25.5,
     codigo_producto_proveedor: "PVC-450S", precio_neto: 4.5, costo_total: 5.31,
-    variante_sku: "ZAP-001-40-NEG", version: 1, rendimiento: 1, unidad_salida: "PAR",
+    variante_sku: "ZAP-001-NEG-D40", version: 1, rendimiento: 1, unidad_salida: "PAR",
     unidad: "KG", categoria: "Calzado", descripcion: "Suela urbana", codigo_matriz: "I0034", sku: "(se genera)",
-    talla: "39", color: "NEG", color_secundario: "ROJ", precio_venta: 120, numero_pedido: "(se genera)", cliente_codigo: "CLI-000001",
+    talla: "D39", color: "NEG", color_secundario: "ROJ", precio_venta: 120, numero_pedido: "(se genera)", cliente_codigo: "CLI-000001", marca_cliente: "Paso Firme",
+    cerco_codigo: "MP-000016", inserto_punta_codigo: "MP-000018", inserto_talon_codigo: "MP-000017",
     fecha_requerida: "2026-10-20", precio_neto_unitario: 100,
     formula_codigo: "(se genera)", nombre_formula: "Compuesto PVC negro", insumo_resultante_codigo: "IE-000001", componente_codigo: "MP-000001", cantidad_componente: 80,
   };
@@ -174,13 +175,17 @@ const columnDescriptions: Record<string, string> = {
   descripcion: "Descripción ampliada del producto.",
   sku: "Código autogenerado de la variante. En registros nuevos déjalo vacío; en reportes permite identificar una variante existente.",
   color_secundario: "Código del color secundario C2. Es opcional y solo se usa cuando la suela es bicolor.",
-  talla: "Talla de la variante del producto.",
+  talla: "Código de talla con grupo: N21–N33 para Niño, J34–J37 para Juvenil, D34–D40 para Dama o C38–C43 para Caballero.",
   color: "Color de la variante del producto.",
   precio_venta: "Precio de venta de la variante.",
   numero_pedido: "Código oficial del pedido. Déjalo vacío al crear; el sistema lo genera y lo incluye en los reportes.",
   cliente_codigo: "Código del cliente registrado en el sistema.",
+  marca_cliente: "Nombre de una marca activa registrada para el cliente. Es opcional y se aplica a todo el pedido.",
   fecha_requerida: "Fecha en la que el cliente necesita recibir el pedido.",
   precio_neto_unitario: "Precio de venta por unidad sin IGV.",
+  cerco_codigo: "Código del ítem activo de Almacén que se adiciona como cerco o vira a esta línea del pedido.",
+  inserto_punta_codigo: "Código del ítem activo de Almacén que se adiciona como inserto de punta a esta línea del pedido.",
+  inserto_talon_codigo: "Código del ítem activo de Almacén que se adiciona como inserto de talón a esta línea del pedido.",
   notas: "Observación opcional de la fórmula o registro.",
 };
 
@@ -280,8 +285,12 @@ const friendlyLabels: Record<string, string> = {
   precio_venta: "Precio de venta",
   numero_pedido: "Número de pedido",
   cliente_codigo: "Código de cliente",
+  marca_cliente: "Marca del cliente",
   fecha_requerida: "Fecha requerida",
   precio_neto_unitario: "Precio unitario sin IGV",
+  cerco_codigo: "Código de cerco / vira",
+  inserto_punta_codigo: "Código de inserto de punta",
+  inserto_talon_codigo: "Código de inserto de talón",
 };
 
 export function workbookColumnLabel(sheet: string, column: string) {

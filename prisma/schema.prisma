@@ -119,6 +119,14 @@ enum SalesOrderOrigin {
   IMAGE_ALREADY_PRODUCED
 }
 
+enum SizeGroup {
+  CHILD
+  YOUTH
+  WOMEN
+  MEN
+  STANDARD
+}
+
 enum QuotationStatus {
   DRAFT
   SENT
@@ -545,6 +553,9 @@ model InventoryItem {
   productionOrderMaterials   ProductionOrder[]                 @relation("ProductionOrderMaterialItem")
   productionOrderOutputs     ProductionOrder[]                 @relation("ProductionOrderOutputItem")
   productionComponents       ProductionComponent[]
+  salesOrderLineFences       SalesOrderLine[]                  @relation("SalesOrderLineFenceItem")
+  salesOrderLineToeInserts   SalesOrderLine[]                  @relation("SalesOrderLineToeInsertItem")
+  salesOrderLineHeelInserts  SalesOrderLine[]                  @relation("SalesOrderLineHeelInsertItem")
   formulaOutputs             InventoryFormula[]                @relation("InventoryFormulaOutput")
   formulaIngredients         InventoryFormulaIngredient[]      @relation("InventoryFormulaIngredientItem")
   transformationMaterials    InventoryTransformationMaterial[] @relation("InventoryTransformationMaterialItem")
@@ -910,6 +921,7 @@ model Product {
   matrixCode  String           @map("matrix_code")
   name        String
   description String?
+  sizeGroup   SizeGroup        @default(STANDARD) @map("size_group")
   active      Boolean          @default(true)
   createdAt   DateTime         @default(now()) @map("created_at")
   updatedAt   DateTime         @updatedAt @map("updated_at")
@@ -929,11 +941,14 @@ model Size {
   companyId String           @map("company_id") @db.Uuid
   code      String
   name      String
+  group     SizeGroup        @default(STANDARD) @map("size_group")
+  numericValue Int?          @map("numeric_value")
   sortOrder Int              @default(0) @map("sort_order")
   company   Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
   variants  ProductVariant[]
 
   @@unique([companyId, code])
+  @@unique([companyId, group, numericValue])
   @@map("sizes")
 }
 
@@ -1327,6 +1342,7 @@ model CustomerBrand {
   updatedAt        DateTime          @updatedAt @map("updated_at")
   customer         Customer          @relation(fields: [customerId], references: [id], onDelete: Cascade)
   productionOrders ProductionOrder[]
+  salesOrders      SalesOrder[]
 
   @@unique([customerId, name])
   @@index([customerId, active])
@@ -1337,6 +1353,7 @@ model SalesOrder {
   id               String                      @id @default(uuid()) @db.Uuid
   companyId        String                      @map("company_id") @db.Uuid
   customerId       String                      @map("customer_id") @db.Uuid
+  customerBrandId  String?                     @map("customer_brand_id") @db.Uuid
   number           String
   status           SalesOrderStatus            @default(DRAFT)
   origin           SalesOrderOrigin            @default(MANUAL)
@@ -1347,6 +1364,7 @@ model SalesOrder {
   updatedAt        DateTime                    @updatedAt @map("updated_at")
   company          Company                     @relation(fields: [companyId], references: [id], onDelete: Cascade)
   customer         Customer                    @relation(fields: [customerId], references: [id])
+  customerBrand    CustomerBrand?              @relation(fields: [customerBrandId], references: [id], onDelete: Restrict)
   lines            SalesOrderLine[]
   pickPackOrder    PickPackOrder?
   productionOrders ProductionOrderSalesOrder[]
@@ -1356,6 +1374,7 @@ model SalesOrder {
 
   @@unique([companyId, number])
   @@index([companyId, status, requestedAt])
+  @@index([customerBrandId])
   @@map("sales_orders")
 }
 
@@ -1516,14 +1535,23 @@ model SalesOrderLine {
   salesOrderId      String           @map("sales_order_id") @db.Uuid
   productVariantId  String           @map("product_variant_id") @db.Uuid
   productionOrderId String?          @map("production_order_id") @db.Uuid
+  fenceItemId       String?          @map("fence_item_id") @db.Uuid
+  toeInsertItemId   String?          @map("toe_insert_item_id") @db.Uuid
+  heelInsertItemId  String?          @map("heel_insert_item_id") @db.Uuid
   quantity          Decimal          @db.Decimal(18, 6)
   unitPrice         Decimal          @default(0) @map("unit_price") @db.Decimal(18, 4)
   salesOrder        SalesOrder       @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
   productVariant    ProductVariant   @relation(fields: [productVariantId], references: [id])
   productionOrder   ProductionOrder? @relation(fields: [productionOrderId], references: [id])
+  fenceItem          InventoryItem?   @relation("SalesOrderLineFenceItem", fields: [fenceItemId], references: [id], onDelete: Restrict)
+  toeInsertItem      InventoryItem?   @relation("SalesOrderLineToeInsertItem", fields: [toeInsertItemId], references: [id], onDelete: Restrict)
+  heelInsertItem     InventoryItem?   @relation("SalesOrderLineHeelInsertItem", fields: [heelInsertItemId], references: [id], onDelete: Restrict)
   pickPackLine      PickPackLine?
 
   @@index([salesOrderId, productVariantId])
+  @@index([fenceItemId])
+  @@index([toeInsertItemId])
+  @@index([heelInsertItemId])
   @@map("sales_order_lines")
 }
 

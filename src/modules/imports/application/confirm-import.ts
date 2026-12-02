@@ -5,6 +5,7 @@ import { calculatePurchaseLine } from "@/modules/purchases/domain/calculate-purc
 import { nextBusinessCode } from "@/lib/database/business-code";
 import { isBlankNumericCell } from "@/modules/imports/domain/numeric-cell";
 import { buildProductSku, normalizeMatrixCode, productVariantColorLabel } from "@/modules/products/domain/product-sku";
+import { parseGroupedSizeCode } from "@/modules/products/domain/size-groups";
 import { createsInventoryFormulaCycle } from "@/modules/inventory/domain/inventory-formula-cycle";
 import { normalizeDefaultPresentation } from "@/modules/inventory/domain/default-presentation";
 import { resolveRecipeVersionCost } from "@/modules/recipes/application/recipe-cost-service";
@@ -212,7 +213,21 @@ async function importProducts(tx: Prisma.TransactionClient, data: ImportData, co
     const code = suppliedCode || await nextBusinessCode(tx, companyId, "PRODUCT");
     const matrixCode = normalizeMatrixCode(text(row, "codigo_matriz") || existing?.matrixCode || "");
     if (!matrixCode) throw new ImportApplicationError("MATRIX_REQUIRED", "El código de matriz es obligatorio para generar los SKU.", row.rowNumber, "codigo_matriz");
-    const values = { matrixCode, name: text(row, "nombre"), description: text(row, "descripcion") || null, active: boolean(row, "producto_activo") };
+    const groupedSizes = productRows
+      .map((item) => parseGroupedSizeCode(text(item, "talla")))
+      .filter((item): item is NonNullable<typeof item> => item !== null);
+    const requestedGroups = [...new Set(groupedSizes.map((item) => item.group))];
+    if (!existing && groupedSizes.length !== productRows.length) throw new ImportApplicationError("SIZE_GROUP_REQUIRED", "Los productos nuevos deben usar códigos de talla agrupados como D39, C40, J35 o N22.", row.rowNumber, "talla");
+    if (requestedGroups.length > 1) throw new ImportApplicationError("SIZE_GROUP_CONFLICT", "Todas las variantes del producto deben pertenecer al mismo grupo de tallas.", row.rowNumber, "talla");
+    const sizeGroup = requestedGroups[0] ?? existing?.sizeGroup ?? "STANDARD";
+    if (existing && requestedGroups.length && existing.sizeGroup !== sizeGroup) throw new ImportApplicationError("SIZE_GROUP_CHANGE_REQUIRES_UI", "Reclasifica primero el grupo del producto desde el módulo Productos.", row.rowNumber, "talla");
+    const values = {
+      matrixCode,
+      name: text(row, "nombre"),
+      description: text(row, "descripcion") || null,
+      sizeGroup,
+      active: boolean(row, "producto_activo"),
+    };
     const product = existing
       ? await tx.product.update({ where: { id: existing.id }, data: values })
       : await tx.product.create({ data: { companyId, code, ...values } });
@@ -374,15 +389,27 @@ async function importOrders(tx: Prisma.TransactionClient, data: ImportData, comp
     const orderNumber = suppliedNumber || await nextBusinessCode(tx, companyId, "SALES_ORDER", requestedAt);
     const customer = await tx.customer.findUnique({ where: { companyId_code: { companyId, code: text(row, "cliente_codigo") } } });
     if (!customer || !customer.active) throw new ImportApplicationError("INVALID_REFERENCE", "El cliente no existe o está inactivo.", row.rowNumber, "cliente_codigo");
+    const rawBrandName = detailRows.map((item) => text(item, "marca_cliente")).find(Boolean) ?? "";
+    const brandNames = [...new Set(detailRows.map((item) => normalizeReference(text(item, "marca_cliente"))).filter(Boolean))];
+    if (brandNames.length > 1) throw new ImportApplicationError("INVALID_REFERENCE", "Todas las líneas del pedido deben usar la misma marca del cliente.", row.rowNumber, "marca_cliente");
+    const customerBrand = brandNames[0] ? await tx.customerBrand.findFirst({ where: { customerId: customer.id, active: true, name: { equals: rawBrandName, mode: "insensitive" } } }) : null;
+    if (brandNames[0] && !customerBrand) throw new ImportApplicationError("INVALID_REFERENCE", "La marca no existe, está inactiva o no pertenece al cliente.", row.rowNumber, "marca_cliente");
     if (!detailRows.length) throw new ImportApplicationError("ORDER_EMPTY", `El pedido ${orderNumber} no tiene detalle.`, row.rowNumber);
     unique(detailRows.map((item) => text(item, "sku")), `El pedido ${orderNumber} contiene SKU repetidos.`, row.rowNumber);
     const lines = [];
     for (const detail of detailRows) {
       const variant = await tx.productVariant.findUnique({ where: { sku: text(detail, "sku") }, include: { inventoryItem: true } });
       if (!variant || variant.inventoryItem.companyId !== companyId) throw new ImportApplicationError("INVALID_REFERENCE", "El SKU no existe.", detail.rowNumber, "sku");
-      lines.push({ productVariantId: variant.id, quantity: positive(detail, "cantidad").toString(), unitPrice: positive(detail, "precio_neto_unitario").toString() });
+      const component = async (field: "cerco_codigo" | "inserto_punta_codigo" | "inserto_talon_codigo") => {
+        const code = text(detail, field).toUpperCase();
+        if (!code) return null;
+        const item = await tx.inventoryItem.findFirst({ where: { companyId, code, active: true, type: { not: "FINISHED_PRODUCT" } }, select: { id: true } });
+        if (!item) throw new ImportApplicationError("INVALID_REFERENCE", `El componente ${code} no existe, está inactivo o es un producto terminado.`, detail.rowNumber, field);
+        return item.id;
+      };
+      lines.push({ productVariantId: variant.id, fenceItemId: await component("cerco_codigo"), toeInsertItemId: await component("inserto_punta_codigo"), heelInsertItemId: await component("inserto_talon_codigo"), quantity: positive(detail, "cantidad").toString(), unitPrice: positive(detail, "precio_neto_unitario").toString() });
     }
-    await tx.salesOrder.create({ data: { companyId, customerId: customer.id, number: orderNumber, status: "DRAFT", requestedAt, promisedAt: date(row, "fecha_requerida", true), notes: text(row, "observaciones") || null, lines: { create: lines } } });
+    await tx.salesOrder.create({ data: { companyId, customerId: customer.id, customerBrandId: customerBrand?.id ?? null, number: orderNumber, status: "DRAFT", requestedAt, promisedAt: date(row, "fecha_requerida", true), notes: text(row, "observaciones") || null, lines: { create: lines } } });
     created(result);
   }
 }

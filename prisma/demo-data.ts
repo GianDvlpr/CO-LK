@@ -342,10 +342,10 @@ async function completeDemoProduction(companyId: string, orderId: string, userId
   }
 }
 
-type DemoSalesOrderInput = { companyId: string; number: string; customerId: string; requestedAt: Date; promisedAt: Date; notes: string; lines: { productVariantId: string; quantity: number; unitPrice: number }[] };
+type DemoSalesOrderInput = { companyId: string; number: string; customerId: string; customerBrandId?: string; requestedAt: Date; promisedAt: Date; notes: string; lines: { productVariantId: string; fenceItemId?: string; toeInsertItemId?: string; heelInsertItemId?: string; quantity: number; unitPrice: number }[] };
 
 async function createDemoSalesOrder(input: DemoSalesOrderInput) {
-  return prisma.salesOrder.create({ data: { companyId: input.companyId, customerId: input.customerId, number: input.number, requestedAt: input.requestedAt, promisedAt: input.promisedAt, notes: input.notes, lines: { create: input.lines } } });
+  return prisma.salesOrder.create({ data: { companyId: input.companyId, customerId: input.customerId, customerBrandId: input.customerBrandId, number: input.number, requestedAt: input.requestedAt, promisedAt: input.promisedAt, notes: input.notes, lines: { create: input.lines } } });
 }
 
 async function confirmDemoSalesOrder(companyId: string, orderId: string, warehouseId: string) {
@@ -463,12 +463,13 @@ async function main() {
     { key: "DEMO-MP-PIG-ROJ", code: "MP-000015", name: "Pigmento rojo", type: "RAW_MATERIAL", unit: "KG", minimumStock: 6 },
     { key: "DEMO-MP-VIRA", code: "MP-000016", name: "Cerco / vira negra", type: "RAW_MATERIAL", unit: "M", minimumStock: 40 },
     { key: "DEMO-MP-INS-TAL", code: "MP-000017", name: "Inserto de talón", type: "RAW_MATERIAL", unit: "UND", minimumStock: 50 },
+    { key: "DEMO-MP-INS-PUN", code: "MP-000018", name: "Inserto de punta", type: "RAW_MATERIAL", unit: "UND", minimumStock: 50 },
   ];
   const chemicalMaterialKeys = new Set(["DEMO-MP-AL", "DEMO-MP-EST", "DEMO-MP-ZINC", "DEMO-MP-PIG", "DEMO-MP-CACO3", "DEMO-MP-AZU", "DEMO-MP-DESM", "DEMO-MP-PIG-ROJ"]);
   const materials = await Promise.all(materialDefinitions.map((item) => {
     const supplierId = chemicalMaterialKeys.has(item.key)
       ? supplierChemicals.id
-      : item.type === "WASTE" || ["DEMO-MP-CAU", "DEMO-MP-CG", "DEMO-MP-VIRA", "DEMO-MP-INS-TAL"].includes(item.key)
+      : item.type === "WASTE" || ["DEMO-MP-CAU", "DEMO-MP-CG", "DEMO-MP-VIRA", "DEMO-MP-INS-TAL", "DEMO-MP-INS-PUN"].includes(item.key)
         ? supplierRubber.id
         : supplierPolymers.id;
     const defaultWarehouseId = item.type === "WASTE" ? wasteWarehouse.id : chemicalMaterialKeys.has(item.key) ? chemicalWarehouse.id : warehouse.id;
@@ -478,33 +479,33 @@ async function main() {
   const intermediateCompound = await prisma.inventoryItem.create({ data: { companyId: company.id, code: "IE-000001", abbreviation: "CM-N", name: "Compuesto maestro negro PVC/TR", type: "INTERMEDIATE", unitId: unitByCode.get("KG")!.id, defaultWarehouseId: warehouse.id, minimumStock: 8, lotTrackingMode: "NONE" } });
 
   const [size38, size39, size40, size41, size42] = await Promise.all([
-    prisma.size.create({ data: { companyId: company.id, code: "38", name: "Talla 38", sortOrder: 38 } }),
-    prisma.size.create({ data: { companyId: company.id, code: "39", name: "Talla 39", sortOrder: 39 } }),
-    prisma.size.create({ data: { companyId: company.id, code: "40", name: "Talla 40", sortOrder: 40 } }),
-    prisma.size.create({ data: { companyId: company.id, code: "41", name: "Talla 41", sortOrder: 41 } }),
-    prisma.size.create({ data: { companyId: company.id, code: "42", name: "Talla 42", sortOrder: 42 } }),
+    prisma.size.create({ data: { companyId: company.id, code: "C38", name: "38", group: "MEN", numericValue: 38, sortOrder: 4038 } }),
+    prisma.size.create({ data: { companyId: company.id, code: "C39", name: "39", group: "MEN", numericValue: 39, sortOrder: 4039 } }),
+    prisma.size.create({ data: { companyId: company.id, code: "C40", name: "40", group: "MEN", numericValue: 40, sortOrder: 4040 } }),
+    prisma.size.create({ data: { companyId: company.id, code: "C41", name: "41", group: "MEN", numericValue: 41, sortOrder: 4041 } }),
+    prisma.size.create({ data: { companyId: company.id, code: "C42", name: "42", group: "MEN", numericValue: 42, sortOrder: 4042 } }),
   ]);
   const [black, white, red] = await Promise.all([
     prisma.color.create({ data: { companyId: company.id, code: "NEG", name: "Negro", hex: "#111827" } }),
     prisma.color.create({ data: { companyId: company.id, code: "BLA", name: "Blanco", hex: "#F8FAFC" } }),
     prisma.color.create({ data: { companyId: company.id, code: "ROJ", name: "Rojo", hex: "#B91C1C" } }),
   ]);
-  const urbanSoleProduct = await prisma.product.create({ data: { companyId: company.id, code: `PROD-${businessYear}-000001`, matrixCode: "I0034", name: "Suela Urbana Flex", description: "Suela flexible de PVC/TR para calzado urbano, disponible en versión monocolor y bicolor" } });
-  const industrialSoleProduct = await prisma.product.create({ data: { companyId: company.id, code: `PROD-${businessYear}-000002`, matrixCode: "I0042", name: "Suela Industrial Grip", description: "Suela antideslizante reforzada para calzado industrial" } });
+  const urbanSoleProduct = await prisma.product.create({ data: { companyId: company.id, code: `PROD-${businessYear}-000001`, matrixCode: "I0034", name: "Suela Urbana Flex", description: "Suela flexible de PVC/TR para calzado urbano, disponible en versión monocolor y bicolor", sizeGroup: "MEN" } });
+  const industrialSoleProduct = await prisma.product.create({ data: { companyId: company.id, code: `PROD-${businessYear}-000002`, matrixCode: "I0042", name: "Suela Industrial Grip", description: "Suela antideslizante reforzada para calzado industrial", sizeGroup: "MEN" } });
 
   async function createVariant(productId: string, sizeId: string, colorId: string, sku: string, itemName: string, secondaryColorId?: string) {
     const inventoryItem = await prisma.inventoryItem.create({ data: { companyId: company.id, code: sku, name: itemName, type: "FINISHED_PRODUCT", unitId: unitByCode.get("PAR")!.id, defaultWarehouseId: finishedWarehouse.id, minimumStock: 6, lotTrackingMode: "NONE" } });
     return prisma.productVariant.create({ data: { productId, sizeId, colorId, secondaryColorId, inventoryItemId: inventoryItem.id, sku } });
   }
 
-  const urban38Black = await createVariant(urbanSoleProduct.id, size38.id, black.id, "I0034-NEG-38", "Suela Urbana Flex · Talla 38 · Negro");
-  const urban39Black = await createVariant(urbanSoleProduct.id, size39.id, black.id, "I0034-NEG-39", "Suela Urbana Flex · Talla 39 · Negro");
-  const urban40Black = await createVariant(urbanSoleProduct.id, size40.id, black.id, "I0034-NEG-40", "Suela Urbana Flex · Talla 40 · Negro");
-  const urban38Bicolor = await createVariant(urbanSoleProduct.id, size38.id, black.id, "I0034-NEG-ROJ-38", "Suela Urbana Flex · Talla 38 · Negro / Rojo", red.id);
-  const urban39Bicolor = await createVariant(urbanSoleProduct.id, size39.id, black.id, "I0034-NEG-ROJ-39", "Suela Urbana Flex · Talla 39 · Negro / Rojo", red.id);
-  const urban40Bicolor = await createVariant(urbanSoleProduct.id, size40.id, black.id, "I0034-NEG-ROJ-40", "Suela Urbana Flex · Talla 40 · Negro / Rojo", red.id);
-  const industrial41Black = await createVariant(industrialSoleProduct.id, size41.id, black.id, "I0042-NEG-41", "Suela Industrial Grip · Talla 41 · Negro");
-  const industrial42Black = await createVariant(industrialSoleProduct.id, size42.id, black.id, "I0042-NEG-42", "Suela Industrial Grip · Talla 42 · Negro");
+  const urban38Black = await createVariant(urbanSoleProduct.id, size38.id, black.id, "I0034-NEG-C38", "Suela Urbana Flex · Caballero 38 · Negro");
+  const urban39Black = await createVariant(urbanSoleProduct.id, size39.id, black.id, "I0034-NEG-C39", "Suela Urbana Flex · Caballero 39 · Negro");
+  const urban40Black = await createVariant(urbanSoleProduct.id, size40.id, black.id, "I0034-NEG-C40", "Suela Urbana Flex · Caballero 40 · Negro");
+  const urban38Bicolor = await createVariant(urbanSoleProduct.id, size38.id, black.id, "I0034-NEG-ROJ-C38", "Suela Urbana Flex · Caballero 38 · Negro / Rojo", red.id);
+  const urban39Bicolor = await createVariant(urbanSoleProduct.id, size39.id, black.id, "I0034-NEG-ROJ-C39", "Suela Urbana Flex · Caballero 39 · Negro / Rojo", red.id);
+  const urban40Bicolor = await createVariant(urbanSoleProduct.id, size40.id, black.id, "I0034-NEG-ROJ-C40", "Suela Urbana Flex · Caballero 40 · Negro / Rojo", red.id);
+  const industrial41Black = await createVariant(industrialSoleProduct.id, size41.id, black.id, "I0042-NEG-C41", "Suela Industrial Grip · Caballero 41 · Negro");
+  const industrial42Black = await createVariant(industrialSoleProduct.id, size42.id, black.id, "I0042-NEG-C42", "Suela Industrial Grip · Caballero 42 · Negro");
   void white;
 
   const urbanRecipe = await prisma.recipe.create({ data: { companyId: company.id, productId: urbanSoleProduct.id, code: "REC-000001", name: "Formulación C1 negra · Urbana Flex", status: "ACTIVE", versions: { create: { version: 1, yieldQuantity: 24, isActive: true, notes: "Rendimiento manual: 24 pares por carga de color principal C1", ingredients: { create: [
@@ -648,10 +649,10 @@ async function main() {
   const urbanVersionId = urbanRecipe.versions[0].id;
   const urbanRedVersionId = urbanRedRecipe.versions[0].id;
   const industrialVersionId = industrialRecipe.versions[0].id;
-  const productionLinkedOrder = await createDemoSalesOrder({ companyId: company.id, number: `PED-${businessYear}-000001`, customerId: customerStore.id, requestedAt: relativeDate(-2), promisedAt: relativeDate(3), notes: "Pedido bicolor vinculado a producción; prioridad 1", lines: [
-    { productVariantId: urban38Bicolor.id, quantity: 10, unitPrice: 22.5 },
-    { productVariantId: urban39Bicolor.id, quantity: 10, unitPrice: 22.5 },
-    { productVariantId: urban40Bicolor.id, quantity: 10, unitPrice: 22.5 },
+  const productionLinkedOrder = await createDemoSalesOrder({ companyId: company.id, number: `PED-${businessYear}-000001`, customerId: customerStore.id, customerBrandId: storeBrand.id, requestedAt: relativeDate(-2), promisedAt: relativeDate(3), notes: "Pedido bicolor vinculado a producción; prioridad 1", lines: [
+    { productVariantId: urban38Bicolor.id, fenceItemId: materialByCode.get("DEMO-MP-VIRA")!.id, quantity: 10, unitPrice: 22.5 },
+    { productVariantId: urban39Bicolor.id, fenceItemId: materialByCode.get("DEMO-MP-VIRA")!.id, quantity: 10, unitPrice: 22.5 },
+    { productVariantId: urban40Bicolor.id, fenceItemId: materialByCode.get("DEMO-MP-VIRA")!.id, quantity: 10, unitPrice: 22.5 },
   ] });
 
   const completedProduction = await createDemoProduction({

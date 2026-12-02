@@ -41,6 +41,20 @@ async function main() {
     prisma.currency.upsert({ where: { companyId_code: { companyId: company.id, code: "USD" } }, update: {}, create: { companyId: company.id, code: "USD", name: "Dólar estadounidense", symbol: "$" } }),
     prisma.warehouse.upsert({ where: { companyId_code: { companyId: company.id, code: "PRINCIPAL" } }, update: {}, create: { companyId: company.id, code: "PRINCIPAL", name: "Almacén principal" } }),
   ]);
+  const groupedSizes = [
+    { group: "CHILD" as const, prefix: "N", minimum: 21, maximum: 33, sortBase: 1000 },
+    { group: "YOUTH" as const, prefix: "J", minimum: 34, maximum: 37, sortBase: 2000 },
+    { group: "WOMEN" as const, prefix: "D", minimum: 34, maximum: 40, sortBase: 3000 },
+    { group: "MEN" as const, prefix: "C", minimum: 38, maximum: 43, sortBase: 4000 },
+  ].flatMap((definition) => Array.from(
+    { length: definition.maximum - definition.minimum + 1 },
+    (_, index) => ({ ...definition, numericValue: definition.minimum + index }),
+  ));
+  await Promise.all(groupedSizes.map((size) => prisma.size.upsert({
+    where: { companyId_code: { companyId: company.id, code: `${size.prefix}${size.numericValue}` } },
+    update: { name: String(size.numericValue), group: size.group, numericValue: size.numericValue, sortOrder: size.sortBase + size.numericValue },
+    create: { companyId: company.id, code: `${size.prefix}${size.numericValue}`, name: String(size.numericValue), group: size.group, numericValue: size.numericValue, sortOrder: size.sortBase + size.numericValue },
+  })));
 
   const permissions = await Promise.all(
     permissionCodes.map((code) => {

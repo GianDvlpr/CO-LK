@@ -1,16 +1,30 @@
 import { describe, expect, it } from "vitest";
 import { buildProductSku, normalizeMatrixCode } from "@/modules/products/domain/product-sku";
+import { buildGroupedSizeCode, parseGroupedSizeCode, sizeGroupLabel } from "@/modules/products/domain/size-groups";
 
 describe("SKU de productos", () => {
   it("genera SKU monocolor con matriz, color y talla", () => {
-    expect(buildProductSku({ matrixCode: "I0034", primaryColorCode: "NEG", sizeCode: "39" })).toBe("I0034-NEG-39");
+    expect(buildProductSku({ matrixCode: "I0034", primaryColorCode: "NEG", sizeCode: "D39" })).toBe("I0034-NEG-D39");
   });
 
   it("incluye C1 y C2 para una suela bicolor", () => {
-    expect(buildProductSku({ matrixCode: "I0034", primaryColorCode: "NEG", secondaryColorCode: "ROJ", sizeCode: "39" })).toBe("I0034-NEG-ROJ-39");
+    expect(buildProductSku({ matrixCode: "I0034", primaryColorCode: "NEG", secondaryColorCode: "ROJ", sizeCode: "C39" })).toBe("I0034-NEG-ROJ-C39");
   });
 
   it("normaliza el código interno de matriz", () => {
     expect(normalizeMatrixCode(" matriz í-34 ")).toBe("MATRIZ-I-34");
   });
+
+  it("genera códigos diferentes para el mismo número según el grupo", () => {
+    expect(buildGroupedSizeCode("WOMEN", 40)).toBe("D40");
+    expect(buildGroupedSizeCode("MEN", 40)).toBe("C40");
+    expect(parseGroupedSizeCode("j35")).toEqual({ group: "YOUTH", numericValue: 35 });
+    expect(sizeGroupLabel("CHILD")).toBe("Niño");
+  });
+
+  it("rechaza números fuera del rango del grupo", () => {
+    expect(() => buildGroupedSizeCode("YOUTH", 40)).toThrow("SIZE_OUT_OF_GROUP_RANGE");
+    expect(parseGroupedSizeCode("D41")).toBeNull();
+  });
+
 });

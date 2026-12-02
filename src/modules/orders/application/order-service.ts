@@ -3,39 +3,47 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 import { nextBusinessCode } from "@/lib/database/business-code";
 
 export class OrderError extends Error { constructor(public readonly code: string, message: string) { super(message); this.name = "OrderError"; } }
+type OrderLineInput = { productVariantId: string; fenceItemId?: string | null; toeInsertItemId?: string | null; heelInsertItemId?: string | null; quantity: Decimal.Value; unitPrice: Decimal.Value };
+function componentIds(lines: Array<Pick<OrderLineInput, "fenceItemId" | "toeInsertItemId" | "heelInsertItemId">>) { return [...new Set(lines.flatMap((line) => [line.fenceItemId, line.toeInsertItemId, line.heelInsertItemId]).filter((id): id is string => Boolean(id)))]; }
 async function lock(tx: Prisma.TransactionClient, warehouseId: string, itemId: string) { const key = `${warehouseId}:${itemId}:GLOBAL`; await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`; }
 async function sequence(tx: Prisma.TransactionClient, companyId: string) { const value = await tx.correlativeCounter.upsert({ where: { companyId_scope_year: { companyId, scope: "INVENTORY_POSTING", year: 0 } }, update: { value: { increment: 1 } }, create: { companyId, scope: "INVENTORY_POSTING", year: 0, value: 1 }, select: { value: true } }); return BigInt(value.value); }
 async function mainWarehouse(tx: Prisma.TransactionClient, companyId: string) { return (await tx.warehouse.findFirst({ where: { companyId, active: true, code: "PRINCIPAL" } })) ?? await tx.warehouse.findFirst({ where: { companyId, active: true }, orderBy: { name: "asc" } }); }
-async function register(tx: Prisma.TransactionClient, companyId: string, userId: string, orderId: string, action: string, status: string) { await tx.auditLog.create({ data: { companyId, userId, entity: "SalesOrder", entityId: orderId, action, afterData: { status } } }); await tx.outboxEvent.create({ data: { companyId, topic: `private-company-${companyId}`, eventName: `order.${action.toLowerCase()}.v1`, aggregateId: orderId, payload: { salesOrderId: orderId, status } } }); }
+async function register(tx: Prisma.TransactionClient, companyId: string, userId: string, orderId: string, action: string, status: string, details: Prisma.InputJsonObject = {}) { await tx.auditLog.create({ data: { companyId, userId, entity: "SalesOrder", entityId: orderId, action, afterData: { status, ...details } } }); await tx.outboxEvent.create({ data: { companyId, topic: `private-company-${companyId}`, eventName: `order.${action.toLowerCase()}.v1`, aggregateId: orderId, payload: { salesOrderId: orderId, status } } }); }
 
-export async function createSalesOrder(database: PrismaClient, command: { companyId: string; userId: string; number?: string; customerId: string; requestedAt: Date; promisedAt?: Date; notes?: string; lines: { productVariantId: string; quantity: Decimal.Value; unitPrice: Decimal.Value }[] }) {
+export async function createSalesOrder(database: PrismaClient, command: { companyId: string; userId: string; number?: string; customerId: string; customerBrandId?: string | null; requestedAt: Date; promisedAt?: Date; notes?: string; lines: OrderLineInput[] }) {
   if (!command.lines.length || new Set(command.lines.map((line) => line.productVariantId)).size !== command.lines.length) throw new OrderError("ORDER_INVALID_LINES", "El pedido requiere variantes únicas.");
   for (const line of command.lines) if (!new Decimal(line.quantity).greaterThan(0) || new Decimal(line.unitPrice).isNegative()) throw new OrderError("ORDER_INVALID_LINES", "Las cantidades deben ser positivas y los precios no pueden ser negativos.");
   return database.$transaction(async (tx) => {
-    const [customer, variants] = await Promise.all([tx.customer.findFirst({ where: { id: command.customerId, companyId: command.companyId, active: true } }), tx.productVariant.findMany({ where: { id: { in: command.lines.map((line) => line.productVariantId) }, active: true, product: { companyId: command.companyId, active: true } } })]);
-    if (!customer || variants.length !== command.lines.length) throw new OrderError("ORDER_INVALID_REFERENCE", "El cliente o alguna variante no es válida.");
+    const requestedComponentIds = componentIds(command.lines);
+    const [customer, customerBrand, variants, components] = await Promise.all([tx.customer.findFirst({ where: { id: command.customerId, companyId: command.companyId, active: true } }), command.customerBrandId ? tx.customerBrand.findFirst({ where: { id: command.customerBrandId, customerId: command.customerId, active: true, customer: { companyId: command.companyId, active: true } } }) : null, tx.productVariant.findMany({ where: { id: { in: command.lines.map((line) => line.productVariantId) }, active: true, product: { companyId: command.companyId, active: true } } }), tx.inventoryItem.findMany({ where: { id: { in: requestedComponentIds }, companyId: command.companyId, active: true, type: { not: "FINISHED_PRODUCT" } } })]);
+    if (!customer || (command.customerBrandId && !customerBrand) || variants.length !== command.lines.length || components.length !== requestedComponentIds.length) throw new OrderError("ORDER_INVALID_REFERENCE", "El cliente, la marca, alguna variante o alguno de los componentes no es válido.");
     const number = command.number ?? await nextBusinessCode(tx, command.companyId, "SALES_ORDER", command.requestedAt);
-    const order = await tx.salesOrder.create({ data: { companyId: command.companyId, customerId: customer.id, number, requestedAt: command.requestedAt, promisedAt: command.promisedAt, notes: command.notes, lines: { create: command.lines.map((line) => ({ productVariantId: line.productVariantId, quantity: new Decimal(line.quantity), unitPrice: new Decimal(line.unitPrice) })) } } });
-    await register(tx, command.companyId, command.userId, order.id, "CREATE", "DRAFT"); return order;
+    const order = await tx.salesOrder.create({ data: { companyId: command.companyId, customerId: customer.id, customerBrandId: customerBrand?.id ?? null, number, requestedAt: command.requestedAt, promisedAt: command.promisedAt, notes: command.notes, lines: { create: command.lines.map((line) => ({ productVariantId: line.productVariantId, fenceItemId: line.fenceItemId || null, toeInsertItemId: line.toeInsertItemId || null, heelInsertItemId: line.heelInsertItemId || null, quantity: new Decimal(line.quantity), unitPrice: new Decimal(line.unitPrice) })) } } });
+    await register(tx, command.companyId, command.userId, order.id, "CREATE", "DRAFT", { customerId: customer.id, customerBrandId: customerBrand?.id ?? null }); return order;
   });
 }
 
-export async function updateSalesOrder(database: PrismaClient, command: { companyId: string; userId: string; orderId: string; customerId: string; requestedAt: Date; promisedAt?: Date; notes?: string; lines: { productVariantId: string; quantity: Decimal.Value; unitPrice: Decimal.Value }[] }) {
+export async function updateSalesOrder(database: PrismaClient, command: { companyId: string; userId: string; orderId: string; customerId: string; customerBrandId?: string | null; requestedAt: Date; promisedAt?: Date; notes?: string; lines: OrderLineInput[] }) {
   if (!command.lines.length || new Set(command.lines.map((line) => line.productVariantId)).size !== command.lines.length) throw new OrderError("ORDER_INVALID_LINES", "El pedido requiere variantes únicas.");
   for (const line of command.lines) if (!new Decimal(line.quantity).greaterThan(0) || new Decimal(line.unitPrice).isNegative()) throw new OrderError("ORDER_INVALID_LINES", "Las cantidades deben ser positivas y los precios no pueden ser negativos.");
   return database.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM sales_orders WHERE id = ${command.orderId}::uuid FOR UPDATE`;
-    const current = await tx.salesOrder.findFirst({ where: { id: command.orderId, companyId: command.companyId } });
+    const current = await tx.salesOrder.findFirst({ where: { id: command.orderId, companyId: command.companyId }, include: { lines: { select: { fenceItemId: true, toeInsertItemId: true, heelInsertItemId: true } } } });
     if (!current) throw new OrderError("ORDER_NOT_FOUND", "El pedido no existe.");
     if (current.status !== "DRAFT") throw new OrderError("ORDER_INVALID_STATE", "Solo se puede editar un pedido en borrador.");
-    const [customer, variants] = await Promise.all([
+    const brandUnchanged = Boolean(command.customerBrandId && command.customerBrandId === current.customerBrandId && command.customerId === current.customerId);
+    const requestedComponentIds = componentIds(command.lines);
+    const existingComponentIds = componentIds(current.lines);
+    const [customer, customerBrand, variants, components] = await Promise.all([
       tx.customer.findFirst({ where: { id: command.customerId, companyId: command.companyId, active: true } }),
+      command.customerBrandId ? tx.customerBrand.findFirst({ where: brandUnchanged ? { id: command.customerBrandId, customerId: command.customerId, customer: { companyId: command.companyId } } : { id: command.customerBrandId, customerId: command.customerId, active: true, customer: { companyId: command.companyId, active: true } } }) : null,
       tx.productVariant.findMany({ where: { id: { in: command.lines.map((line) => line.productVariantId) }, active: true, product: { companyId: command.companyId, active: true } } }),
+      tx.inventoryItem.findMany({ where: { id: { in: requestedComponentIds }, companyId: command.companyId, type: { not: "FINISHED_PRODUCT" }, OR: [{ active: true }, { id: { in: existingComponentIds } }] } }),
     ]);
-    if (!customer || variants.length !== command.lines.length) throw new OrderError("ORDER_INVALID_REFERENCE", "El cliente o alguna variante no es válida.");
+    if (!customer || (command.customerBrandId && !customerBrand) || variants.length !== command.lines.length || components.length !== requestedComponentIds.length) throw new OrderError("ORDER_INVALID_REFERENCE", "El cliente, la marca, alguna variante o alguno de los componentes no es válido.");
     await tx.salesOrderLine.deleteMany({ where: { salesOrderId: current.id } });
-    const order = await tx.salesOrder.update({ where: { id: current.id }, data: { customerId: customer.id, requestedAt: command.requestedAt, promisedAt: command.promisedAt ?? null, notes: command.notes ?? null, lines: { create: command.lines.map((line) => ({ productVariantId: line.productVariantId, quantity: new Decimal(line.quantity), unitPrice: new Decimal(line.unitPrice) })) } } });
-    await register(tx, command.companyId, command.userId, order.id, "UPDATE", "DRAFT");
+    const order = await tx.salesOrder.update({ where: { id: current.id }, data: { customerId: customer.id, customerBrandId: customerBrand?.id ?? null, requestedAt: command.requestedAt, promisedAt: command.promisedAt ?? null, notes: command.notes ?? null, lines: { create: command.lines.map((line) => ({ productVariantId: line.productVariantId, fenceItemId: line.fenceItemId || null, toeInsertItemId: line.toeInsertItemId || null, heelInsertItemId: line.heelInsertItemId || null, quantity: new Decimal(line.quantity), unitPrice: new Decimal(line.unitPrice) })) } } });
+    await register(tx, command.companyId, command.userId, order.id, "UPDATE", "DRAFT", { customerId: customer.id, customerBrandId: customerBrand?.id ?? null });
     return order;
   });
 }

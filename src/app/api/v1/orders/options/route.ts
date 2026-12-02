@@ -8,12 +8,13 @@ import { getOrderImageProviderOptions } from "@/modules/orders/application/order
 export async function GET() {
   try {
     const user = await requirePermission("orders.read");
-    const [customers, variants, currencies] = await prisma.$transaction([
-      prisma.customer.findMany({ where: { companyId: user.companyId, active: true }, orderBy: { name: "asc" }, select: { id: true, code: true, name: true, taxId: true } }),
-      prisma.productVariant.findMany({ where: { active: true, product: { companyId: user.companyId, active: true } }, orderBy: { sku: "asc" }, include: { product: { select: { code: true, matrixCode: true, name: true } }, size: { select: { code: true, name: true } }, color: { select: { code: true, name: true } }, secondaryColor: { select: { code: true, name: true } }, inventoryItem: { select: { unit: { select: { symbol: true } } } } } }),
+    const [customers, variants, currencies, componentItems] = await prisma.$transaction([
+      prisma.customer.findMany({ where: { companyId: user.companyId, active: true }, orderBy: { name: "asc" }, select: { id: true, code: true, name: true, taxId: true, brands: { where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, active: true } } } }),
+      prisma.productVariant.findMany({ where: { active: true, product: { companyId: user.companyId, active: true } }, orderBy: { sku: "asc" }, include: { product: { select: { code: true, matrixCode: true, name: true, sizeGroup: true } }, size: { select: { code: true, name: true, group: true, numericValue: true } }, color: { select: { code: true, name: true } }, secondaryColor: { select: { code: true, name: true } }, inventoryItem: { select: { unit: { select: { symbol: true } } } } } }),
       prisma.currency.findMany({ where: { companyId: user.companyId }, orderBy: [{ isBase: "desc" }, { code: "asc" }], select: { id: true, code: true, name: true, symbol: true, isBase: true, exchangeRates: { orderBy: { rateDate: "desc" }, take: 1, select: { rate: true, rateDate: true } } } }),
+      prisma.inventoryItem.findMany({ where: { companyId: user.companyId, active: true, type: { not: "FINISHED_PRODUCT" } }, orderBy: [{ type: "asc" }, { name: "asc" }], select: { id: true, code: true, name: true, type: true, active: true, unit: { select: { symbol: true } } } }),
     ]);
-    return apiSuccess({ customers, variants, currencies, imageImport: { cloudinaryConfigured: isCloudinaryConfigured(), providers: getOrderImageProviderOptions() } });
+    return apiSuccess({ customers, variants, currencies, componentItems, imageImport: { cloudinaryConfigured: isCloudinaryConfigured(), providers: getOrderImageProviderOptions() } });
   } catch (error) {
     if (error instanceof AuthError) return apiError(error.code, error.message, error.status);
     throw error;

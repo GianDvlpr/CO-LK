@@ -224,6 +224,7 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
   const refreshBrandDependencies = async () => Promise.all([
     queryClient.invalidateQueries({ queryKey: ["catalogs"] }),
     queryClient.invalidateQueries({ queryKey: ["production-options"] }),
+    queryClient.invalidateQueries({ queryKey: ["order-options"] }),
   ]);
   const createBrand = useMutation({
     mutationFn: ({ customerId, name }: { customerId: string; name: string }) => api(`/api/v1/catalogs/CUSTOMER/${customerId}/brands`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name }) }),

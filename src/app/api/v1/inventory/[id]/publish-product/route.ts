@@ -36,7 +36,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       if (item.productVariants.length) throw new Error("PRODUCT_SOURCE_ALREADY_LINKED");
 
       const [size, color] = await Promise.all([
-        tx.size.upsert({ where: { companyId_code: { companyId: user.companyId, code: "EST" } }, update: { name: "Estándar" }, create: { companyId: user.companyId, code: "EST", name: "Estándar", sortOrder: 0 } }),
+        tx.size.upsert({ where: { companyId_code: { companyId: user.companyId, code: "EST" } }, update: { name: "Estándar", group: "STANDARD", numericValue: null }, create: { companyId: user.companyId, code: "EST", name: "Estándar", group: "STANDARD", sortOrder: 0 } }),
         tx.color.upsert({ where: { companyId_code: { companyId: user.companyId, code: colorCode } }, update: {}, create: { companyId: user.companyId, code: colorCode, name: parsed.data.colorName } }),
       ]);
       const sku = buildProductSku({ matrixCode, primaryColorCode: color.code, sizeCode: size.code });

@@ -14,6 +14,7 @@ export const runtime = "nodejs";
 const decimal = z.union([z.string().trim().min(1), z.number()]);
 const payloadSchema = z.object({
   customerId: z.uuid(),
+  customerBrandId: z.uuid().nullable().optional(),
   requestedAt: z.coerce.date(),
   currencyId: z.uuid(),
   exchangeRate: decimal,
@@ -23,6 +24,9 @@ const payloadSchema = z.object({
   extractedData: z.unknown(),
   lines: z.array(z.object({
     productVariantId: z.uuid(),
+    fenceItemId: z.uuid().nullable().optional(),
+    toeInsertItemId: z.uuid().nullable().optional(),
+    heelInsertItemId: z.uuid().nullable().optional(),
     quantity: decimal,
     unitPrice: decimal,
     sourceRowIndex: z.number().int().min(0),

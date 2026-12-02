@@ -37,6 +37,7 @@ Actualizado: 30/11/2026.
 - La tabla de Almacén combina búsqueda libre con filtros por tipo de ítem, proveedor, sector y unidad; permite limpiar todos los criterios y conserva un diseño adaptable a móvil.
 - Mapa visual de almacenes con React Flow: sectores posicionables libremente, zoom, desplazamiento y minimapa; los almacenes se pueden desactivar solo si no tienen stock y eliminar solo si no tienen movimientos ni documentos.
 - Códigos de negocio autogenerados, inmutables y seguros ante concurrencia para Compras, Almacén (`MP`/`PT`), Recetas, Producción, Maquinaria, Pedidos, Pick & Pack, Proveedores y Clientes; los correlativos anuales se reinician por empresa y año, y los continuos no reutilizan números.
+- Catálogo de múltiples marcas por cliente, con selección opcional y filtrada en Pedidos manuales y pedidos creados desde foto; la asociación queda persistida y puede ser `Sin marca`.
 - Registro transaccional e idempotente de stock inicial con saldo global/por lote, promedio ponderado, auditoría, outbox y secuencia de contabilización.
 - Kardex valorizado con filtros por ítem y almacén, lote, cantidades, costos, valor y saldo posterior a cada movimiento.
 - Ítems de Almacén con código de producto del proveedor y costo de referencia opcional (precio neto, IGV y costo total calculado), administrables desde el modal y desde Excel sin afectar la valorización.
@@ -52,7 +53,9 @@ Actualizado: 30/11/2026.
 - Al aprobar una compra en la misma moneda de referencia del ítem, el ítem actualiza su precio neto y tasa de IGV con auditoría; si la moneda difiere, conserva la referencia anterior.
 - Catálogos maestros conectados a Neon para proveedores, clientes, almacenes, unidades y monedas, con alta transaccional, auditoría y outbox.
 - Permiso `catalogs.manage` separado de la lectura y asignado a los roles administrativos iniciales.
-- Módulo operativo de Productos con modelos de calzado, tallas, colores y variantes SKU.
+- Módulo operativo de Productos con modelos de calzado, grupos de talla, colores y variantes SKU. Niño usa N21–N33, Juvenil J34–J37, Dama D34–D40 y Caballero C38–C43; códigos como D40 y C40 son registros distintos aunque compartan número.
+- El producto no almacena cliente, marca, cerco, vira ni insertos: esos datos dependen del pedido.
+- Los productos nuevos solo admiten tallas de su grupo. Los registros históricos permanecen como Estándar hasta su clasificación manual; al clasificarlos, el sistema conserva el número y regenera de forma transaccional las referencias, SKU y códigos de inventario.
 - Cada variante de producto crea y enlaza transaccionalmente su ítem terminado de Almacén; el catálogo muestra stock consolidado y cantidad de recetas vinculadas.
 - Productos y variantes admiten eliminación física segura cuando nunca fueron usados; si existe historial, la API preserva el registro y exige inactivarlo. Las variantes pueden activarse o inactivarse individualmente con sincronización de su ítem terminado, auditoría y outbox.
 - Un insumo elaborado puede publicarse como producto vendible reutilizando su mismo ítem, unidad y stock; no se crea una existencia paralela.
@@ -75,7 +78,7 @@ Actualizado: 30/11/2026.
 - Consumo de materias primas con costo promedio congelado y asignación FIFO automática de lotes; el costo real consumido se transfiere al producto terminado.
 - Cada orden conserva la versión exacta de receta, ejecuciones, cantidades planificadas, consumidas y merma real informada al cierre, auditoría y eventos outbox.
 - Documento de orden de producción en Excel y PDF A5, con un formato A5 en blanco descargable para llenar a mano.
-- Módulo operativo de Pedidos con cliente, fechas, variantes SKU, cantidades, precios e importes.
+- Módulo operativo de Pedidos con cliente, marca opcional y, por cada línea, variante SKU, cerco/vira e insertos opcionales, cantidades, precios e importes.
 - Pedidos admite el flujo **Desde foto fabricada**: ChatGPT o Claude extraen cliente, fecha, material, código de producto o matriz, referencia OP y cantidades manuscritas por talla; cerco y unicolor/bicolor son opcionales. El nombre leído se contrasta con clientes activos y solo se autoselecciona ante una coincidencia suficientemente clara; de lo contrario exige revisión manual. La forma de pago inicia en Crédito, no se solicitan observaciones libres y el tipo de cambio solo aparece para USD. El usuario corrige coincidencias y precios antes de crear de forma atómica el pedido despachado, el despacho administrativo y la venta en borrador. La imagen y la decisión quedan auditadas, no se toca stock y la emisión SUNAT continúa siendo manual.
 - El reconocimiento puede usar una referencia visual privada alojada en el Ubuntu: la API la entrega por RUC mediante autenticación `X-Api-Key`/`X-Api-Secret`, y LKINNOVA valida integridad antes de enviarla como ejemplo a ChatGPT o Claude. Una caída del repositorio no bloquea el análisis y se informa en la revisión.
 - Módulo de Cotizaciones con correlativo COT, cliente, moneda y tipo de cambio, vigencia, descuento, IGV, condiciones comerciales, estados, PDF A4 y conversión única a Pedido en borrador sin afectar stock previamente.

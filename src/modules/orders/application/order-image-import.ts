@@ -10,6 +10,7 @@ import { readAiProviderConfig } from "@/modules/ai-chat/infrastructure/config";
 import { ElectronicBillingClient } from "@/modules/electronic-billing/infrastructure/client";
 import { readElectronicBillingConfig } from "@/modules/electronic-billing/infrastructure/config";
 import { matchRegisteredCustomer, orderImageExtractionSchema, parseOrderImageExtractionText, type ExtractedOrderImage } from "@/modules/orders/domain/order-image-extraction";
+import { sizeGroupLabel } from "@/modules/products/domain/size-groups";
 
 export type OrderImageProvider = "openai" | "anthropic";
 
@@ -26,7 +27,7 @@ type VisualReference = { bytes: Uint8Array; mimeType: "image/jpeg" | "image/png"
 
 const extractionPrompt = `Analiza esta foto manuscrita de un pedido de suelas ya fabricadas. Las anotaciones rojas explicativas pueden aparecer en ejemplos, pero no forman parte del pedido y deben ignorarse. Devuelve exclusivamente JSON válido, sin Markdown, con esta estructura:
 {"date":"YYYY-MM-DD o null","customerName":"cliente manuscrito o null","productionReference":"referencia OP u otra o null","rows":[{"productCode":"código escrito junto al signo = o null","internalProductCode":"segundo código interno/matriz, sólo si es distinto y visible, o null","material":"descripción completa del material, color, marca y acabado o null","hasFence":true|false|null,"colorMode":"UNICOLOR"|"BICOLOR"|null,"primaryColor":"texto o código o null","secondaryColor":"texto o código o null","sizes":[{"size":"talla escrita literalmente","quantity":numero}]}],"warnings":["dudas de lectura"]}.
-La fecha normalmente está escrita como DD-MM-YYYY. El nombre del cliente y la fecha suelen estar en la cabecera. Debajo aparece el material y luego un código seguido de '='; sobre una línea están las tallas y debajo sus cantidades. Si el material dice claramente negro, marrón u otro color, copia ese dato también en primaryColor. Conserva literalmente tallas agrupadas como 42.43 o 42-43: no repartas una cantidad entre tallas si la hoja no muestra el reparto. No inventes texto ilegible. C2, dos colores o la palabra bicolor significan BICOLOR; si no se indica, usa null, no UNICOLOR. Si no se menciona cerco, usa null. Las cantidades representan pares ya fabricados.`;
+  La fecha normalmente está escrita como DD-MM-YYYY. El nombre del cliente y la fecha suelen estar en la cabecera. Debajo aparece el material y luego un código seguido de '='; sobre una línea están las tallas y debajo sus cantidades. Si el material dice claramente negro, marrón u otro color, copia ese dato también en primaryColor. Conserva literalmente tallas agrupadas como 42.43 o 42-43: no repartas una cantidad entre tallas si la hoja no muestra el reparto. Si la hoja solo dice 40, devuelve 40 y no inventes D40 o C40; el sistema determinará Dama o Caballero mediante el producto registrado. No inventes texto ilegible. C2, dos colores o la palabra bicolor significan BICOLOR; si no se indica, usa null, no UNICOLOR. Si no se menciona cerco, usa null. Las cantidades representan pares ya fabricados.`;
 
 function asObject(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
@@ -159,7 +160,7 @@ export async function previewOrderImage(database: PrismaClient, input: { company
     database.productVariant.findMany({
       where: { active: true, product: { companyId: input.companyId, active: true } },
       orderBy: { sku: "asc" },
-      include: { product: { select: { code: true, matrixCode: true, name: true } }, size: true, color: true, secondaryColor: true },
+      include: { product: { select: { code: true, matrixCode: true, name: true, sizeGroup: true } }, size: true, color: true, secondaryColor: true },
     }),
     database.customer.findMany({ where: { companyId: input.companyId, active: true }, select: { id: true, code: true, name: true }, orderBy: { name: "asc" } }),
   ]);
@@ -167,7 +168,7 @@ export async function previewOrderImage(database: PrismaClient, input: { company
   const extracted = await readImageWithAi(input.provider, input.bytes, input.mimeType, visualReference.reference);
   const variantOptions = variants.map((variant) => ({
     id: variant.id,
-    label: `${variant.sku} · ${variant.product.name} · ${variant.size.name} · ${variant.color.name}${variant.secondaryColor ? ` / ${variant.secondaryColor.name}` : ""}`,
+    label: `${variant.sku} · ${variant.product.name} · ${sizeGroupLabel(variant.product.sizeGroup)} ${variant.size.name} · ${variant.color.name}${variant.secondaryColor ? ` / ${variant.secondaryColor.name}` : ""}`,
   }));
   const lines = extracted.rows.flatMap((row, rowIndex) => row.sizes.map((size, sizeIndex) => {
     const productCode = normalize(row.productCode);
@@ -218,6 +219,7 @@ export type ConfirmOrderImageInput = {
   companyId: string;
   userId: string;
   customerId: string;
+  customerBrandId?: string | null;
   requestedAt: Date;
   currencyId: string;
   exchangeRate: Decimal.Value;
@@ -225,19 +227,21 @@ export type ConfirmOrderImageInput = {
   paymentMethod: SalePaymentMethod;
   provider: OrderImageProvider;
   extractedData: unknown;
-  lines: { productVariantId: string; quantity: Decimal.Value; unitPrice: Decimal.Value; sourceRowIndex: number; material: string | null; hasFence: boolean | null; colorMode: "UNICOLOR" | "BICOLOR" | null }[];
+  lines: { productVariantId: string; fenceItemId?: string | null; toeInsertItemId?: string | null; heelInsertItemId?: string | null; quantity: Decimal.Value; unitPrice: Decimal.Value; sourceRowIndex: number; material: string | null; hasFence: boolean | null; colorMode: "UNICOLOR" | "BICOLOR" | null }[];
   source: { publicId: string; secureUrl: string; fileName: string; mimeType: string; sizeBytes: number };
 };
 
 export async function createAlreadyProducedOrderSale(database: PrismaClient, command: ConfirmOrderImageInput) {
-  const grouped = new Map<string, { quantity: Decimal; unitPrice: Decimal }>();
+  const grouped = new Map<string, { quantity: Decimal; unitPrice: Decimal; fenceItemId: string | null; toeInsertItemId: string | null; heelInsertItemId: string | null }>();
   for (const line of command.lines) {
     const quantity = new Decimal(line.quantity);
     const unitPrice = new Decimal(line.unitPrice);
     if (!quantity.greaterThan(0) || unitPrice.isNegative()) throw new OrderImageImportError("ORDER_IMAGE_INVALID_LINES", "Las cantidades deben ser positivas y los precios no pueden ser negativos.");
     const current = grouped.get(line.productVariantId);
     if (current && !current.unitPrice.equals(unitPrice)) throw new OrderImageImportError("ORDER_IMAGE_PRICE_CONFLICT", "Una misma variante no puede tener precios diferentes.");
-    grouped.set(line.productVariantId, { quantity: (current?.quantity ?? new Decimal(0)).add(quantity), unitPrice });
+    const components = { fenceItemId: line.fenceItemId ?? null, toeInsertItemId: line.toeInsertItemId ?? null, heelInsertItemId: line.heelInsertItemId ?? null };
+    if (current && (current.fenceItemId !== components.fenceItemId || current.toeInsertItemId !== components.toeInsertItemId || current.heelInsertItemId !== components.heelInsertItemId)) throw new OrderImageImportError("ORDER_IMAGE_COMPONENT_CONFLICT", "Una misma variante no puede tener adiciones distintas dentro del mismo pedido.");
+    grouped.set(line.productVariantId, { quantity: (current?.quantity ?? new Decimal(0)).add(quantity), unitPrice, ...components });
   }
   if (!grouped.size) throw new OrderImageImportError("ORDER_IMAGE_INVALID_LINES", "Confirma al menos una talla fabricada.");
   if (!new Decimal(command.exchangeRate).greaterThan(0)) throw new OrderImageImportError("ORDER_IMAGE_INVALID_EXCHANGE_RATE", "El tipo de cambio debe ser mayor que cero.");
@@ -245,14 +249,17 @@ export async function createAlreadyProducedOrderSale(database: PrismaClient, com
   if (!extracted.success) throw new OrderImageImportError("ORDER_IMAGE_INVALID_EXTRACTION", "La lectura original de la imagen ya no es válida.");
 
   return database.$transaction(async (tx) => {
-    const [customer, currency, company, warehouse, variants] = await Promise.all([
+    const requestedComponentIds = [...new Set(command.lines.flatMap((line) => [line.fenceItemId, line.toeInsertItemId, line.heelInsertItemId]).filter((id): id is string => Boolean(id)))];
+    const [customer, customerBrand, currency, company, warehouse, variants, components] = await Promise.all([
       tx.customer.findFirst({ where: { id: command.customerId, companyId: command.companyId, active: true } }),
+      command.customerBrandId ? tx.customerBrand.findFirst({ where: { id: command.customerBrandId, customerId: command.customerId, active: true, customer: { companyId: command.companyId, active: true } } }) : null,
       tx.currency.findFirst({ where: { id: command.currencyId, companyId: command.companyId } }),
       tx.company.findUnique({ where: { id: command.companyId }, select: { igvRate: true } }),
       tx.warehouse.findFirst({ where: { companyId: command.companyId, active: true }, orderBy: [{ code: "asc" }, { name: "asc" }] }),
       tx.productVariant.findMany({ where: { id: { in: [...grouped.keys()] }, active: true, product: { companyId: command.companyId, active: true } } }),
+      tx.inventoryItem.findMany({ where: { id: { in: requestedComponentIds }, companyId: command.companyId, active: true, type: { not: "FINISHED_PRODUCT" } } }),
     ]);
-    if (!customer || !currency || !company || variants.length !== grouped.size) throw new OrderImageImportError("ORDER_IMAGE_INVALID_REFERENCE", "El cliente, la moneda o alguna variante ya no está disponible.");
+    if (!customer || (command.customerBrandId && !customerBrand) || !currency || !company || variants.length !== grouped.size || components.length !== requestedComponentIds.length) throw new OrderImageImportError("ORDER_IMAGE_INVALID_REFERENCE", "El cliente, la marca, la moneda, alguna variante o alguna adición ya no está disponible.");
     if (!warehouse) throw new OrderImageImportError("ORDER_IMAGE_NO_WAREHOUSE", "Se necesita un almacén activo para registrar el despacho administrativo.");
 
     const orderNumber = await nextBusinessCode(tx, command.companyId, "SALES_ORDER", command.requestedAt);
@@ -266,13 +273,14 @@ export async function createAlreadyProducedOrderSale(database: PrismaClient, com
     const order = await tx.salesOrder.create({ data: {
       companyId: command.companyId,
       customerId: customer.id,
+      customerBrandId: customerBrand?.id ?? null,
       number: orderNumber,
       status: "DISPATCHED",
       origin: "IMAGE_ALREADY_PRODUCED",
       requestedAt: command.requestedAt,
       notes: orderNotes,
     } });
-    await tx.salesOrderLine.createMany({ data: [...grouped].map(([productVariantId, line]) => ({ salesOrderId: order.id, productVariantId, quantity: line.quantity, unitPrice: line.unitPrice })) });
+    await tx.salesOrderLine.createMany({ data: [...grouped].map(([productVariantId, line]) => ({ salesOrderId: order.id, productVariantId, fenceItemId: line.fenceItemId, toeInsertItemId: line.toeInsertItemId, heelInsertItemId: line.heelInsertItemId, quantity: line.quantity, unitPrice: line.unitPrice })) });
     const orderLines = await tx.salesOrderLine.findMany({ where: { salesOrderId: order.id } });
 
     const pickPackNumber = await nextBusinessCode(tx, command.companyId, "PICK_PACK", command.requestedAt);
@@ -312,9 +320,11 @@ export async function createAlreadyProducedOrderSale(database: PrismaClient, com
       inventoryBypassed: true,
       reason: "ALREADY_PRODUCED_BEFORE_SYSTEM_REGISTRATION",
       customerId: command.customerId,
+      customerBrandId: customerBrand?.id ?? null,
+      customerBrandName: customerBrand?.name ?? null,
       customerNameRead: extracted.data.customerName,
       productionReference: extracted.data.productionReference,
-      lines: command.lines.map((line) => ({ productVariantId: line.productVariantId, quantity: new Decimal(line.quantity).toString(), unitPrice: new Decimal(line.unitPrice).toString(), sourceRowIndex: line.sourceRowIndex, material: line.material, hasFence: line.hasFence, colorMode: line.colorMode })),
+      lines: command.lines.map((line) => ({ productVariantId: line.productVariantId, fenceItemId: line.fenceItemId ?? null, toeInsertItemId: line.toeInsertItemId ?? null, heelInsertItemId: line.heelInsertItemId ?? null, quantity: new Decimal(line.quantity).toString(), unitPrice: new Decimal(line.unitPrice).toString(), sourceRowIndex: line.sourceRowIndex, material: line.material, hasFence: line.hasFence, colorMode: line.colorMode })),
     } satisfies Prisma.InputJsonObject;
     const imageImport = await tx.orderImageImport.create({ data: {
       companyId: command.companyId,
@@ -332,7 +342,7 @@ export async function createAlreadyProducedOrderSale(database: PrismaClient, com
     } });
 
     await tx.auditLog.createMany({ data: [
-      { companyId: command.companyId, userId: command.userId, module: "orders", entity: "SalesOrder", entityId: order.id, action: "CREATE_FROM_IMAGE", afterData: { number: orderNumber, status: "DISPATCHED", origin: "IMAGE_ALREADY_PRODUCED", inventoryBypassed: true } },
+      { companyId: command.companyId, userId: command.userId, module: "orders", entity: "SalesOrder", entityId: order.id, action: "CREATE_FROM_IMAGE", afterData: { number: orderNumber, status: "DISPATCHED", origin: "IMAGE_ALREADY_PRODUCED", customerId: customer.id, customerBrandId: customerBrand?.id ?? null, inventoryBypassed: true } },
       { companyId: command.companyId, userId: command.userId, module: "pick_pack", entity: "PickPackOrder", entityId: pickPack.id, action: "ADMINISTRATIVE_DISPATCH", afterData: { number: pickPackNumber, inventoryBypassed: true } },
       { companyId: command.companyId, userId: command.userId, module: "sales", entity: "Sale", entityId: sale.id, action: "CREATE", afterData: { number: saleNumber, status: "DRAFT", salesOrderIds: [order.id] } },
       { companyId: command.companyId, userId: command.userId, module: "orders", entity: "OrderImageImport", entityId: imageImport.id, action: "CONFIRM", afterData: { provider: command.provider, salesOrderId: order.id, saleId: sale.id } },

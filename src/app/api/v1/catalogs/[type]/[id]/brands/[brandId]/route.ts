@@ -46,8 +46,11 @@ export async function DELETE(request: Request, context: { params: Promise<{ type
     const { type, id, brandId } = await context.params;
     const brand = await findBrand(type, id, brandId, user.companyId);
     if (!brand) return apiError("CUSTOMER_BRAND_NOT_FOUND", "El logo/marca no existe.", 404);
-    const used = await prisma.productionOrder.count({ where: { customerBrandId: brandId } });
-    if (used > 0) return apiError("CUSTOMER_BRAND_IN_USE", "El logo/marca ya se usa en órdenes de producción; desactívalo en lugar de eliminarlo.", 409);
+    const [productionOrders, salesOrders] = await prisma.$transaction([
+      prisma.productionOrder.count({ where: { customerBrandId: brandId } }),
+      prisma.salesOrder.count({ where: { customerBrandId: brandId } }),
+    ]);
+    if (productionOrders + salesOrders > 0) return apiError("CUSTOMER_BRAND_IN_USE", "El logo/marca ya se usa en pedidos u órdenes de producción; desactívalo en lugar de eliminarlo.", 409);
     await prisma.$transaction(async (tx) => {
       await tx.customerBrand.delete({ where: { id: brandId } });
       await tx.auditLog.create({ data: { companyId: user.companyId, userId: user.id, entity: "CustomerBrand", entityId: brandId, action: "DELETE", beforeData: { customerId: id, name: brand.name } } });

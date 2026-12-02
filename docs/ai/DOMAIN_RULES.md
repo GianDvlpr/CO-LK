@@ -143,9 +143,12 @@ El kardex es inmutable. Correcciones contables deben realizarse mediante movimie
 
 - Producto representa el modelo de suela.
 - `matrixCode` es el código interno de matriz conocido por la fábrica.
-- Una variante combina talla, color principal C1 y color secundario C2 opcional.
+- Una variante combina grupo de talla, número de talla, color principal C1 y color secundario C2 opcional. El mismo número no representa la misma horma entre grupos: D40 y C40 son tallas distintas.
+- Grupos y códigos vigentes: Niño `N21`–`N33`, Juvenil `J34`–`J37`, Dama `D34`–`D40` y Caballero `C38`–`C43`. El prefijo forma parte del código persistido de la talla.
+- Todo producto nuevo elige un solo grupo y sus variantes deben usar tallas de ese grupo. Los productos históricos quedan como `STANDARD` hasta que un usuario los clasifique; la reclasificación conserva el número, cambia la referencia de talla y regenera SKU e ítem terminado dentro de una transacción.
+- Producto solo representa el modelo y sus variantes. No depende de cliente, marca, cerco, vira ni insertos.
 - Máximo dos colores. C2 indica una suela bicolor, no una cantidad adicional de pares.
-- SKU: `MATRIZ-C1[-C2]-TALLA`, por ejemplo `I0034-NEG-39`.
+- SKU: `MATRIZ-C1[-C2]-TALLA`, por ejemplo `I0034-NEG-D39` o `I0034-NEG-ROJ-C40`.
 - Cada variante crea y enlaza su ítem `FINISHED_PRODUCT` con stock cero.
 - Los productos terminados se crean desde Productos, no manualmente desde Almacén.
 - Un ítem `INTERMEDIATE` que también se vende puede publicarse como producto. La variante comercial debe apuntar al mismo `InventoryItem`: no se cambia su tipo, unidad ni código de almacén y no se duplica el stock.
@@ -257,13 +260,16 @@ DRAFT → CONFIRMED → IN_PRODUCTION/READY → DISPATCHED
 - Cada línea de pedido puede vincularse a una sola orden de producción, pero una orden de producción puede atender varios pedidos.
 - El flujo excepcional **Desde foto fabricada** recibe una imagen manuscrita y usa OpenAI/ChatGPT o Anthropic/Claude para proponer cliente, fecha, material, código del producto o matriz, referencia de producción y cantidades por talla. Cerco y unicolor/bicolor se extraen solo cuando aparecen; su ausencia no debe inventarse ni bloquear el registro.
 - Las tallas agrupadas, por ejemplo `42.43` o `42-43`, se conservan literalmente. La IA no reparte una cantidad total entre tallas sin evidencia escrita; el usuario resuelve la coincidencia contra el catálogo.
+- En la lectura desde foto, el código del producto o matriz determina primero el grupo. Un número como 40 se contrasta después contra la variante D40 o C40 de ese producto; si falta el código y existen ambas posibilidades, la coincidencia permanece ambigua y requiere selección manual.
 - Antes de analizar la foto nueva, LKINNOVA intenta descargar desde la API privada del Ubuntu una referencia visual aislada por RUC y autenticada con las credenciales de facturación. Verifica tipo, tamaño, firma y SHA-256; si falla, continúa solo con las reglas textuales y avisa al usuario.
 - La referencia y su lectura validada se envían al proveedor como ejemplo visual dentro de la misma solicitud. Sus valores nunca deben copiarse al pedido nuevo.
+- Al confirmar un pedido manual o detectado desde foto se puede elegir `Sin marca` o una marca activa del cliente seleccionado. La marca queda persistida en el pedido y se valida en servidor contra ese cliente.
+- Cerco/vira, inserto de punta e inserto de talón son adiciones opcionales de cada línea del pedido, nunca atributos del producto. Solo pueden seleccionarse ítems activos de Almacén que no sean productos terminados; la referencia histórica se conserva si el ítem se desactiva después.
 - La lectura de IA nunca crea documentos por sí sola: el usuario debe seleccionar cliente, revisar o corregir cada variante, completar precios y confirmar explícitamente.
 - El nombre leído se contrasta únicamente con clientes activos de la misma empresa. La comparación tolera mayúsculas, tildes, puntuación, razón social y errores menores; una coincidencia ambigua o débil nunca autoselecciona y exige elegir manualmente un cliente registrado.
 - La venta propuesta usa `Crédito` como forma de pago inicial. El flujo no solicita observaciones libres y solo muestra el tipo de cambio cuando la moneda elegida es USD.
 - La foto representa producción terminada antes de su registro en el sistema. Al confirmar se crea un pedido `DISPATCHED`, un Pick & Pack administrativo `DISPATCHED` y una venta `DRAFT` dentro de una sola transacción, sin reservar, validar ni descontar stock y sin crear movimientos de kardex.
-- El origen `IMAGE_ALREADY_PRODUCED`, la imagen original, la lectura de IA, los valores confirmados, el proveedor y la omisión intencional de inventario quedan trazados. `Cerco` se conserva como dato documental; no crea retroactivamente una orden de producción ni consume materiales.
+- El origen `IMAGE_ALREADY_PRODUCED`, la imagen original, la lectura de IA, los valores confirmados, el proveedor y la omisión intencional de inventario quedan trazados. Las adiciones seleccionadas quedan vinculadas a las líneas, pero no crean retroactivamente una orden de producción ni consumen materiales.
 - La factura o boleta no se emite automáticamente. La venta generada debe revisarse y emitirse manualmente desde Ventas.
 
 Pick & Pack:

@@ -46,9 +46,9 @@ async function reportData(module: keyof typeof workbookSpecs, companyId: string,
       Productos: items.flatMap((item) => (item.variants.length ? item.variants : [null]).map((variant) => [item.code, item.code, item.matrixCode, item.name, null, item.description, item.active ? "SI" : "NO", variant?.sku ?? null, variant?.size.code ?? null, variant?.color.code ?? null, variant?.secondaryColor?.code ?? null, variant?.inventoryItem.unit.code ?? null, variant ? Number(variant.inventoryItem.minimumStock) : null, null, variant ? (variant.active ? "SI" : "NO") : null])),
     };
   }
-  const items = await prisma.salesOrder.findMany({ where: { companyId, requestedAt: dateRange }, orderBy: { requestedAt: "desc" }, include: { customer: true, lines: { include: { productVariant: true } } } });
+  const items = await prisma.salesOrder.findMany({ where: { companyId, requestedAt: dateRange }, orderBy: { requestedAt: "desc" }, include: { customer: true, customerBrand: true, lines: { include: { productVariant: true, fenceItem: true, toeInsertItem: true, heelInsertItem: true } } } });
   return {
-    Pedidos: items.flatMap((item) => item.lines.map((line, index) => { const subtotal = Number(line.quantity) * Number(line.unitPrice); const tax = subtotal * 0.18; return [item.number, item.number, item.customer.code, date(item.requestedAt), date(item.promisedAt), "PEN", 1, item.status, item.notes, index + 1, line.productVariant.sku, Number(line.quantity), Number(line.unitPrice), 18, subtotal, tax, subtotal + tax]; })),
+    Pedidos: items.flatMap((item) => item.lines.map((line, index) => { const subtotal = Number(line.quantity) * Number(line.unitPrice); const tax = subtotal * 0.18; return [item.number, item.number, item.customer.code, item.customerBrand?.name ?? null, date(item.requestedAt), date(item.promisedAt), "PEN", 1, item.status, item.notes, index + 1, line.productVariant.sku, line.fenceItem?.code ?? null, line.toeInsertItem?.code ?? null, line.heelInsertItem?.code ?? null, Number(line.quantity), Number(line.unitPrice), 18, subtotal, tax, subtotal + tax]; })),
   };
 }
 

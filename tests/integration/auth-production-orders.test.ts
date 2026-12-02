@@ -29,14 +29,14 @@ beforeAll(async () => {
   const [user, warehouse, size, color, rawItem, finishedItem, customer] = await Promise.all([
     prisma.user.create({ data: { companyId: company.id, username: authIdentifier, email: `${suffix}@flows.invalid`, passwordHash: await hash("clave-inicial"), mustChangePassword: true, name: "Flow Test" } }),
     prisma.warehouse.create({ data: { companyId: company.id, code: "PRINCIPAL", name: "Almacén principal" } }),
-    prisma.size.create({ data: { companyId: company.id, code: "40", name: "Talla 40" } }),
+    prisma.size.create({ data: { companyId: company.id, code: "C40", name: "40", group: "MEN", numericValue: 40 } }),
     prisma.color.create({ data: { companyId: company.id, code: "NEG", name: "Negro" } }),
     prisma.inventoryItem.create({ data: { companyId: company.id, code: "CUERO", name: "Cuero", type: "RAW_MATERIAL", unitId: unit.id, lotTrackingMode: "NONE" } }),
-    prisma.inventoryItem.create({ data: { companyId: company.id, code: "ZAP-40-N", name: "Zapato 40 negro", type: "FINISHED_PRODUCT", unitId: unit.id, lotTrackingMode: "NONE" } }),
+    prisma.inventoryItem.create({ data: { companyId: company.id, code: "ZAP-C40-N", name: "Zapato Caballero 40 negro", type: "FINISHED_PRODUCT", unitId: unit.id, lotTrackingMode: "NONE" } }),
     prisma.customer.create({ data: { companyId: company.id, code: "CLI-01", name: "Cliente integración" } }),
   ]);
-  const product = await prisma.product.create({ data: { companyId: company.id, code: "ZAP", matrixCode: "I0034", name: "Zapato" } });
-  const variant = await prisma.productVariant.create({ data: { productId: product.id, sizeId: size.id, colorId: color.id, inventoryItemId: finishedItem.id, sku: `ZAP-40-N-${suffix}` } });
+  const product = await prisma.product.create({ data: { companyId: company.id, code: "ZAP", matrixCode: "I0034", name: "Zapato", sizeGroup: "MEN" } });
+  const variant = await prisma.productVariant.create({ data: { productId: product.id, sizeId: size.id, colorId: color.id, inventoryItemId: finishedItem.id, sku: `ZAP-C40-N-${suffix}` } });
   const recipe = await prisma.recipe.create({ data: { companyId: company.id, productId: product.id, code: "REC-ZAP", name: "Receta zapato", status: "ACTIVE" } });
   const version = await prisma.recipeVersion.create({ data: { recipeId: recipe.id, version: 1, yieldQuantity: 2, isActive: true, ingredients: { create: { itemId: rawItem.id, quantity: 3 } } } });
   fixture = { companyId: company.id, userId: user.id, warehouseId: warehouse.id, rawItemId: rawItem.id, finishedItemId: finishedItem.id, variantId: variant.id, recipeVersionId: version.id, customerId: customer.id };

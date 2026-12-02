@@ -12,6 +12,7 @@ import {
   hasBlockingReferences,
 } from "@/modules/products/application/product-removal";
 import { buildProductSku, normalizeMatrixCode, productVariantColorLabel } from "@/modules/products/domain/product-sku";
+import { footwearSizeGroups } from "@/modules/products/domain/size-groups";
 
 export const runtime = "nodejs";
 
@@ -19,6 +20,7 @@ const schema = z.object({
   matrixCode: z.string().trim().min(1).max(50),
   name: z.string().trim().min(1).max(150),
   description: z.string().trim().max(500).optional(),
+  sizeGroup: z.enum([...footwearSizeGroups, "STANDARD"]),
   active: z.boolean(),
 });
 
@@ -41,22 +43,36 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       });
       if (!product) return null;
       const activeChanged = product.active !== parsed.data.active;
+      const sizeGroupChanged = product.sizeGroup !== parsed.data.sizeGroup;
+      if (sizeGroupChanged && parsed.data.sizeGroup === "STANDARD") throw new Error("PRODUCT_STANDARD_GROUP_LOCKED");
+      const numericSizes = [...new Set(product.variants.map((variant) => variant.size.numericValue))];
+      if (sizeGroupChanged && numericSizes.some((value) => value === null)) throw new Error("PRODUCT_SIZE_GROUP_REQUIRES_NUMERIC_SIZES");
+      const targetSizes = sizeGroupChanged
+        ? await tx.size.findMany({ where: { companyId: user.companyId, group: parsed.data.sizeGroup, numericValue: { in: numericSizes.filter((value): value is number => value !== null) } } })
+        : [];
+      if (sizeGroupChanged && targetSizes.length !== numericSizes.length) throw new Error("PRODUCT_SIZE_GROUP_INCOMPLETE");
+      const targetSizeByNumber = new Map(targetSizes.map((size) => [size.numericValue, size]));
       const value = await tx.product.update({ where: { id }, data: { ...parsed.data, matrixCode, description: parsed.data.description || null } });
       for (const variant of product.variants) {
-        const sku = buildProductSku({ matrixCode, primaryColorCode: variant.color.code, secondaryColorCode: variant.secondaryColor?.code, sizeCode: variant.size.code });
+        const effectiveSize = sizeGroupChanged ? targetSizeByNumber.get(variant.size.numericValue) : variant.size;
+        if (!effectiveSize) throw new Error("PRODUCT_SIZE_GROUP_INCOMPLETE");
+        const sku = buildProductSku({ matrixCode, primaryColorCode: variant.color.code, secondaryColorCode: variant.secondaryColor?.code, sizeCode: effectiveSize.code });
         const colorLabel = productVariantColorLabel(variant.color.name, variant.secondaryColor?.name);
         if (variant.inventoryItem.type === "FINISHED_PRODUCT") {
-          await tx.inventoryItem.update({ where: { id: variant.inventoryItemId }, data: { code: sku, name: `${parsed.data.name} · ${variant.size.name} · ${colorLabel}`, ...(activeChanged ? { active: parsed.data.active } : {}) } });
+          await tx.inventoryItem.update({ where: { id: variant.inventoryItemId }, data: { code: sku, name: `${parsed.data.name} · ${effectiveSize.name} · ${colorLabel}`, ...(activeChanged ? { active: parsed.data.active } : {}) } });
         }
-        await tx.productVariant.update({ where: { id: variant.id }, data: { sku, ...(activeChanged ? { active: parsed.data.active } : {}) } });
+        await tx.productVariant.update({ where: { id: variant.id }, data: { sizeId: effectiveSize.id, sku, ...(activeChanged ? { active: parsed.data.active } : {}) } });
       }
-      await tx.auditLog.create({ data: { companyId: user.companyId, userId: user.id, entity: "Product", entityId: id, action: "UPDATE", beforeData: { name: product.name, matrixCode: product.matrixCode, description: product.description, active: product.active }, afterData: { ...parsed.data, matrixCode } } });
+      await tx.auditLog.create({ data: { companyId: user.companyId, userId: user.id, entity: "Product", entityId: id, action: "UPDATE", beforeData: { name: product.name, matrixCode: product.matrixCode, description: product.description, sizeGroup: product.sizeGroup, active: product.active }, afterData: { ...parsed.data, matrixCode } } });
       return value;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     if (!updated) return apiError("PRODUCT_NOT_FOUND", "El producto no existe.", 404);
     return apiSuccess(updated);
   } catch (error) {
     if (error instanceof AuthError) return apiError(error.code, error.message, error.status);
+    if (error instanceof Error && error.message === "PRODUCT_STANDARD_GROUP_LOCKED") return apiError("PRODUCT_STANDARD_GROUP_LOCKED", "Un producto agrupado no puede volver a Estándar.", 422);
+    if (error instanceof Error && error.message === "PRODUCT_SIZE_GROUP_REQUIRES_NUMERIC_SIZES") return apiError("PRODUCT_SIZE_GROUP_REQUIRES_NUMERIC_SIZES", "Este producto contiene una talla sin número y no puede reclasificarse automáticamente.", 422);
+    if (error instanceof Error && error.message === "PRODUCT_SIZE_GROUP_INCOMPLETE") return apiError("PRODUCT_SIZE_GROUP_INCOMPLETE", "El grupo elegido no contiene todas las tallas numéricas actuales del producto.", 422);
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return apiError("PRODUCT_DUPLICATE", "El código de matriz o uno de los SKU generados ya existe.", 409);
     throw error;
   }

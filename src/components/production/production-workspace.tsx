@@ -70,7 +70,7 @@ type Options = {
   intermediateRecipes: { id: string; code: string; name: string; outputItem: { id: string; code: string; name: string; lotTrackingMode: string; unit: { symbol: string } }; versions: { id: string; version: number; yieldQuantity: string; costStructure?: { laborTariff: string; energyTariff: string; waterTariff: string; machineryCost: string } | null; ingredients: { quantity: string; item: { id: string; code: string; name: string; unit: { symbol: string } } }[] }[] }[];
   machines: { id: string; code: string; name: string; type: string; status: string }[];
   materials: { id: string; code: string; name: string; type: string; unit: { symbol: string } }[];
-  salesOrders: { id: string; number: string; customer: { id: string; name: string }; promisedAt?: string; lines: { id: string; productVariantId: string; quantity: string }[] }[];
+  salesOrders: { id: string; number: string; customerBrandId?: string | null; customer: { id: string; name: string }; promisedAt?: string; lines: { id: string; productVariantId: string; fenceItemId?: string | null; toeInsertItemId?: string | null; heelInsertItemId?: string | null; quantity: string }[] }[];
   customerBrands: { id: string; customerId: string; name: string }[];
 };
 type FormValues = SheetValues & {
@@ -289,22 +289,29 @@ export function ProductionWorkspace({ permissions }: { permissions: string[] }) 
   const startFromBoard = useMutation({ mutationFn: async (order: Order) => { if (order.status === "DRAFT") await api(`/api/v1/production/${order.id}/release`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }); return api(`/api/v1/production/${order.id}/start`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }); }, onSuccess: async () => { toast.success("Orden iniciada y materiales descontados del kardex."); await refresh(); }, onError: (error) => toast.error(error.message) });
 
   const loadSalesOrders = (salesOrderIds: string[]) => {
-    if (!salesOrderIds.length || !selectedRecipe) return form.setFieldsValue({ sizeProgram: [], productionTurns: [], customerBrandId: undefined });
+    if (!salesOrderIds.length || !selectedRecipe) return form.setFieldsValue({ sizeProgram: [], productionTurns: [], components: [], customerBrandId: undefined, modelLogo: undefined });
     const selectedOrders = options.data?.salesOrders.filter((item) => salesOrderIds.includes(item.id)) ?? [];
-    const candidates = selectedOrders.flatMap((salesOrder) => salesOrder.lines.map((line) => ({ line, variant: allowedVariants.find((variant) => variant.id === line.productVariantId) }))).filter((item): item is { line: Options["salesOrders"][number]["lines"][number]; variant: Variant } => Boolean(item.variant));
+    const candidates = selectedOrders.flatMap((salesOrder) => salesOrder.lines.map((line) => ({ salesOrder, line, variant: allowedVariants.find((variant) => variant.id === line.productVariantId) }))).filter((item): item is { salesOrder: Options["salesOrders"][number]; line: Options["salesOrders"][number]["lines"][number]; variant: Variant } => Boolean(item.variant));
     if (!candidates.length) return toast.error("El pedido no tiene variantes del producto seleccionado.");
-    const pair = colorPair(candidates[0].variant);
-    const compatible = candidates.filter((item) => colorPair(item.variant) === pair);
-    const compatibleVariantIds = new Set(compatible.map((item) => item.variant.id));
-    const compatibleOrderIds = selectedOrders.filter((order) => order.lines.some((line) => compatibleVariantIds.has(line.productVariantId))).map((order) => order.id);
+    const first = candidates[0];
+    const signature = (item: typeof first) => [colorPair(item.variant), item.salesOrder.customerBrandId ?? "", item.line.fenceItemId ?? "", item.line.toeInsertItemId ?? "", item.line.heelInsertItemId ?? ""].join("|");
+    const compatible = candidates.filter((item) => signature(item) === signature(first));
+    const compatibleOrderIds = [...new Set(compatible.map((item) => item.salesOrder.id))];
     if (compatibleOrderIds.length !== salesOrderIds.length) form.setFieldValue("salesOrderIds", compatibleOrderIds);
     const grouped = new Map<string, SizeProgram>();
     for (const { line, variant } of compatible) {
       const current = grouped.get(variant.id);
       grouped.set(variant.id, { productVariantId: variant.id, sku: variant.sku, size: variant.size.name, color: colorLabel(variant), requestedPairs: Number(line.quantity) + Number(current?.requestedPairs ?? 0) });
     }
-    form.setFieldsValue({ sizeProgram: Array.from(grouped.values()).sort((a, b) => Number(a.size) - Number(b.size)), productionTurns: [], customerBrandId: undefined });
-    if (compatible.length !== candidates.length) toast.info("Los pedidos contienen otras combinaciones de color; deberán producirse en otra orden.");
+    const totalQuantity = compatible.reduce((total, item) => total + Number(item.line.quantity), 0);
+    const components: ComponentValue[] = [
+      first.line.fenceItemId ? { itemId: first.line.fenceItemId, componentType: "CERCO_VIRA", quantity: totalQuantity } : null,
+      first.line.toeInsertItemId ? { itemId: first.line.toeInsertItemId, componentType: "INSERTO_PUNTA", quantity: totalQuantity } : null,
+      first.line.heelInsertItemId ? { itemId: first.line.heelInsertItemId, componentType: "INSERTO_TALON", quantity: totalQuantity } : null,
+    ].filter((item): item is ComponentValue => item !== null);
+    const selectedBrand = options.data?.customerBrands.find((brand) => brand.id === first.salesOrder.customerBrandId);
+    form.setFieldsValue({ sizeProgram: Array.from(grouped.values()).sort((a, b) => Number(a.size) - Number(b.size)), productionTurns: [], components, customerBrandId: first.salesOrder.customerBrandId ?? undefined, modelLogo: selectedBrand?.name });
+    if (compatible.length !== candidates.length) toast.info("Las líneas con otra combinación de color, marca o adiciones deberán producirse en otra orden.");
   };
 
   const openCompletion = (order: Order) => {

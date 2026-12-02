@@ -7,9 +7,11 @@ import { requirePermission } from "@/modules/auth/application/session-service";
 import { requireSameOrigin } from "@/modules/auth/application/request-security";
 import { nextBusinessCode } from "@/lib/database/business-code";
 import { buildProductSku, normalizeMatrixCode, productVariantColorLabel } from "@/modules/products/domain/product-sku";
+import { footwearSizeGroups } from "@/modules/products/domain/size-groups";
 
 const createSchema = z.object({
   matrixCode: z.string().trim().min(1).max(50), name: z.string().trim().min(1).max(150), description: z.string().trim().max(500).optional(),
+  sizeGroup: z.enum(footwearSizeGroups),
   unitId: z.uuid(), minimumStock: z.union([z.string(), z.number()]).default(0),
   variants: z.array(z.object({ sizeId: z.uuid(), colorId: z.uuid(), secondaryColorId: z.uuid().optional() })).min(1),
 });
@@ -40,14 +42,14 @@ export async function POST(request: Request) {
       const colorIds = Array.from(new Set(parsed.data.variants.flatMap((variant) => [variant.colorId, variant.secondaryColorId]).filter((value): value is string => Boolean(value))));
       const [unit, sizes, colors] = await Promise.all([
         tx.unitOfMeasure.findFirst({ where: { id: parsed.data.unitId, companyId: user.companyId } }),
-        tx.size.findMany({ where: { companyId: user.companyId, id: { in: parsed.data.variants.map((variant) => variant.sizeId) } } }),
+        tx.size.findMany({ where: { companyId: user.companyId, group: parsed.data.sizeGroup, id: { in: parsed.data.variants.map((variant) => variant.sizeId) } } }),
         tx.color.findMany({ where: { companyId: user.companyId, id: { in: colorIds } } }),
       ]);
       if (!unit || sizes.length !== new Set(parsed.data.variants.map((variant) => variant.sizeId)).size || colors.length !== colorIds.length) throw new Error("PRODUCT_INVALID_REFERENCE");
       const matrixCode = normalizeMatrixCode(parsed.data.matrixCode);
       if (!matrixCode) throw new Error("PRODUCT_INVALID_MATRIX");
       const code = await nextBusinessCode(tx, user.companyId, "PRODUCT");
-      const product = await tx.product.create({ data: { companyId: user.companyId, code, matrixCode, name: parsed.data.name, description: parsed.data.description } });
+      const product = await tx.product.create({ data: { companyId: user.companyId, code, matrixCode, name: parsed.data.name, description: parsed.data.description, sizeGroup: parsed.data.sizeGroup } });
       const sizeMap = new Map(sizes.map((size) => [size.id, size])); const colorMap = new Map(colors.map((color) => [color.id, color]));
       for (const variant of parsed.data.variants) {
         const primary = colorMap.get(variant.colorId)!;
@@ -62,7 +64,7 @@ export async function POST(request: Request) {
     });
     return apiSuccess(created, 201);
   } catch (error) {
-    if (error instanceof Error && error.message === "PRODUCT_INVALID_REFERENCE") return apiError("PRODUCT_INVALID_REFERENCE", "La unidad, talla o color no pertenece a la empresa.", 422);
+    if (error instanceof Error && error.message === "PRODUCT_INVALID_REFERENCE") return apiError("PRODUCT_INVALID_REFERENCE", "La unidad, talla o color no pertenece a la empresa o no está disponible.", 422);
     if (error instanceof Error && error.message === "PRODUCT_INVALID_MATRIX") return apiError("PRODUCT_INVALID_MATRIX", "El código de matriz no es válido.", 422);
     const response = knownError(error); if (response) return response; throw error;
   }

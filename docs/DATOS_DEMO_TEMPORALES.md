@@ -14,7 +14,7 @@ El escenario incluye:
 
 - 17 materias primas, 5 mermas recuperables y 8 variantes de producto terminado.
 - Códigos con el formato autogenerado del sistema (`MP-`, `MER-`, `PROD-`, `CMP-AAAA-`, `OP-AAAA-`, `PED-AAAA-` y `PP-AAAA-`).
-- SKU reales por matriz, color y talla, incluidos los bicolor, por ejemplo `I0034-NEG-ROJ-39`.
+- SKU reales por matriz, color y talla agrupada, incluidos los bicolor, por ejemplo `I0034-NEG-ROJ-C39`.
 - Compras aprobada, pendiente y rechazada. Solo la aprobada alimenta existencias y kardex.
 - Ajuste aprobado de pesaje para mostrar existencias de merma.
 - Formulaciones C1 negra, C2 roja e industrial, cada una con rendimiento manual en pares.
