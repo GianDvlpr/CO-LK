@@ -133,7 +133,7 @@ export function PurchasesWorkspace({ permissions, canCreate, canApprove, canReje
   };
   const normalizeForSearch = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const pickerItems = (options.data?.items ?? []).filter((item) => {
-    if (!selectedSupplierId || item.supplierId !== selectedSupplierId) return false;
+    if (!selectedSupplierId) return false;
     const term = normalizeForSearch(pickerSearch.trim());
     if (!term) return true;
     return [item.name, item.code, item.supplierProductCode ?? ""].some((value) => normalizeForSearch(value).includes(term));
@@ -235,7 +235,7 @@ export function PurchasesWorkspace({ permissions, canCreate, canApprove, canReje
             {fields.map((field, index) => <Card size="small" key={field.key} title={`Línea ${index + 1}`} extra={fields.length > 1 ? <Button type="link" danger onClick={() => remove(field.name)}>Quitar</Button> : null}>
               <div className="purchase-line-grid">
                 <Form.Item name={[field.name, "itemId"]} hidden rules={[{ required: true }]}><Input /></Form.Item>
-                <Form.Item label="Materia prima" required help={!selectedSupplierId ? "Selecciona primero un proveedor." : selectedItem(index) ? undefined : "Selecciona un material de la lista."}><Button block disabled={!selectedSupplierId} onClick={() => { setPickerLine(index); setPickerSearch(""); }} style={{ textAlign: "left" }}>{selectedItem(index) ? `${selectedItem(index)!.code} · ${selectedItem(index)!.name}` : selectedSupplierId ? "Seleccionar material…" : "Selecciona un proveedor"}</Button></Form.Item>
+                <Form.Item label="Artículo" required help={!selectedSupplierId ? "Selecciona primero un proveedor." : selectedItem(index) ? undefined : "Selecciona una materia prima o componente."}><Button block disabled={!selectedSupplierId} onClick={() => { setPickerLine(index); setPickerSearch(""); }} style={{ textAlign: "left" }}>{selectedItem(index) ? `${selectedItem(index)!.code} · ${selectedItem(index)!.name}` : selectedSupplierId ? "Seleccionar artículo…" : "Selecciona un proveedor"}</Button></Form.Item>
                 <Form.Item name={[field.name, "presentationType"]} label="Presentación" tooltip="Tipo de empaque recibido, por ejemplo SACO, BOTELLA o CILINDRO." rules={[{ required: true }]}><Select showSearch optionFilterProp="label" placeholder="Selecciona el empaque" options={PRESENTATION_TYPES.map((type) => ({ value: type, label: type }))} /></Form.Item>
                 <Form.Item name={[field.name, "presentationQuantity"]} label="Presentaciones" tooltip="Número de bultos o envases recibidos, por ejemplo 25 sacos." rules={[{ required: true }]}><InputNumber min={1} precision={0} style={{ width: "100%" }} placeholder="20" /></Form.Item>
                 <Form.Item name={[field.name, "contentPerUnit"]} label="Contenido" tooltip="Unidades base por presentación, por ejemplo 20 kg por saco." rules={[{ required: true }]}><InputNumber min={0.001} precision={QUANTITY_PRECISION} style={{ width: "100%" }} placeholder="10" /></Form.Item>
@@ -254,10 +254,10 @@ export function PurchasesWorkspace({ permissions, canCreate, canApprove, canReje
         <div className="purchase-total"><span>Total estimado con IGV</span><strong>{total.toFixed(2)}</strong></div>
       </Form>
     </Modal>
-    <Modal title={`Seleccionar materia prima${selectedSupplier ? ` · ${selectedSupplier.name}` : ""}`} open={pickerLine !== null} onCancel={() => setPickerLine(null)} footer={null} width={960} destroyOnHidden>
+    <Modal title={`Seleccionar materia prima o componente${selectedSupplier ? ` · ${selectedSupplier.name}` : ""}`} open={pickerLine !== null} onCancel={() => setPickerLine(null)} footer={null} width={960} destroyOnHidden>
       <Space.Compact block style={{ marginBottom: 12 }}>
         <Input.Search allowClear placeholder="Buscar por nombre, código o código del proveedor" value={pickerSearch} onChange={(event) => setPickerSearch(event.target.value)} style={{ flex: 1 }} />
-        <Button icon={<PlusOutlined />} disabled={!selectedSupplierId || !permissions.includes("inventory.create_item")} onClick={() => setQuickItemOpen(true)}>Nuevo material</Button>
+        <Button icon={<PlusOutlined />} disabled={!selectedSupplierId || !permissions.includes("inventory.create_item")} onClick={() => setQuickItemOpen(true)}>Nuevo artículo</Button>
       </Space.Compact>
       <Table
         rowKey="id"
@@ -266,7 +266,7 @@ export function PurchasesWorkspace({ permissions, canCreate, canApprove, canReje
         pagination={{ pageSize: 8, pageSizeOptions: [8, 16, 32] }}
         sticky={false}
         scroll={{ x: 920 }}
-        locale={{ emptyText: <Empty description={selectedSupplier ? `No hay materias primas registradas para ${selectedSupplier.name}` : "Selecciona primero un proveedor"} /> }}
+        locale={{ emptyText: <Empty description={selectedSupplier ? "No hay materias primas ni componentes activos" : "Selecciona primero un proveedor"} /> }}
         onRow={(record) => ({ onClick: () => { if (pickerLine !== null) selectMaterial(pickerLine, record); }, style: { cursor: "pointer" } })}
         columns={[
           { title: "Código", dataIndex: "code", width: 110, render: (value) => <strong>{value}</strong> },
@@ -283,6 +283,6 @@ export function PurchasesWorkspace({ permissions, canCreate, canApprove, canReje
     <ContactQuickCreateModal kind="SUPPLIER" open={quickSupplierOpen} onCancel={() => setQuickSupplierOpen(false)} onCreated={(supplier) => { form.setFieldValue("supplierId", supplier.id); changeSupplier(); setQuickSupplierOpen(false); }} />
     <WarehouseQuickCreateModal open={quickWarehouseOpen} onCancel={() => setQuickWarehouseOpen(false)} onCreated={(warehouse) => { form.setFieldValue("warehouseId", warehouse.id); setQuickWarehouseOpen(false); }} />
     <CurrencyQuickCreateModal open={quickCurrencyOpen} onCancel={() => setQuickCurrencyOpen(false)} onCreated={(currency) => { form.setFieldValue("currencyId", currency.id); setQuickCurrencyOpen(false); }} />
-    <ItemQuickCreateModal open={quickItemOpen} defaultType="RAW_MATERIAL" allowedTypes={["RAW_MATERIAL"]} defaultSupplierId={selectedSupplierId} defaultCurrencyId={options.data?.currencies.find((currency) => currency.isBase)?.id} onCancel={() => setQuickItemOpen(false)} onCreated={(item) => { if (pickerLine !== null) { form.setFieldValue(["lines", pickerLine, "itemId"], item.id); form.setFieldValue(["lines", pickerLine, "taxRate"], companyIgvRate); setPickerLine(null); } setQuickItemOpen(false); }} />
+    <ItemQuickCreateModal open={quickItemOpen} defaultType="RAW_MATERIAL" allowedTypes={["RAW_MATERIAL", "COMPONENT"]} defaultSupplierId={selectedSupplierId} defaultCurrencyId={options.data?.currencies.find((currency) => currency.isBase)?.id} onCancel={() => setQuickItemOpen(false)} onCreated={(item) => { if (pickerLine !== null) { form.setFieldValue(["lines", pickerLine, "itemId"], item.id); form.setFieldValue(["lines", pickerLine, "taxRate"], companyIgvRate); setPickerLine(null); } setQuickItemOpen(false); }} />
   </>;
 }

@@ -11,7 +11,7 @@ export async function GET() {
       prisma.warehouse.findMany({ where: { companyId: user.companyId, active: true }, orderBy: { name: "asc" }, select: { id: true, code: true, name: true } }),
       prisma.currency.findMany({ where: { companyId: user.companyId }, orderBy: [{ isBase: "desc" }, { code: "asc" }], select: { id: true, code: true, name: true, symbol: true, isBase: true } }),
       prisma.inventoryItem.findMany({
-        where: { companyId: user.companyId, active: true, type: "RAW_MATERIAL" }, orderBy: { name: "asc" },
+        where: { companyId: user.companyId, active: true, type: { in: ["RAW_MATERIAL", "COMPONENT"] } }, orderBy: [{ type: "asc" }, { name: "asc" }],
         select: { id: true, code: true, name: true, supplierId: true, lotTrackingMode: true, supplierProductCode: true, referenceNetPrice: true, referenceTaxRate: true, unit: { select: { symbol: true } }, supplier: { select: { id: true, name: true } } },
       }),
       prisma.company.findUniqueOrThrow({ where: { id: user.companyId }, select: { igvRate: true } }),

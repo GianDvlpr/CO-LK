@@ -30,6 +30,7 @@ enum SessionEndReason {
 
 enum InventoryItemType {
   RAW_MATERIAL
+  COMPONENT
   INTERMEDIATE
   WASTE
   FINISHED_PRODUCT

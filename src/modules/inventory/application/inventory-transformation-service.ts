@@ -36,6 +36,8 @@ export async function createInventoryFormula(database: PrismaClient, command: { 
     if (items.length !== new Set(itemIds).size) throw new InventoryTransformationError("INVALID_ITEM", "Uno de los insumos no existe o está inactivo.");
     const output = items.find((item) => item.id === command.outputItemId)!;
     if (output.type !== "INTERMEDIATE") throw new InventoryTransformationError("INVALID_OUTPUT_TYPE", "El resultado debe estar registrado como Insumo elaborado.");
+    const inputs = items.filter((item) => item.id !== command.outputItemId);
+    if (inputs.some((item) => !["RAW_MATERIAL", "INTERMEDIATE", "WASTE"].includes(item.type))) throw new InventoryTransformationError("INVALID_ITEM_TYPE", "La fórmula solo admite materias primas, insumos elaborados o mermas; los componentes se agregan desde el pedido.");
     const activeFormulas = await tx.inventoryFormula.findMany({ where: { companyId: command.companyId, active: true, ...(command.code ? { code: { not: command.code } } : {}) }, include: { versions: { where: { isActive: true }, include: { ingredients: true } } } });
     const edges = activeFormulas.flatMap((formula) => formula.versions.map((version) => ({ outputItemId: formula.outputItemId, ingredientItemIds: version.ingredients.map((ingredient) => ingredient.itemId) })));
     if (createsInventoryFormulaCycle(edges, command.outputItemId, normalized.map((item) => item.itemId))) throw new InventoryTransformationError("CYCLIC_FORMULA", "La fórmula generaría un ciclo entre insumos elaborados.");

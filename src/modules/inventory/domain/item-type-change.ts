@@ -1,6 +1,6 @@
-export const INVENTORY_ITEM_TYPES = ["RAW_MATERIAL", "INTERMEDIATE", "WASTE", "FINISHED_PRODUCT"] as const;
+export const INVENTORY_ITEM_TYPES = ["RAW_MATERIAL", "COMPONENT", "INTERMEDIATE", "WASTE", "FINISHED_PRODUCT"] as const;
 
-// Reclasificar entre materia prima, insumo elaborado y merma está permitido.
+// Reclasificar entre materia prima, componente, insumo elaborado y merma está permitido.
 // Los productos terminados provienen de Productos y no se cambian desde Almacén.
 export function itemTypeChangeIssue(current: string, next: string): { code: string; message: string } | null {
   if (current === next) return null;

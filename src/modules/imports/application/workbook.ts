@@ -90,7 +90,7 @@ function exampleValue(column: string): string | number {
     variante_sku: "ZAP-001-NEG-D40", version: 1, rendimiento: 1, unidad_salida: "PAR",
     unidad: "KG", categoria: "Calzado", descripcion: "Suela urbana", codigo_matriz: "I0034", sku: "(se genera)",
     talla: "D39", color: "NEG", color_secundario: "ROJ", precio_venta: 120, numero_pedido: "(se genera)", cliente_codigo: "CLI-000001", marca_cliente: "Paso Firme",
-    cerco_codigo: "MP-000016", inserto_punta_codigo: "MP-000018", inserto_talon_codigo: "MP-000017",
+    cerco_codigo: "COMP-000001", inserto_punta_codigo: "COMP-000003", inserto_talon_codigo: "COMP-000002",
     fecha_requerida: "2026-10-20", precio_neto_unitario: 100,
     formula_codigo: "(se genera)", nombre_formula: "Compuesto PVC negro", insumo_resultante_codigo: "IE-000001", componente_codigo: "MP-000001", cantidad_componente: 80,
   };
@@ -137,16 +137,16 @@ const columnDescriptions: Record<string, string> = {
   codigo: "Código oficial del ítem de Almacén. Déjalo vacío para crear uno nuevo; si informas un código existente, el sistema actualiza ese ítem.",
   sigla: "Abreviatura usada para identificar rápidamente el material, por ejemplo PVC, TR, RB o EVA.",
   nombre: "Nombre descriptivo del ítem o producto.",
-  tipo_item: "Clasificación: MATERIA_PRIMA para insumos comprados, INSUMO_ELABORADO para mezclas creadas con otros insumos, MERMA para sobrantes recuperados y PRODUCTO_TERMINADO para variantes de Productos.",
+  tipo_item: "Clasificación: MATERIA_PRIMA para insumos transformados, COMPONENTE para piezas incorporadas al pedido, INSUMO_ELABORADO para mezclas internas, MERMA para sobrantes y PRODUCTO_TERMINADO para variantes de Productos.",
   formula_codigo: "Código oficial de la fórmula. Déjalo vacío para crearla; conserva el código del reporte para registrar una nueva versión.",
   nombre_formula: "Nombre reconocible de la mezcla o insumo elaborado.",
   insumo_resultante_codigo: "Código del ítem de tipo INSUMO_ELABORADO que se obtendrá al ejecutar la transformación.",
   componente_codigo: "Código de una materia prima, merma o insumo elaborado que forma parte de la mezcla.",
   cantidad_componente: "Cantidad del componente necesaria para obtener el rendimiento indicado. Usa una fila por componente.",
-  proveedor_nombre: "Nombre del proveedor activo registrado. Debe coincidir con el nombre del catálogo; se ignoran mayúsculas, tildes y espacios repetidos.",
+  proveedor_nombre: "Proveedor predeterminado opcional. Si se informa, debe coincidir con un proveedor activo; la compra puede usar otro proveedor.",
   unidad_base: "Unidad en la que se controla el stock del ítem, por ejemplo KG, L, UND o PAR.",
   modo_lote: "Define el control por lote: REQUIRED, OPTIONAL o NONE.",
-  almacen_codigo: "Sector o almacén del ítem. En materia prima se usa PRINCIPAL si se deja vacío; con stock inicial también determina el almacén del movimiento.",
+  almacen_codigo: "Sector o almacén del ítem. En materia prima y componente se usa PRINCIPAL si se deja vacío; con stock inicial también determina el almacén del movimiento.",
   stock_minimo: "Cantidad mínima deseada antes de generar una alerta de reposición.",
   activo: "Indica si el registro está habilitado. Usa SI o NO.",
   producto_activo: "Indica si el producto está habilitado. Usa SI o NO.",
@@ -183,9 +183,9 @@ const columnDescriptions: Record<string, string> = {
   marca_cliente: "Nombre de una marca activa registrada para el cliente. Es opcional y se aplica a todo el pedido.",
   fecha_requerida: "Fecha en la que el cliente necesita recibir el pedido.",
   precio_neto_unitario: "Precio de venta por unidad sin IGV.",
-  cerco_codigo: "Código del ítem activo de Almacén que se adiciona como cerco o vira a esta línea del pedido.",
-  inserto_punta_codigo: "Código del ítem activo de Almacén que se adiciona como inserto de punta a esta línea del pedido.",
-  inserto_talon_codigo: "Código del ítem activo de Almacén que se adiciona como inserto de talón a esta línea del pedido.",
+  cerco_codigo: "Código del COMPONENTE activo de Almacén que se adiciona como cerco o vira a esta línea del pedido.",
+  inserto_punta_codigo: "Código del COMPONENTE activo de Almacén que se adiciona como inserto de punta a esta línea del pedido.",
+  inserto_talon_codigo: "Código del COMPONENTE activo de Almacén que se adiciona como inserto de talón a esta línea del pedido.",
   notas: "Observación opcional de la fórmula o registro.",
 };
 
@@ -385,9 +385,10 @@ export async function createWorkbook(module: ImportModule, data: WorkbookData = 
     ["Códigos automáticos", "La Referencia temporal enlaza las hojas del archivo y no se guarda como código. Deja vacío el código principal al crear: el sistema lo generará. Los reportes sí incluyen el código para reconocer registros existentes."],
     ["Concepto: Referencia temporal", "Es una etiqueta temporal creada por ti para unir una fila principal con sus filas de detalle en el mismo archivo. Repite el mismo valor en la columna Referencia correspondiente de la hoja de detalle. No se guarda como código oficial."],
     ...(module === "inventory" ? [
-      ["Listas registradas", "En Almacén, selecciona el proveedor por nombre, la moneda por código y el almacén por código. La importación valida estos valores contra los catálogos activos/registrados."],
-      ["Coincidencia de proveedor", "El proveedor se busca por nombre ignorando mayúsculas, tildes y espacios repetidos. Si no existe o el nombre coincide con más de un proveedor, la fila se rechaza."],
-      ["Insumos elaborados", "Usa tipo INSUMO_ELABORADO para resultados fabricados internamente. En ese caso proveedor y moneda son opcionales; luego define A + B → C en la plantilla Fórmulas de insumos."],
+      ["Listas registradas", "En Almacén, proveedor y moneda son opcionales. Si los informas, selecciona el proveedor por nombre, la moneda por código y el almacén por código."],
+      ["Coincidencia de proveedor", "El proveedor predeterminado se busca por nombre ignorando mayúsculas, tildes y espacios repetidos. La compra puede registrarse posteriormente con cualquier proveedor."],
+      ["Componentes", "Usa tipo COMPONENTE para cercos, viras e insertos que se incorporan al producto según el pedido; no forman parte de la formulación."],
+      ["Insumos elaborados", "Usa tipo INSUMO_ELABORADO para resultados fabricados internamente; luego define A + B → C en la plantilla Fórmulas de insumos."],
       ["Costo de referencia", "El código de producto del proveedor, el precio neto y el IGV son datos de referencia del ítem. El IGV es un porcentaje y el costo total se recalcula como precio neto × (1 + IGV/100)."],
       ["Presentación habitual", "Tipo de presentación y Contenido por presentación son opcionales, pero deben completarse juntos. Permiten mostrar equivalencias como 3 bolsas completas + 20 KG remanentes; no alteran el stock base ni el kardex."],
     ] : []),
@@ -599,12 +600,6 @@ export async function validateWorkbook(module: ImportModule, bytes: ArrayBuffer)
       }
       if (sheetSpec.name === "Almacén" && Number(record.stock_inicial || 0) > 0) {
         for (const field of ["costo_unitario_pen", "fecha_inicial"]) if (!record[field]) errors.push(workbookIssue({ rowNumber, sheet: sheetSpec.name, field, code: "REQUIRED_FIELD", message: `“${friendlyLabel(sheetSpec.name, field)}” es obligatorio cuando existe stock inicial.`, rawData: record }));
-      }
-      if (sheetSpec.name === "Almacén" && record.tipo_item.trim().toUpperCase() !== "INSUMO_ELABORADO") {
-        for (const field of ["proveedor_nombre", "moneda"]) {
-          const legacyReportReference = fileKind === "REPORT" && Boolean(record.codigo);
-          if (!record[field] && !legacyReportReference) errors.push(workbookIssue({ rowNumber, sheet: sheetSpec.name, field, code: "REQUIRED_FIELD", message: `“${friendlyLabel(sheetSpec.name, field)}” es obligatorio salvo para Insumos elaborados.`, rawData: record }));
-        }
       }
       if (sheetSpec.name === "Almacén") {
         const hasPresentationType = Boolean(record.tipo_presentacion.trim());

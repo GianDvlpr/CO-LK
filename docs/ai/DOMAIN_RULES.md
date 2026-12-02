@@ -88,22 +88,23 @@ Reglas:
 Tipos de ítem:
 
 - `RAW_MATERIAL`: insumo comprado o consumido.
+- `COMPONENT`: pieza comprada que se incorpora al producto según el pedido, por ejemplo cerco, vira o inserto. No forma parte de la formulación.
+- `INTERMEDIATE`: insumo elaborado internamente.
 - `WASTE`: merma o sobrante físico recuperable, medible, almacenado y potencialmente reutilizable.
 - `FINISHED_PRODUCT`: existencia creada desde una variante de Productos.
 
 Referencias de abastecimiento:
 
-- Al crear o editar manualmente una materia prima o merma desde Almacén se exige un proveedor activo y una moneda registrada.
-- En Excel, `proveedor_nombre` debe coincidir con el nombre de un proveedor activo; la comparación ignora mayúsculas, tildes y espacios repetidos.
-- En Excel, `moneda` acepta el código o el nombre de una moneda registrada, aunque la lista desplegable propone sus códigos (`PEN`, `USD`, etc.).
-- Los productos terminados generados internamente desde Productos no requieren proveedor ni moneda de compra.
+- Proveedor y moneda son referencias opcionales en el maestro del ítem. Si se informan, deben existir; el proveedor se interpreta como predeterminado, no exclusivo.
+- Toda compra sí exige proveedor y moneda en su encabezado. Una materia prima o componente puede comprarse a cualquier proveedor activo aunque tenga otro proveedor predeterminado o no tenga ninguno.
+- En Excel, `proveedor_nombre` y `moneda` son opcionales. Cuando se informan se validan contra los catálogos registrados.
 - Los registros históricos sin estas referencias permanecen como `Sin asignar`; no se deben completar con datos inventados.
 
 Sector e imágenes del ítem:
 
-- Cada ítem puede tener un sector o almacén de referencia (`defaultWarehouseId`). Es obligatorio para materia prima; opcional para insumo elaborado, merma y producto terminado.
-- La materia prima admite una única imagen de referencia en Cloudinary (JPEG, PNG o WebP, hasta 5 MB). Se usa al compartir solicitudes de compra con el proveedor.
-- En Excel, `almacen_codigo` registra el sector del ítem aunque no haya stock inicial; si una materia prima no lo informa, se usa `PRINCIPAL`. Con stock inicial también determina el almacén del movimiento.
+- Cada ítem puede tener un sector o almacén de referencia (`defaultWarehouseId`). Es obligatorio para materia prima y componente; opcional para insumo elaborado, merma y producto terminado.
+- La materia prima y el componente admiten una única imagen de referencia en Cloudinary (JPEG, PNG o WebP, hasta 5 MB).
+- En Excel, `almacen_codigo` registra el sector del ítem aunque no haya stock inicial; si una materia prima o componente no lo informa, se usa `PRINCIPAL`. Con stock inicial también determina el almacén del movimiento.
 
 Datos de referencia para compras:
 

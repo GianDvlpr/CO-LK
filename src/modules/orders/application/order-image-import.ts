@@ -257,7 +257,7 @@ export async function createAlreadyProducedOrderSale(database: PrismaClient, com
       tx.company.findUnique({ where: { id: command.companyId }, select: { igvRate: true } }),
       tx.warehouse.findFirst({ where: { companyId: command.companyId, active: true }, orderBy: [{ code: "asc" }, { name: "asc" }] }),
       tx.productVariant.findMany({ where: { id: { in: [...grouped.keys()] }, active: true, product: { companyId: command.companyId, active: true } } }),
-      tx.inventoryItem.findMany({ where: { id: { in: requestedComponentIds }, companyId: command.companyId, active: true, type: { not: "FINISHED_PRODUCT" } } }),
+      tx.inventoryItem.findMany({ where: { id: { in: requestedComponentIds }, companyId: command.companyId, active: true, type: "COMPONENT" } }),
     ]);
     if (!customer || (command.customerBrandId && !customerBrand) || !currency || !company || variants.length !== grouped.size || components.length !== requestedComponentIds.length) throw new OrderImageImportError("ORDER_IMAGE_INVALID_REFERENCE", "El cliente, la marca, la moneda, alguna variante o alguna adición ya no está disponible.");
     if (!warehouse) throw new OrderImageImportError("ORDER_IMAGE_NO_WAREHOUSE", "Se necesita un almacén activo para registrar el despacho administrativo.");

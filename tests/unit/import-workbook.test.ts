@@ -161,16 +161,15 @@ describe("import workbooks", () => {
     expect(fallbackWorkbook.getWorksheet("_Listas")?.getCell("A2").value).toBe("PRINCIPAL");
   });
 
-  it("exige proveedor y moneda en nuevos ítems de Almacén", async () => {
+  it("permite crear materias primas y componentes sin proveedor ni moneda predeterminados", async () => {
     const bytes = await createWorkbook("inventory", {
-      "Almacén": [[null, "PVC", "PVC flexible", "MATERIA_PRIMA", null, null, null, null, null, null, "KG", null, null, "OPTIONAL", 10, "SI"]],
+      "Almacén": [
+        [null, "PVC", "PVC flexible", "MATERIA_PRIMA", null, null, null, null, null, null, "KG", null, null, "OPTIONAL", 10, "SI"],
+        [null, "VIRA", "Vira negra", "COMPONENTE", null, null, null, null, null, null, "M", null, null, "NONE", 10, "SI"],
+      ],
     }, { fileKind: "TEMPLATE" });
     const result = await validateWorkbook("inventory", bytes as ArrayBuffer);
-
-    expect(result.errors).toEqual(expect.arrayContaining([
-      expect.objectContaining({ field: "proveedor_nombre", code: "REQUIRED_FIELD" }),
-      expect.objectContaining({ field: "moneda", code: "REQUIRED_FIELD" }),
-    ]));
+    expect(result.errors).toEqual([]);
   });
 
   it("permite registrar un insumo elaborado sin proveedor ni moneda", async () => {

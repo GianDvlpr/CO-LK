@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { apiJson } from "./api";
 import { QUANTITY_PRECISION } from "@/lib/format/number";
 
-export type QuickItemType = "RAW_MATERIAL" | "INTERMEDIATE" | "WASTE";
+export type QuickItemType = "RAW_MATERIAL" | "COMPONENT" | "INTERMEDIATE" | "WASTE";
 export type QuickCreatedItem = { id: string; code: string; name: string };
 type ItemForm = { name: string; abbreviation?: string; type: QuickItemType; unitId: string; lotTrackingMode: "NONE" | "OPTIONAL" | "REQUIRED"; minimumStock: number; supplierId?: string; currencyId?: string; defaultWarehouseId?: string; referenceTaxRate?: number };
 type Options = {
@@ -18,9 +18,9 @@ type Options = {
   igvRate?: string;
 };
 
-const typeLabels: Record<QuickItemType, string> = { RAW_MATERIAL: "Materia prima", INTERMEDIATE: "Insumo elaborado", WASTE: "Merma" };
+const typeLabels: Record<QuickItemType, string> = { RAW_MATERIAL: "Materia prima", COMPONENT: "Componente", INTERMEDIATE: "Insumo elaborado", WASTE: "Merma" };
 
-export function ItemQuickCreateModal({ open, defaultType, allowedTypes = ["RAW_MATERIAL", "INTERMEDIATE", "WASTE"], defaultSupplierId, defaultCurrencyId, onCancel, onCreated }: { open: boolean; defaultType: QuickItemType; allowedTypes?: QuickItemType[]; defaultSupplierId?: string; defaultCurrencyId?: string; onCancel: () => void; onCreated: (item: QuickCreatedItem) => void }) {
+export function ItemQuickCreateModal({ open, defaultType, allowedTypes = ["RAW_MATERIAL", "COMPONENT", "INTERMEDIATE", "WASTE"], defaultSupplierId, defaultCurrencyId, onCancel, onCreated }: { open: boolean; defaultType: QuickItemType; allowedTypes?: QuickItemType[]; defaultSupplierId?: string; defaultCurrencyId?: string; onCancel: () => void; onCreated: (item: QuickCreatedItem) => void }) {
   const queryClient = useQueryClient();
   const [form] = Form.useForm<ItemForm>();
   const options = useQuery({ queryKey: ["inventory-options"], queryFn: () => apiJson<Options>("/api/v1/inventory/options"), enabled: open });
@@ -50,8 +50,7 @@ export function ItemQuickCreateModal({ open, defaultType, allowedTypes = ["RAW_M
     form.setFieldsValue({ type: defaultType, lotTrackingMode: "NONE", minimumStock: 0, supplierId: defaultSupplierId, currencyId: defaultCurrencyId });
   }, [open, defaultType, defaultSupplierId, defaultCurrencyId, form]);
 
-  const requiresSupplier = type !== "INTERMEDIATE";
-  const requiresWarehouse = type === "RAW_MATERIAL";
+  const requiresWarehouse = ["RAW_MATERIAL", "COMPONENT"].includes(type);
 
   return <Modal title="Nuevo ítem de Almacén" open={open} onCancel={() => { form.resetFields(); onCancel(); }} onOk={() => form.submit()} okText="Crear ítem" confirmLoading={create.isPending} destroyOnHidden width={760}>
     <Alert type="info" showIcon message="El código se genera automáticamente. Puedes completar costo de referencia y presentación después en Almacén." style={{ marginBottom: 16 }} />
@@ -63,8 +62,8 @@ export function ItemQuickCreateModal({ open, defaultType, allowedTypes = ["RAW_M
         <Form.Item name="unitId" label="Unidad" rules={[{ required: true }]}><Select showSearch optionFilterProp="label" options={options.data?.units.map((unit) => ({ value: unit.id, label: `${unit.code} · ${unit.name} (${unit.symbol})` }))} /></Form.Item>
         <Form.Item name="lotTrackingMode" label="Control por lote" rules={[{ required: true }]}><Select options={[{ value: "NONE", label: "No controla lote" }, { value: "OPTIONAL", label: "Lote opcional" }, { value: "REQUIRED", label: "Lote obligatorio" }]} /></Form.Item>
         <Form.Item name="minimumStock" label="Stock mínimo" rules={[{ required: true }]}><InputNumber min={0} precision={QUANTITY_PRECISION} style={{ width: "100%" }} /></Form.Item>
-        {requiresSupplier ? <Form.Item name="supplierId" label="Proveedor" rules={[{ required: true }]}><Select showSearch optionFilterProp="label" options={options.data?.suppliers.map((supplier) => ({ value: supplier.id, label: `${supplier.code} · ${supplier.name}` }))} /></Form.Item> : null}
-        {requiresSupplier ? <Form.Item name="currencyId" label="Moneda" rules={[{ required: true }]}><Select showSearch optionFilterProp="label" options={options.data?.currencies.map((currency) => ({ value: currency.id, label: `${currency.code} · ${currency.symbol}` }))} /></Form.Item> : null}
+        <Form.Item name="supplierId" label="Proveedor predeterminado" tooltip="Opcional; la compra puede usar otro proveedor."><Select allowClear showSearch optionFilterProp="label" options={options.data?.suppliers.map((supplier) => ({ value: supplier.id, label: `${supplier.code} · ${supplier.name}` }))} /></Form.Item>
+        <Form.Item name="currencyId" label="Moneda de referencia" tooltip="Opcional; la compra define su propia moneda."><Select allowClear showSearch optionFilterProp="label" options={options.data?.currencies.map((currency) => ({ value: currency.id, label: `${currency.code} · ${currency.symbol}` }))} /></Form.Item>
         <Form.Item name="referenceTaxRate" hidden><Input /></Form.Item>
         <Form.Item label="IGV"><Segmented value={referenceTaxRate === 0 ? "EXCLUDED" : "INCLUDED"} onChange={(value) => form.setFieldValue("referenceTaxRate", value === "EXCLUDED" ? 0 : companyIgvRate)} options={[{ value: "INCLUDED", label: `Con IGV (${companyIgvRate} %)` }, { value: "EXCLUDED", label: "Sin IGV (0 %)" }]} /></Form.Item>
         <Form.Item name="defaultWarehouseId" label={requiresWarehouse ? "Sector / almacén" : "Almacén por defecto (opcional)"} rules={requiresWarehouse ? [{ required: true }] : undefined}><Select allowClear showSearch optionFilterProp="label" options={options.data?.warehouses.map((warehouse) => ({ value: warehouse.id, label: `${warehouse.code} · ${warehouse.name}` }))} /></Form.Item>

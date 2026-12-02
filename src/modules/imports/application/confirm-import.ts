@@ -106,25 +106,23 @@ async function importInventory(tx: Prisma.TransactionClient, data: ImportData, c
     const unit = await tx.unitOfMeasure.findUnique({ where: { companyId_code: { companyId, code: text(row, "unidad_base").toUpperCase() } } });
     if (!unit) throw new ImportApplicationError("INVALID_REFERENCE", `No existe la unidad ${text(row, "unidad_base")}.`, row.rowNumber, "unidad_base");
     const rawType = text(row, "tipo_item").toUpperCase();
-    const type = rawType === "MATERIA_PRIMA" ? "RAW_MATERIAL" : rawType === "INSUMO_ELABORADO" ? "INTERMEDIATE" : rawType === "MERMA" ? "WASTE" : rawType === "PRODUCTO_TERMINADO" ? "FINISHED_PRODUCT" : rawType;
-    if (!( ["RAW_MATERIAL", "INTERMEDIATE", "WASTE", "FINISHED_PRODUCT"] as string[]).includes(type)) throw new ImportApplicationError("INVALID_TYPE", "tipo_item debe ser MATERIA_PRIMA, INSUMO_ELABORADO, MERMA o PRODUCTO_TERMINADO.", row.rowNumber, "tipo_item");
+    const type = rawType === "MATERIA_PRIMA" ? "RAW_MATERIAL" : rawType === "COMPONENTE" ? "COMPONENT" : rawType === "INSUMO_ELABORADO" ? "INTERMEDIATE" : rawType === "MERMA" ? "WASTE" : rawType === "PRODUCTO_TERMINADO" ? "FINISHED_PRODUCT" : rawType;
+    if (!( ["RAW_MATERIAL", "COMPONENT", "INTERMEDIATE", "WASTE", "FINISHED_PRODUCT"] as string[]).includes(type)) throw new ImportApplicationError("INVALID_TYPE", "tipo_item debe ser MATERIA_PRIMA, COMPONENTE, INSUMO_ELABORADO, MERMA o PRODUCTO_TERMINADO.", row.rowNumber, "tipo_item");
     const modeLot = (text(row, "modo_lote") || "NONE").toUpperCase();
     if (!( ["NONE", "OPTIONAL", "REQUIRED"] as string[]).includes(modeLot)) throw new ImportApplicationError("INVALID_LOT_MODE", "modo_lote no es válido.", row.rowNumber, "modo_lote");
     const supplierName = text(row, "proveedor_nombre");
     const supplierMatches = suppliers.filter((supplier) => normalizeReference(supplier.name) === normalizeReference(supplierName));
-    if (type !== "INTERMEDIATE" && !supplierName) throw new ImportApplicationError("INVALID_REFERENCE", "El proveedor es obligatorio salvo para Insumos elaborados.", row.rowNumber, "proveedor_nombre");
     if (supplierName && supplierMatches.length === 0) throw new ImportApplicationError("INVALID_REFERENCE", `No existe un proveedor activo con el nombre “${supplierName}”.`, row.rowNumber, "proveedor_nombre");
     if (supplierMatches.length > 1) throw new ImportApplicationError("AMBIGUOUS_REFERENCE", `El nombre “${supplierName}” coincide con más de un proveedor activo. Corrige el catálogo antes de importar.`, row.rowNumber, "proveedor_nombre");
     const currencyText = text(row, "moneda");
     const normalizedCurrency = normalizeReference(currencyText);
     const currencyMatches = currencies.filter((currency) => normalizeReference(currency.code) === normalizedCurrency || normalizeReference(currency.name) === normalizedCurrency);
-    if (type !== "INTERMEDIATE" && !currencyText) throw new ImportApplicationError("INVALID_REFERENCE", "La moneda es obligatoria salvo para Insumos elaborados.", row.rowNumber, "moneda");
     if (currencyText && currencyMatches.length === 0) throw new ImportApplicationError("INVALID_REFERENCE", `No existe una moneda registrada con código o nombre “${currencyText}”.`, row.rowNumber, "moneda");
     if (currencyMatches.length > 1) throw new ImportApplicationError("AMBIGUOUS_REFERENCE", `La moneda “${currencyText}” coincide con más de un registro.`, row.rowNumber, "moneda");
     const op = inferredAction(suppliedCode, mode);
     if (op === "CREAR" && existing) throw new ImportApplicationError("DUPLICATE_CODE", `El ítem ${suppliedCode} ya existe.`, row.rowNumber, "codigo");
     if (op === "ACTUALIZAR" && !existing) throw new ImportApplicationError("NOT_FOUND", `El ítem ${suppliedCode} no existe.`, row.rowNumber, "codigo");
-    const codeKind = type === "RAW_MATERIAL" ? "INVENTORY_RAW" : type === "INTERMEDIATE" ? "INVENTORY_INTERMEDIATE" : type === "WASTE" ? "INVENTORY_WASTE" : "INVENTORY_FINISHED";
+    const codeKind = type === "RAW_MATERIAL" ? "INVENTORY_RAW" : type === "COMPONENT" ? "INVENTORY_COMPONENT" : type === "INTERMEDIATE" ? "INVENTORY_INTERMEDIATE" : type === "WASTE" ? "INVENTORY_WASTE" : "INVENTORY_FINISHED";
     const code = suppliedCode || await nextBusinessCode(tx, companyId, codeKind);
     const supplierProductCode = text(row, "codigo_producto_proveedor");
     if (supplierProductCode.length > 100) throw new ImportApplicationError("INVALID_LENGTH", "El código de producto del proveedor no puede superar 100 caracteres.", row.rowNumber, "codigo_producto_proveedor");
@@ -152,13 +150,13 @@ async function importInventory(tx: Prisma.TransactionClient, data: ImportData, c
       defaultWarehouseId = sector.id;
     } else if (existing?.defaultWarehouseId) {
       defaultWarehouseId = existing.defaultWarehouseId;
-    } else if (type === "RAW_MATERIAL") {
+    } else if (["RAW_MATERIAL", "COMPONENT"].includes(type)) {
       const sector = await tx.warehouse.upsert({ where: { companyId_code: { companyId, code: "PRINCIPAL" } }, update: { active: true }, create: { companyId, code: "PRINCIPAL", name: "Almacén principal" } });
       defaultWarehouseId = sector.id;
     } else {
       defaultWarehouseId = null;
     }
-    const values = { name: text(row, "nombre"), abbreviation: text(row, "sigla") || null, type: type as "RAW_MATERIAL" | "INTERMEDIATE" | "WASTE" | "FINISHED_PRODUCT", supplierId: supplierMatches[0]?.id ?? null, currencyId: currencyMatches[0]?.id ?? null, unitId: unit.id, lotTrackingMode: modeLot as "NONE" | "OPTIONAL" | "REQUIRED", minimumStock: number(row, "stock_minimo", 0).toString(), active: boolean(row, "activo"), supplierProductCode: supplierProductCode || existing?.supplierProductCode || null, referenceNetPrice: netPrice ? netPrice.toString() : existing?.referenceNetPrice?.toString() ?? null, referenceTaxRate: taxRate ? taxRate.toString() : existing?.referenceTaxRate?.toString() ?? null, ...presentation, defaultWarehouseId };
+    const values = { name: text(row, "nombre"), abbreviation: text(row, "sigla") || null, type: type as "RAW_MATERIAL" | "COMPONENT" | "INTERMEDIATE" | "WASTE" | "FINISHED_PRODUCT", supplierId: supplierMatches[0]?.id ?? null, currencyId: currencyMatches[0]?.id ?? null, unitId: unit.id, lotTrackingMode: modeLot as "NONE" | "OPTIONAL" | "REQUIRED", minimumStock: number(row, "stock_minimo", 0).toString(), active: boolean(row, "activo"), supplierProductCode: supplierProductCode || existing?.supplierProductCode || null, referenceNetPrice: netPrice ? netPrice.toString() : existing?.referenceNetPrice?.toString() ?? null, referenceTaxRate: taxRate ? taxRate.toString() : existing?.referenceTaxRate?.toString() ?? null, ...presentation, defaultWarehouseId };
     const item = existing
       ? await tx.inventoryItem.update({ where: { id: existing.id }, data: values })
       : await tx.inventoryItem.create({ data: { companyId, code, ...values } });
@@ -403,8 +401,8 @@ async function importOrders(tx: Prisma.TransactionClient, data: ImportData, comp
       const component = async (field: "cerco_codigo" | "inserto_punta_codigo" | "inserto_talon_codigo") => {
         const code = text(detail, field).toUpperCase();
         if (!code) return null;
-        const item = await tx.inventoryItem.findFirst({ where: { companyId, code, active: true, type: { not: "FINISHED_PRODUCT" } }, select: { id: true } });
-        if (!item) throw new ImportApplicationError("INVALID_REFERENCE", `El componente ${code} no existe, está inactivo o es un producto terminado.`, detail.rowNumber, field);
+        const item = await tx.inventoryItem.findFirst({ where: { companyId, code, active: true, type: "COMPONENT" }, select: { id: true } });
+        if (!item) throw new ImportApplicationError("INVALID_REFERENCE", `El componente ${code} no existe, está inactivo o no está clasificado como COMPONENTE.`, detail.rowNumber, field);
         return item.id;
       };
       lines.push({ productVariantId: variant.id, fenceItemId: await component("cerco_codigo"), toeInsertItemId: await component("inserto_punta_codigo"), heelInsertItemId: await component("inserto_talon_codigo"), quantity: positive(detail, "cantidad").toString(), unitPrice: positive(detail, "precio_neto_unitario").toString() });

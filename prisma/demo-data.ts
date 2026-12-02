@@ -440,7 +440,7 @@ async function main() {
   void retailBrand;
   void corporateBrand;
 
-  const materialDefinitions: { key: string; code: string; name: string; type: "RAW_MATERIAL" | "WASTE"; unit: string; minimumStock: number; abbreviation?: string; supplierProductCode?: string; referenceNetPrice?: number; referenceTaxRate?: number }[] = [
+  const materialDefinitions: { key: string; code: string; name: string; type: "RAW_MATERIAL" | "COMPONENT" | "WASTE"; unit: string; minimumStock: number; abbreviation?: string; supplierProductCode?: string; referenceNetPrice?: number; referenceTaxRate?: number }[] = [
     { key: "DEMO-MP-PVC", code: "MP-000001", name: "PVC", type: "RAW_MATERIAL", unit: "KG", minimumStock: 120, abbreviation: "PVC", supplierProductCode: "PVC-450S", referenceNetPrice: 7.2, referenceTaxRate: 18 },
     { key: "DEMO-MP-EXP", code: "MP-000002", name: "PVC Expanso", type: "RAW_MATERIAL", unit: "KG", minimumStock: 60, abbreviation: "EXP" },
     { key: "DEMO-MP-TR", code: "MP-000003", name: "Termoplástico TR", type: "RAW_MATERIAL", unit: "KG", minimumStock: 70, abbreviation: "TR", supplierProductCode: "TR-220", referenceNetPrice: 10.8, referenceTaxRate: 18 },
@@ -461,9 +461,9 @@ async function main() {
     { key: "DEMO-MP-AZU", code: "MP-000013", name: "Azufre industrial", type: "RAW_MATERIAL", unit: "KG", minimumStock: 10 },
     { key: "DEMO-MP-DESM", code: "MP-000014", name: "Desmoldante para suelas", type: "RAW_MATERIAL", unit: "L", minimumStock: 12 },
     { key: "DEMO-MP-PIG-ROJ", code: "MP-000015", name: "Pigmento rojo", type: "RAW_MATERIAL", unit: "KG", minimumStock: 6 },
-    { key: "DEMO-MP-VIRA", code: "MP-000016", name: "Cerco / vira negra", type: "RAW_MATERIAL", unit: "M", minimumStock: 40 },
-    { key: "DEMO-MP-INS-TAL", code: "MP-000017", name: "Inserto de talón", type: "RAW_MATERIAL", unit: "UND", minimumStock: 50 },
-    { key: "DEMO-MP-INS-PUN", code: "MP-000018", name: "Inserto de punta", type: "RAW_MATERIAL", unit: "UND", minimumStock: 50 },
+    { key: "DEMO-MP-VIRA", code: "COMP-000001", name: "Cerco / vira negra", type: "COMPONENT", unit: "M", minimumStock: 40 },
+    { key: "DEMO-MP-INS-TAL", code: "COMP-000002", name: "Inserto de talón", type: "COMPONENT", unit: "UND", minimumStock: 50 },
+    { key: "DEMO-MP-INS-PUN", code: "COMP-000003", name: "Inserto de punta", type: "COMPONENT", unit: "UND", minimumStock: 50 },
   ];
   const chemicalMaterialKeys = new Set(["DEMO-MP-AL", "DEMO-MP-EST", "DEMO-MP-ZINC", "DEMO-MP-PIG", "DEMO-MP-CACO3", "DEMO-MP-AZU", "DEMO-MP-DESM", "DEMO-MP-PIG-ROJ"]);
   const materials = await Promise.all(materialDefinitions.map((item) => {

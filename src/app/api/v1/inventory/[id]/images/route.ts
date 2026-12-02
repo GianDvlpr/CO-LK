@@ -19,8 +19,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       select: { id: true, code: true, type: true, _count: { select: { images: true } } },
     });
     if (!item) return apiError("INVENTORY_NOT_FOUND", "El ítem no existe.", 404);
-    if (item.type !== "RAW_MATERIAL") return apiError("INVENTORY_IMAGE_TYPE", "Solo las materias primas admiten imágenes.", 422);
-    if (item._count.images >= 1) return apiError("INVENTORY_IMAGE_LIMIT", "Cada materia prima admite una sola imagen. Elimina la actual para reemplazarla.", 422);
+    if (!["RAW_MATERIAL", "COMPONENT"].includes(item.type)) return apiError("INVENTORY_IMAGE_TYPE", "Solo las materias primas y componentes admiten imágenes.", 422);
+    if (item._count.images >= 1) return apiError("INVENTORY_IMAGE_LIMIT", "Cada materia prima o componente admite una sola imagen. Elimina la actual para reemplazarla.", 422);
 
     const form = await request.formData();
     const file = form.get("file");

@@ -12,7 +12,7 @@ import { normalizeDefaultPresentation, type DefaultPresentationValues } from "@/
 const createSchema = z.object({
   name: z.string().trim().min(1).max(150),
   abbreviation: z.string().trim().max(30).optional().or(z.literal("")),
-  type: z.enum(["RAW_MATERIAL", "INTERMEDIATE", "WASTE", "FINISHED_PRODUCT"]),
+  type: z.enum(["RAW_MATERIAL", "COMPONENT", "INTERMEDIATE", "WASTE", "FINISHED_PRODUCT"]),
   unitId: z.uuid(),
   supplierId: z.uuid().nullable().optional(),
   currencyId: z.uuid().nullable().optional(),
@@ -65,13 +65,11 @@ export async function POST(request: Request) {
     ]);
     if (!unit) return apiError("INVENTORY_INVALID_UNIT", "La unidad de medida no es válida.", 422);
     if (parsed.data.defaultWarehouseId && !warehouse) return apiError("INVENTORY_INVALID_WAREHOUSE", "El sector no existe.", 422);
-    if (parsed.data.type === "RAW_MATERIAL" && !parsed.data.defaultWarehouseId) return apiError("INVENTORY_SECTOR_REQUIRED", "Selecciona el sector para la materia prima.", 422);
-    if (parsed.data.type !== "INTERMEDIATE" && !supplier) return apiError("INVENTORY_INVALID_SUPPLIER", "Selecciona un proveedor activo.", 422);
-    if (parsed.data.type !== "INTERMEDIATE" && !currency) return apiError("INVENTORY_INVALID_CURRENCY", "Selecciona una moneda registrada.", 422);
+    if (["RAW_MATERIAL", "COMPONENT"].includes(parsed.data.type) && !parsed.data.defaultWarehouseId) return apiError("INVENTORY_SECTOR_REQUIRED", "Selecciona el sector para la materia prima o componente.", 422);
     if (parsed.data.supplierId && !supplier) return apiError("INVENTORY_INVALID_SUPPLIER", "El proveedor no existe o está inactivo.", 422);
     if (parsed.data.currencyId && !currency) return apiError("INVENTORY_INVALID_CURRENCY", "La moneda no está registrada.", 422);
     const item = await prisma.$transaction(async (tx) => {
-      const codeKind = parsed.data.type === "RAW_MATERIAL" ? "INVENTORY_RAW" : parsed.data.type === "INTERMEDIATE" ? "INVENTORY_INTERMEDIATE" : parsed.data.type === "WASTE" ? "INVENTORY_WASTE" : "INVENTORY_FINISHED";
+      const codeKind = parsed.data.type === "RAW_MATERIAL" ? "INVENTORY_RAW" : parsed.data.type === "COMPONENT" ? "INVENTORY_COMPONENT" : parsed.data.type === "INTERMEDIATE" ? "INVENTORY_INTERMEDIATE" : parsed.data.type === "WASTE" ? "INVENTORY_WASTE" : "INVENTORY_FINISHED";
       const code = await nextBusinessCode(tx, user.companyId, codeKind);
       const values = { ...parsed.data, supplierId: supplier?.id ?? null, currencyId: currency?.id ?? null, abbreviation: parsed.data.abbreviation || null, supplierProductCode: parsed.data.supplierProductCode || null, defaultWarehouseId: parsed.data.defaultWarehouseId || null, ...reference, ...presentation };
       const created = await tx.inventoryItem.create({ data: { ...values, code, minimumStock: parsed.data.minimumStock, companyId: user.companyId } });

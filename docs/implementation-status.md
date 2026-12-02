@@ -32,16 +32,16 @@ Actualizado: 30/11/2026.
 - Barra superior con nombre y `@usuario`, tipo de cambio USD vigente e histórico compacto de compra/venta; sincronización oficial desde SUNAT con respaldo e histórico BCRP, automática una vez por empresa y día después del primer login exitoso.
 - Acciones de creación ubicadas en el encabezado de sus respectivas tablas para mantener el contexto visual del módulo.
 - Pantalla operativa de Compras conectada a API: listado, alta multilínea, presentaciones, lotes, cálculo de IGV/total y aprobación.
-- Endpoint protegido de opciones de Compras para proveedores, almacenes, monedas y materias primas.
-- Módulo operativo de Almacén: listado valorizado, disponibilidad, stock mínimo, alta de materias primas/mermas, proveedor y moneda de referencia, y configuración de lotes. El modal usa selectores registrados y Excel resuelve el proveedor por nombre y la moneda por código o nombre.
+- Endpoint protegido de opciones de Compras para proveedores, almacenes, monedas, materias primas y componentes.
+- Módulo operativo de Almacén: listado valorizado, disponibilidad, stock mínimo, alta de materias primas/componentes/mermas, proveedor y moneda de referencia opcionales, y configuración de lotes. Cada compra conserva proveedor y moneda obligatorios en su encabezado.
 - La tabla de Almacén combina búsqueda libre con filtros por tipo de ítem, proveedor, sector y unidad; permite limpiar todos los criterios y conserva un diseño adaptable a móvil.
 - Mapa visual de almacenes con React Flow: sectores posicionables libremente, zoom, desplazamiento y minimapa; los almacenes se pueden desactivar solo si no tienen stock y eliminar solo si no tienen movimientos ni documentos.
-- Códigos de negocio autogenerados, inmutables y seguros ante concurrencia para Compras, Almacén (`MP`/`PT`), Recetas, Producción, Maquinaria, Pedidos, Pick & Pack, Proveedores y Clientes; los correlativos anuales se reinician por empresa y año, y los continuos no reutilizan números.
+- Códigos de negocio autogenerados, inmutables y seguros ante concurrencia para Compras, Almacén (`MP`/`COMP`/`IE`/`MER`/`PT`), Recetas, Producción, Maquinaria, Pedidos, Pick & Pack, Proveedores y Clientes; los correlativos anuales se reinician por empresa y año, y los continuos no reutilizan números.
 - Catálogo de múltiples marcas por cliente, con selección opcional y filtrada en Pedidos manuales y pedidos creados desde foto; la asociación queda persistida y puede ser `Sin marca`.
 - Registro transaccional e idempotente de stock inicial con saldo global/por lote, promedio ponderado, auditoría, outbox y secuencia de contabilización.
 - Kardex valorizado con filtros por ítem y almacén, lote, cantidades, costos, valor y saldo posterior a cada movimiento.
 - Ítems de Almacén con código de producto del proveedor y costo de referencia opcional (precio neto, IGV y costo total calculado), administrables desde el modal y desde Excel sin afectar la valorización.
-- El tipo de un ítem puede corregirse en la edición entre materia prima, insumo elaborado y merma; los productos terminados quedan bloqueados porque se gestionan desde Productos.
+- El tipo de un ítem puede corregirse en la edición entre materia prima, componente, insumo elaborado y merma; los productos terminados quedan bloqueados porque se gestionan desde Productos.
 - Los ítems de Almacén pueden eliminarse solo si nunca tuvieron stock, movimientos ni referencias; en caso contrario se desactivan.
 - El saldo inicial admite referencia opcional y la genera automáticamente como SALDO-AAAA-######.
 - El IGV de una línea de compra y del costo de referencia del ítem se elige como Con IGV (tasa de la empresa) o Sin IGV (0 %), también al crear el ítem al vuelo desde otros módulos.
@@ -49,7 +49,7 @@ Actualizado: 30/11/2026.
 - La aprobación de compras valoriza el inventario con el IGV incluido en el costo unitario; el saldo inicial se registra con el costo total con IGV.
 - Tasa de IGV configurable por empresa desde Catálogos → Configuración general, aplicada a compras (modal y Excel), costo de referencia de ítems e importaciones.
 - El Excel de Compras ya no solicita la tasa de IGV por línea; los archivos anteriores con `IGV (%)` siguen siendo válidos y esa columna se ignora.
-- La recepción de compras selecciona materias primas desde un modal con código del proveedor y precio de referencia, que precarga precio neto e IGV (editables) en la línea.
+- La recepción de compras selecciona materias primas y componentes sin restringirlos al proveedor predeterminado del ítem; el documento exige su propio proveedor y moneda.
 - Al aprobar una compra en la misma moneda de referencia del ítem, el ítem actualiza su precio neto y tasa de IGV con auditoría; si la moneda difiere, conserva la referencia anterior.
 - Catálogos maestros conectados a Neon para proveedores, clientes, almacenes, unidades y monedas, con alta transaccional, auditoría y outbox.
 - Permiso `catalogs.manage` separado de la lectura y asignado a los roles administrativos iniciales.
@@ -128,8 +128,8 @@ Actualizado: 30/11/2026.
 - Las tablas principales incluyen búsqueda por texto y los selectores de datos maestros permiten escribir para filtrar. El tipo de presentación de Compras y Almacén usa una lista estándar compartida (SACO, BOLSA, BOTELLA, CAJA, BIDÓN, CILINDRO, ROLLO, FARDO, LÁMINA, TAMBOR, PAQUETE).
 - La carga masiva permite elegir entre “Solo nuevos” y “Crear o actualizar” después de validar; en modo actualización se aplican los campos modificados de Almacén, Productos y Recetas, mientras Compras y Pedidos siguen sin sobrescribir registros existentes.
 - Las fotos de perfil permiten recorte cuadrado previo con arrastre, teclado y zoom; el archivo resultante se optimiza a 512 × 512 px antes de enviarse a Cloudinary.
-- Las materias primas admiten una imagen de referencia en Cloudinary, administrable desde el modal de Almacén con el permiso `inventory.image_manage`.
-- El ítem registra su sector/almacén de referencia: obligatorio para materia prima, visible en la tabla y en Excel, y preseleccionado al registrar el saldo inicial.
+- Las materias primas y los componentes admiten una imagen de referencia en Cloudinary, administrable desde el modal de Almacén con el permiso `inventory.image_manage`.
+- El ítem registra su sector/almacén de referencia: obligatorio para materia prima y componente, visible en la tabla y en Excel, y preseleccionado al registrar el saldo inicial.
 - Las compras registradas permiten enviar la solicitud al proveedor por WhatsApp con materiales, códigos, presentaciones, cantidades y la imagen del material cuando existe.
 - Acciones de cabecera reorganizadas y comportamiento móvil mejorado para botones, filtros, tablas y modales Excel.
 - Modo claro/oscuro disponible desde el login y tema personal persistente disponible desde el cambio de contraseña y el dashboard.

@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { itemTypeChangeIssue } from "@/modules/inventory/domain/item-type-change";
 
 describe("cambio de tipo de ítem de almacén", () => {
-  it("permite reclasificar entre materia prima, insumo elaborado y merma", () => {
+  it("permite reclasificar entre materia prima, componente, insumo elaborado y merma", () => {
+    expect(itemTypeChangeIssue("RAW_MATERIAL", "COMPONENT")).toBeNull();
+    expect(itemTypeChangeIssue("COMPONENT", "INTERMEDIATE")).toBeNull();
     expect(itemTypeChangeIssue("RAW_MATERIAL", "INTERMEDIATE")).toBeNull();
     expect(itemTypeChangeIssue("INTERMEDIATE", "WASTE")).toBeNull();
     expect(itemTypeChangeIssue("WASTE", "RAW_MATERIAL")).toBeNull();
