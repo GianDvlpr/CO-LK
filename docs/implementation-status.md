@@ -33,7 +33,7 @@ Actualizado: 30/11/2026.
 - Acciones de creación ubicadas en el encabezado de sus respectivas tablas para mantener el contexto visual del módulo.
 - Pantalla operativa de Compras conectada a API: listado, alta multilínea, presentaciones, lotes, cálculo de IGV/total y aprobación.
 - Endpoint protegido de opciones de Compras para proveedores, almacenes, monedas, materias primas y componentes.
-- Módulo operativo de Almacén: listado valorizado, disponibilidad, stock mínimo, alta de materias primas/componentes/mermas, proveedor y moneda de referencia opcionales, y configuración de lotes. Cada compra conserva proveedor y moneda obligatorios en su encabezado.
+- Módulo operativo de Almacén: listado valorizado, disponibilidad, stock mínimo, alta de materias primas/componentes/mermas, material base opcional `PVC`/`TR`/`PU`/`EVA` para componentes, proveedor y moneda de referencia opcionales, y configuración de lotes. Cada compra conserva proveedor y moneda obligatorios en su encabezado.
 - La tabla de Almacén combina búsqueda libre con filtros por tipo de ítem, proveedor, sector y unidad; permite limpiar todos los criterios y conserva un diseño adaptable a móvil.
 - Mapa visual de almacenes con React Flow: sectores posicionables libremente, zoom, desplazamiento y minimapa; los almacenes se pueden desactivar solo si no tienen stock y eliminar solo si no tienen movimientos ni documentos.
 - Códigos de negocio autogenerados, inmutables y seguros ante concurrencia para Compras, Almacén (`MP`/`COMP`/`IE`/`MER`/`PT`), Recetas, Producción, Maquinaria, Pedidos, Pick & Pack, Proveedores y Clientes; los correlativos anuales se reinician por empresa y año, y los continuos no reutilizan números.

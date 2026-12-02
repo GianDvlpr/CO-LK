@@ -13,6 +13,7 @@ const createSchema = z.object({
   name: z.string().trim().min(1).max(150),
   abbreviation: z.string().trim().max(30).optional().or(z.literal("")),
   type: z.enum(["RAW_MATERIAL", "COMPONENT", "INTERMEDIATE", "WASTE", "FINISHED_PRODUCT"]),
+  componentMaterial: z.enum(["PVC", "TR", "PU", "EVA"]).nullable().optional(),
   unitId: z.uuid(),
   supplierId: z.uuid().nullable().optional(),
   currencyId: z.uuid().nullable().optional(),
@@ -71,9 +72,9 @@ export async function POST(request: Request) {
     const item = await prisma.$transaction(async (tx) => {
       const codeKind = parsed.data.type === "RAW_MATERIAL" ? "INVENTORY_RAW" : parsed.data.type === "COMPONENT" ? "INVENTORY_COMPONENT" : parsed.data.type === "INTERMEDIATE" ? "INVENTORY_INTERMEDIATE" : parsed.data.type === "WASTE" ? "INVENTORY_WASTE" : "INVENTORY_FINISHED";
       const code = await nextBusinessCode(tx, user.companyId, codeKind);
-      const values = { ...parsed.data, supplierId: supplier?.id ?? null, currencyId: currency?.id ?? null, abbreviation: parsed.data.abbreviation || null, supplierProductCode: parsed.data.supplierProductCode || null, defaultWarehouseId: parsed.data.defaultWarehouseId || null, ...reference, ...presentation };
+      const values = { ...parsed.data, componentMaterial: parsed.data.type === "COMPONENT" ? parsed.data.componentMaterial ?? null : null, supplierId: supplier?.id ?? null, currencyId: currency?.id ?? null, abbreviation: parsed.data.abbreviation || null, supplierProductCode: parsed.data.supplierProductCode || null, defaultWarehouseId: parsed.data.defaultWarehouseId || null, ...reference, ...presentation };
       const created = await tx.inventoryItem.create({ data: { ...values, code, minimumStock: parsed.data.minimumStock, companyId: user.companyId } });
-      await tx.auditLog.create({ data: { companyId: user.companyId, userId: user.id, entity: "InventoryItem", entityId: created.id, action: "CREATE", afterData: { code: created.code, name: created.name, supplierId: created.supplierId, currencyId: created.currencyId, supplierProductCode: created.supplierProductCode, referenceNetPrice: created.referenceNetPrice?.toString() ?? null, referenceTaxRate: created.referenceTaxRate?.toString() ?? null, defaultPresentationType: created.defaultPresentationType, defaultPresentationContent: created.defaultPresentationContent?.toString() ?? null, defaultWarehouseId: created.defaultWarehouseId } } });
+      await tx.auditLog.create({ data: { companyId: user.companyId, userId: user.id, entity: "InventoryItem", entityId: created.id, action: "CREATE", afterData: { code: created.code, name: created.name, componentMaterial: created.componentMaterial, supplierId: created.supplierId, currencyId: created.currencyId, supplierProductCode: created.supplierProductCode, referenceNetPrice: created.referenceNetPrice?.toString() ?? null, referenceTaxRate: created.referenceTaxRate?.toString() ?? null, defaultPresentationType: created.defaultPresentationType, defaultPresentationContent: created.defaultPresentationContent?.toString() ?? null, defaultWarehouseId: created.defaultWarehouseId } } });
       await tx.outboxEvent.create({ data: { companyId: user.companyId, topic: `private-company-${user.companyId}`, eventName: "inventory.item-created.v1", aggregateId: created.id, payload: { itemId: created.id, code: created.code } } });
       return created;
     });

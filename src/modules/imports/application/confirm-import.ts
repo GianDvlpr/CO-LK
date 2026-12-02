@@ -108,6 +108,10 @@ async function importInventory(tx: Prisma.TransactionClient, data: ImportData, c
     const rawType = text(row, "tipo_item").toUpperCase();
     const type = rawType === "MATERIA_PRIMA" ? "RAW_MATERIAL" : rawType === "COMPONENTE" ? "COMPONENT" : rawType === "INSUMO_ELABORADO" ? "INTERMEDIATE" : rawType === "MERMA" ? "WASTE" : rawType === "PRODUCTO_TERMINADO" ? "FINISHED_PRODUCT" : rawType;
     if (!( ["RAW_MATERIAL", "COMPONENT", "INTERMEDIATE", "WASTE", "FINISHED_PRODUCT"] as string[]).includes(type)) throw new ImportApplicationError("INVALID_TYPE", "tipo_item debe ser MATERIA_PRIMA, COMPONENTE, INSUMO_ELABORADO, MERMA o PRODUCTO_TERMINADO.", row.rowNumber, "tipo_item");
+    const componentMaterialText = text(row, "material_componente").toUpperCase();
+    if (componentMaterialText && !( ["PVC", "TR", "PU", "EVA"] as string[]).includes(componentMaterialText)) throw new ImportApplicationError("INVALID_TYPE", "material_componente debe ser PVC, TR, PU o EVA.", row.rowNumber, "material_componente");
+    if (componentMaterialText && type !== "COMPONENT") throw new ImportApplicationError("INVALID_TYPE", "material_componente solo aplica a ítems de tipo COMPONENTE.", row.rowNumber, "material_componente");
+    const componentMaterial = type === "COMPONENT" ? (componentMaterialText || existing?.componentMaterial || null) as "PVC" | "TR" | "PU" | "EVA" | null : null;
     const modeLot = (text(row, "modo_lote") || "NONE").toUpperCase();
     if (!( ["NONE", "OPTIONAL", "REQUIRED"] as string[]).includes(modeLot)) throw new ImportApplicationError("INVALID_LOT_MODE", "modo_lote no es válido.", row.rowNumber, "modo_lote");
     const supplierName = text(row, "proveedor_nombre");
@@ -156,7 +160,7 @@ async function importInventory(tx: Prisma.TransactionClient, data: ImportData, c
     } else {
       defaultWarehouseId = null;
     }
-    const values = { name: text(row, "nombre"), abbreviation: text(row, "sigla") || null, type: type as "RAW_MATERIAL" | "COMPONENT" | "INTERMEDIATE" | "WASTE" | "FINISHED_PRODUCT", supplierId: supplierMatches[0]?.id ?? null, currencyId: currencyMatches[0]?.id ?? null, unitId: unit.id, lotTrackingMode: modeLot as "NONE" | "OPTIONAL" | "REQUIRED", minimumStock: number(row, "stock_minimo", 0).toString(), active: boolean(row, "activo"), supplierProductCode: supplierProductCode || existing?.supplierProductCode || null, referenceNetPrice: netPrice ? netPrice.toString() : existing?.referenceNetPrice?.toString() ?? null, referenceTaxRate: taxRate ? taxRate.toString() : existing?.referenceTaxRate?.toString() ?? null, ...presentation, defaultWarehouseId };
+    const values = { name: text(row, "nombre"), abbreviation: text(row, "sigla") || null, type: type as "RAW_MATERIAL" | "COMPONENT" | "INTERMEDIATE" | "WASTE" | "FINISHED_PRODUCT", componentMaterial, supplierId: supplierMatches[0]?.id ?? null, currencyId: currencyMatches[0]?.id ?? null, unitId: unit.id, lotTrackingMode: modeLot as "NONE" | "OPTIONAL" | "REQUIRED", minimumStock: number(row, "stock_minimo", 0).toString(), active: boolean(row, "activo"), supplierProductCode: supplierProductCode || existing?.supplierProductCode || null, referenceNetPrice: netPrice ? netPrice.toString() : existing?.referenceNetPrice?.toString() ?? null, referenceTaxRate: taxRate ? taxRate.toString() : existing?.referenceTaxRate?.toString() ?? null, ...presentation, defaultWarehouseId };
     const item = existing
       ? await tx.inventoryItem.update({ where: { id: existing.id }, data: values })
       : await tx.inventoryItem.create({ data: { companyId, code, ...values } });

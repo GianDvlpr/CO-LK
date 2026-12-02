@@ -22,7 +22,7 @@ import type { ProductSizeGroup } from "@/modules/products/domain/size-groups";
 
 type Variant = { id: string; sku: string; product: { code: string; matrixCode: string; name: string; sizeGroup: ProductSizeGroup }; size: { code: string; name: string; group: ProductSizeGroup; numericValue?: number | null }; color: { code: string; name: string }; secondaryColor?: { code: string; name: string } | null; inventoryItem: { unit: { symbol: string } } };
 type Customer = { id: string; code: string; name: string; taxId?: string; brands: { id: string; name: string; active: boolean }[] };
-type ComponentItem = { id: string; code: string; name: string; type: string; active: boolean; unit: { symbol: string } };
+type ComponentItem = { id: string; code: string; name: string; type: string; componentMaterial?: "PVC" | "TR" | "PU" | "EVA" | null; active: boolean; unit: { symbol: string } };
 type Options = { customers: Customer[]; variants: Variant[]; componentItems: ComponentItem[]; currencies: { id: string; code: string; name: string; symbol: string; isBase: boolean; exchangeRates: { rate: string; rateDate: string }[] }[]; imageImport: { cloudinaryConfigured: boolean; providers: { value: "openai" | "anthropic"; label: string }[] } };
 type Line = { id: string; quantity: string; unitPrice: string; fenceItem?: ComponentItem | null; toeInsertItem?: ComponentItem | null; heelInsertItem?: ComponentItem | null; productVariant: { sku: string; product: { code: string; name: string }; size: { name: string }; color: { name: string } } };
 type Order = { id: string; number: string; status: string; origin: "MANUAL" | "IMAGE_ALREADY_PRODUCED"; requestedAt: string; promisedAt?: string; notes?: string; customer: { code: string; name: string }; customerBrand?: { id: string; name: string; active: boolean } | null; lines: Line[] };
@@ -59,12 +59,12 @@ export function OrdersWorkspace({ permissions }: { permissions: string[] }) {
   const componentOptionsFor = (lineIndex: number) => Array.from(new Map([
     ...(options.data?.componentItems ?? []),
     ...([editing?.lines[lineIndex]?.fenceItem, editing?.lines[lineIndex]?.toeInsertItem, editing?.lines[lineIndex]?.heelInsertItem].filter((item): item is ComponentItem => Boolean(item))),
-  ].map((item) => [item.id, item])).values()).map((item) => ({ value: item.id, label: `${item.code} · ${item.name} · ${item.unit.symbol}${item.active === false ? " · Inactivo" : ""}` }));
+  ].map((item) => [item.id, item])).values()).map((item) => ({ value: item.id, label: `${item.code} · ${item.name}${item.componentMaterial ? ` · ${item.componentMaterial}` : ""} · ${item.unit.symbol}${item.active === false ? " · Inactivo" : ""}` }));
 
   const lineColumns: ColumnsType<Line> = [
     { title: "SKU", render: (_, row) => <strong>{row.productVariant.sku}</strong> },
     { title: "Producto", render: (_, row) => `${row.productVariant.product.name} · ${row.productVariant.size.name} · ${row.productVariant.color.name}` },
-    { title: "Adiciones", width: 330, render: (_, row) => <Space size={[4, 4]} wrap>{row.fenceItem ? <Tag>Cerco/vira: {row.fenceItem.code}</Tag> : null}{row.toeInsertItem ? <Tag>Inserto punta: {row.toeInsertItem.code}</Tag> : null}{row.heelInsertItem ? <Tag>Inserto talón: {row.heelInsertItem.code}</Tag> : null}{!row.fenceItem && !row.toeInsertItem && !row.heelInsertItem ? <Typography.Text type="secondary">Sin adiciones</Typography.Text> : null}</Space> },
+    { title: "Adiciones", width: 330, render: (_, row) => <Space size={[4, 4]} wrap>{row.fenceItem ? <Tag>Cerco/vira: {row.fenceItem.code}{row.fenceItem.componentMaterial ? ` · ${row.fenceItem.componentMaterial}` : ""}</Tag> : null}{row.toeInsertItem ? <Tag>Inserto punta: {row.toeInsertItem.code}{row.toeInsertItem.componentMaterial ? ` · ${row.toeInsertItem.componentMaterial}` : ""}</Tag> : null}{row.heelInsertItem ? <Tag>Inserto talón: {row.heelInsertItem.code}{row.heelInsertItem.componentMaterial ? ` · ${row.heelInsertItem.componentMaterial}` : ""}</Tag> : null}{!row.fenceItem && !row.toeInsertItem && !row.heelInsertItem ? <Typography.Text type="secondary">Sin adiciones</Typography.Text> : null}</Space> },
     { title: "Cantidad", dataIndex: "quantity", align: "right", render: (value) => formatQuantity(value) },
     { title: "Precio unit.", dataIndex: "unitPrice", align: "right", render: (value) => `S/ ${new Decimal(value).toFixed(2)}` },
     { title: "Importe", align: "right", render: (_, row) => `S/ ${new Decimal(row.quantity).mul(row.unitPrice).toFixed(2)}` },

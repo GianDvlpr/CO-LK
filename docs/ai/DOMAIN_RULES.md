@@ -89,6 +89,7 @@ Tipos de ítem:
 
 - `RAW_MATERIAL`: insumo comprado o consumido.
 - `COMPONENT`: pieza comprada que se incorpora al producto según el pedido, por ejemplo cerco, vira o inserto. No forma parte de la formulación.
+- Un componente puede registrar opcionalmente su material base: `PVC`, `TR`, `PU` o `EVA`. Es un dato descriptivo; no consume ni relaciona automáticamente una materia prima.
 - `INTERMEDIATE`: insumo elaborado internamente.
 - `WASTE`: merma o sobrante físico recuperable, medible, almacenado y potencialmente reutilizable.
 - `FINISHED_PRODUCT`: existencia creada desde una variante de Productos.

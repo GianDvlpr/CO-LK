@@ -38,7 +38,7 @@ export const workbookSpecs: Record<ImportModule, ModuleSpec> = {
   inventory: {
     label: "Almacén", permission: "inventory.read", file: "almacen",
     sheets: [
-      { name: "Almacén", columns: ["codigo", "sigla", "nombre", "tipo_item", "proveedor_nombre", "codigo_producto_proveedor", "moneda", "precio_neto", "tasa_igv", "costo_total", "unidad_base", "tipo_presentacion", "contenido_por_presentacion", "modo_lote", "stock_minimo", "activo", "almacen_codigo", "stock_inicial", "costo_unitario_pen", "lote", "fecha_inicial", "observaciones"], required: ["nombre", "tipo_item", "unidad_base"], uniqueBy: [["codigo"], ["nombre", "unidad_base", "almacen_codigo", "lote"]], optionalHeaders: ["codigo_producto_proveedor", "precio_neto", "tasa_igv", "costo_total", "tipo_presentacion", "contenido_por_presentacion"], numeric: ["precio_neto", "tasa_igv", "contenido_por_presentacion", "stock_minimo", "stock_inicial", "costo_unitario_pen"] },
+      { name: "Almacén", columns: ["codigo", "sigla", "nombre", "tipo_item", "proveedor_nombre", "codigo_producto_proveedor", "moneda", "precio_neto", "tasa_igv", "costo_total", "unidad_base", "tipo_presentacion", "contenido_por_presentacion", "modo_lote", "stock_minimo", "activo", "almacen_codigo", "stock_inicial", "costo_unitario_pen", "lote", "fecha_inicial", "observaciones", "material_componente"], required: ["nombre", "tipo_item", "unidad_base"], uniqueBy: [["codigo"], ["nombre", "unidad_base", "almacen_codigo", "lote"]], optionalHeaders: ["codigo_producto_proveedor", "precio_neto", "tasa_igv", "costo_total", "tipo_presentacion", "contenido_por_presentacion", "material_componente"], numeric: ["precio_neto", "tasa_igv", "contenido_por_presentacion", "stock_minimo", "stock_inicial", "costo_unitario_pen"] },
     ],
   },
   "inventory-formulas": {
@@ -82,7 +82,7 @@ function exampleValue(column: string): string | number {
     cantidad_presentaciones: 25, tipo_presentacion: "SACO", contenido_por_presentacion: 20, unidad_contenido: "KG",
     cantidad_base: 500, precio_neto_unidad_base: 4.5, tasa_igv: 18, precio_unitario_con_igv: 5.31,
     subtotal_neto: 2250, igv: 405, total_linea: 2655, codigo: "(se genera)", sigla: "PVC", nombre: "PVC", proveedor_nombre: "Polímeros Andinos SAC",
-    tipo_item: "MATERIA_PRIMA", unidad_base: "KG", modo_lote: "OPTIONAL", almacen_codigo: "PRINCIPAL",
+    tipo_item: "MATERIA_PRIMA", material_componente: "PVC", unidad_base: "KG", modo_lote: "OPTIONAL", almacen_codigo: "PRINCIPAL",
     stock_minimo: 10, activo: "SI", producto_activo: "SI", variante_activa: "SI", stock_inicial: 100, fecha_inicial: "2026-10-13", item_codigo: "MP-000001", lote: "LOTE-2026-01", fecha: "2026-10-13",
     cantidad: 100, costo_unitario_pen: 4.5, receta_codigo: "(se genera)", tipo_resultado: "ALMACEN", resultado_codigo: "IE-000001", producto_codigo: "(se genera)",
     costo_manual: 25.5,
@@ -138,6 +138,7 @@ const columnDescriptions: Record<string, string> = {
   sigla: "Abreviatura usada para identificar rápidamente el material, por ejemplo PVC, TR, RB o EVA.",
   nombre: "Nombre descriptivo del ítem o producto.",
   tipo_item: "Clasificación: MATERIA_PRIMA para insumos transformados, COMPONENTE para piezas incorporadas al pedido, INSUMO_ELABORADO para mezclas internas, MERMA para sobrantes y PRODUCTO_TERMINADO para variantes de Productos.",
+  material_componente: "Material base opcional para ítems de tipo COMPONENTE. Usa PVC, TR, PU o EVA; déjalo vacío para los demás tipos.",
   formula_codigo: "Código oficial de la fórmula. Déjalo vacío para crearla; conserva el código del reporte para registrar una nueva versión.",
   nombre_formula: "Nombre reconocible de la mezcla o insumo elaborado.",
   insumo_resultante_codigo: "Código del ítem de tipo INSUMO_ELABORADO que se obtendrá al ejecutar la transformación.",
@@ -242,6 +243,7 @@ const friendlyLabels: Record<string, string> = {
   sigla: "Sigla",
   nombre: "Nombre",
   tipo_item: "Tipo de ítem",
+  material_componente: "Material del componente",
   formula_codigo: "Código de fórmula",
   nombre_formula: "Nombre de fórmula",
   insumo_resultante_codigo: "Código del insumo resultante",
@@ -388,6 +390,7 @@ export async function createWorkbook(module: ImportModule, data: WorkbookData = 
       ["Listas registradas", "En Almacén, proveedor y moneda son opcionales. Si los informas, selecciona el proveedor por nombre, la moneda por código y el almacén por código."],
       ["Coincidencia de proveedor", "El proveedor predeterminado se busca por nombre ignorando mayúsculas, tildes y espacios repetidos. La compra puede registrarse posteriormente con cualquier proveedor."],
       ["Componentes", "Usa tipo COMPONENTE para cercos, viras e insertos que se incorporan al producto según el pedido; no forman parte de la formulación."],
+      ["Material del componente", "En los COMPONENTES puedes indicar opcionalmente PVC, TR, PU o EVA. Es un dato descriptivo y no descuenta materia prima."],
       ["Insumos elaborados", "Usa tipo INSUMO_ELABORADO para resultados fabricados internamente; luego define A + B → C en la plantilla Fórmulas de insumos."],
       ["Costo de referencia", "El código de producto del proveedor, el precio neto y el IGV son datos de referencia del ítem. El IGV es un porcentaje y el costo total se recalcula como precio neto × (1 + IGV/100)."],
       ["Presentación habitual", "Tipo de presentación y Contenido por presentación son opcionales, pero deben completarse juntos. Permiten mostrar equivalencias como 3 bolsas completas + 20 KG remanentes; no alteran el stock base ni el kardex."],
@@ -505,6 +508,16 @@ export async function createWorkbook(module: ImportModule, data: WorkbookData = 
             type: "list", allowBlank: true, formulae: ['"BOLSA,SACO,BOTELLA,CILINDRO,TAMBOR,BIDÓN,CAJA,PAQUETE"'], showInputMessage: true,
             promptTitle: "Presentación habitual", prompt: "Selecciona una opción o escribe otro tipo de envase.",
             showErrorMessage: false,
+          };
+        }
+      }
+      if (column === "material_componente" && sheetSpec.name === "Almacén") {
+        const lastRow = Math.max(1001, sheet.rowCount + 100);
+        for (let rowNumber = 2; rowNumber <= lastRow; rowNumber += 1) {
+          sheet.getCell(rowNumber, index + 1).dataValidation = {
+            type: "list", allowBlank: true, formulae: ['"PVC,TR,PU,EVA"'], showInputMessage: true,
+            promptTitle: "Material del componente", prompt: "Opcional. Selecciona PVC, TR, PU o EVA solo para COMPONENTES.",
+            showErrorMessage: true, errorStyle: "stop", errorTitle: "Material no válido", error: "Selecciona PVC, TR, PU o EVA.",
           };
         }
       }

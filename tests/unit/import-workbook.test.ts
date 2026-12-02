@@ -82,6 +82,8 @@ describe("import workbooks", () => {
     expect(items?.getRow(1).values).toContain("Costo total");
     expect(items?.getRow(1).values).toContain("Tipo de presentación");
     expect(items?.getRow(1).values).toContain("Contenido por presentación");
+    expect(items?.getRow(1).values).toContain("Material del componente");
+    expect(items?.getCell("W2").dataValidation.formulae).toEqual(['"PVC,TR,PU,EVA"']);
     expect(items?.getRow(1).values).not.toContain("Costo unitario (PEN)");
     expect(items?.getRow(1).values).not.toContain("Código anterior");
     expect(items?.getRow(1).values).not.toContain("accion");

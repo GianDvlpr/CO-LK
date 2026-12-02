@@ -36,6 +36,13 @@ enum InventoryItemType {
   FINISHED_PRODUCT
 }
 
+enum ComponentMaterial {
+  PVC
+  TR
+  PU
+  EVA
+}
+
 enum LotTrackingMode {
   NONE
   OPTIONAL
@@ -521,6 +528,7 @@ model InventoryItem {
   abbreviation               String?
   name                       String
   type                       InventoryItemType
+  componentMaterial          ComponentMaterial?                @map("component_material")
   unitId                     String                            @map("unit_id") @db.Uuid
   supplierId                 String?                           @map("supplier_id") @db.Uuid
   currencyId                 String?                           @map("currency_id") @db.Uuid
