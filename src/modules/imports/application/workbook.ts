@@ -56,7 +56,7 @@ export const workbookSpecs: Record<ImportModule, ModuleSpec> = {
   products: {
     label: "Productos", permission: "products.read", file: "productos",
     sheets: [
-      { name: "Productos", columns: ["referencia_carga", "producto_codigo", "codigo_matriz", "nombre", "categoria", "descripcion", "producto_activo", "sku", "talla", "color", "color_secundario", "unidad", "stock_minimo", "precio_venta", "variante_activa"], required: ["referencia_carga", "codigo_matriz", "nombre", "talla", "color", "unidad"], uniqueBy: [["sku"], ["codigo_matriz", "talla", "color", "color_secundario"]], numeric: ["stock_minimo"] },
+      { name: "Productos", columns: ["referencia_carga", "producto_codigo", "codigo_matriz", "nombre", "categoria", "descripcion", "producto_activo", "sku", "talla", "color", "color_secundario", "unidad", "stock_minimo", "precio_venta", "variante_activa", "material"], required: ["referencia_carga", "codigo_matriz", "nombre", "talla", "color", "unidad"], uniqueBy: [["sku"], ["codigo_matriz", "talla", "color", "color_secundario"]], optionalHeaders: ["material"], numeric: ["stock_minimo"] },
     ],
   },
   orders: {
@@ -89,7 +89,7 @@ function exampleValue(column: string): string | number {
     codigo_producto_proveedor: "PVC-450S", precio_neto: 4.5, costo_total: 5.31,
     variante_sku: "ZAP-001-NEG-D40", version: 1, rendimiento: 1, unidad_salida: "PAR",
     unidad: "KG", categoria: "Calzado", descripcion: "Suela urbana", codigo_matriz: "I0034", sku: "(se genera)",
-    talla: "D39", color: "NEG", color_secundario: "ROJ", precio_venta: 120, numero_pedido: "(se genera)", cliente_codigo: "CLI-000001", marca_cliente: "Paso Firme",
+    talla: "D39", color: "NEG", color_secundario: "ROJ", material: "PVC", precio_venta: 120, numero_pedido: "(se genera)", cliente_codigo: "CLI-000001", marca_cliente: "Paso Firme",
     cerco_codigo: "COMP-000001", inserto_punta_codigo: "COMP-000003", inserto_talon_codigo: "COMP-000002",
     fecha_requerida: "2026-10-20", precio_neto_unitario: 100,
     formula_codigo: "(se genera)", nombre_formula: "Compuesto PVC negro", insumo_resultante_codigo: "IE-000001", componente_codigo: "MP-000001", cantidad_componente: 80,
@@ -139,6 +139,7 @@ const columnDescriptions: Record<string, string> = {
   nombre: "Nombre descriptivo del ítem o producto.",
   tipo_item: "Clasificación: MATERIA_PRIMA para insumos transformados, COMPONENTE para piezas incorporadas al pedido, INSUMO_ELABORADO para mezclas internas, MERMA para sobrantes y PRODUCTO_TERMINADO para variantes de Productos.",
   material_componente: "Material base opcional para ítems de tipo COMPONENTE. Usa PVC, TR, PU o EVA; déjalo vacío para los demás tipos.",
+  material: "Material base opcional del producto terminado. Usa PVC, TR, PU o EVA.",
   formula_codigo: "Código oficial de la fórmula. Déjalo vacío para crearla; conserva el código del reporte para registrar una nueva versión.",
   nombre_formula: "Nombre reconocible de la mezcla o insumo elaborado.",
   insumo_resultante_codigo: "Código del ítem de tipo INSUMO_ELABORADO que se obtendrá al ejecutar la transformación.",
@@ -244,6 +245,7 @@ const friendlyLabels: Record<string, string> = {
   nombre: "Nombre",
   tipo_item: "Tipo de ítem",
   material_componente: "Material del componente",
+  material: "Material",
   formula_codigo: "Código de fórmula",
   nombre_formula: "Nombre de fórmula",
   insumo_resultante_codigo: "Código del insumo resultante",
@@ -517,6 +519,16 @@ export async function createWorkbook(module: ImportModule, data: WorkbookData = 
           sheet.getCell(rowNumber, index + 1).dataValidation = {
             type: "list", allowBlank: true, formulae: ['"PVC,TR,PU,EVA"'], showInputMessage: true,
             promptTitle: "Material del componente", prompt: "Opcional. Selecciona PVC, TR, PU o EVA solo para COMPONENTES.",
+            showErrorMessage: true, errorStyle: "stop", errorTitle: "Material no válido", error: "Selecciona PVC, TR, PU o EVA.",
+          };
+        }
+      }
+      if (column === "material" && sheetSpec.name === "Productos") {
+        const lastRow = Math.max(1001, sheet.rowCount + 100);
+        for (let rowNumber = 2; rowNumber <= lastRow; rowNumber += 1) {
+          sheet.getCell(rowNumber, index + 1).dataValidation = {
+            type: "list", allowBlank: true, formulae: ['"PVC,TR,PU,EVA"'], showInputMessage: true,
+            promptTitle: "Material", prompt: "Opcional. Selecciona PVC, TR, PU o EVA.",
             showErrorMessage: true, errorStyle: "stop", errorTitle: "Material no válido", error: "Selecciona PVC, TR, PU o EVA.",
           };
         }

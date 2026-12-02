@@ -223,16 +223,27 @@ async function importProducts(tx: Prisma.TransactionClient, data: ImportData, co
     if (requestedGroups.length > 1) throw new ImportApplicationError("SIZE_GROUP_CONFLICT", "Todas las variantes del producto deben pertenecer al mismo grupo de tallas.", row.rowNumber, "talla");
     const sizeGroup = requestedGroups[0] ?? existing?.sizeGroup ?? "STANDARD";
     if (existing && requestedGroups.length && existing.sizeGroup !== sizeGroup) throw new ImportApplicationError("SIZE_GROUP_CHANGE_REQUIRES_UI", "Reclasifica primero el grupo del producto desde el módulo Productos.", row.rowNumber, "talla");
+    const requestedMaterials = [...new Set(productRows.map((item) => text(item, "material").toUpperCase()).filter(Boolean))];
+    if (requestedMaterials.some((material) => !["PVC", "TR", "PU", "EVA"].includes(material))) throw new ImportApplicationError("INVALID_TYPE", "material debe ser PVC, TR, PU o EVA.", row.rowNumber, "material");
+    if (requestedMaterials.length > 1) throw new ImportApplicationError("MATERIAL_CONFLICT", "Todas las variantes del producto deben usar el mismo material.", row.rowNumber, "material");
+    const material = (requestedMaterials[0] || existing?.material || null) as "PVC" | "TR" | "PU" | "EVA" | null;
     const values = {
       matrixCode,
       name: text(row, "nombre"),
       description: text(row, "descripcion") || null,
+      material,
       sizeGroup,
       active: boolean(row, "producto_activo"),
     };
     const product = existing
       ? await tx.product.update({ where: { id: existing.id }, data: values })
       : await tx.product.create({ data: { companyId, code, ...values } });
+    if (existing) {
+      await tx.inventoryItem.updateMany({
+        where: { companyId, productVariants: { some: { productId: product.id } } },
+        data: { componentMaterial: material },
+      });
+    }
     created(result);
     for (const variantRow of productRows.filter((item) => text(item, "talla") && text(item, "color"))) {
       const [size, color, secondaryColor, unit] = await Promise.all([
@@ -251,10 +262,10 @@ async function importProducts(tx: Prisma.TransactionClient, data: ImportData, co
       const minimumStock = number(variantRow, "stock_minimo", 0).toString();
       if (existingVariant) {
         if (existingVariant.inventoryItem.companyId !== companyId) throw new ImportApplicationError("FORBIDDEN", "El SKU pertenece a otra empresa.", variantRow.rowNumber);
-        await tx.inventoryItem.update({ where: { id: existingVariant.inventoryItemId }, data: { code: sku, name: `${product.name} · ${size.name} · ${productVariantColorLabel(color.name, secondaryColor?.name)}`, unitId: unit.id, minimumStock, active } });
+        await tx.inventoryItem.update({ where: { id: existingVariant.inventoryItemId }, data: { code: sku, name: `${product.name} · ${size.name} · ${productVariantColorLabel(color.name, secondaryColor?.name)}`, componentMaterial: material, unitId: unit.id, minimumStock, active } });
         await tx.productVariant.update({ where: { id: existingVariant.id }, data: { productId: product.id, sizeId: size.id, colorId: color.id, secondaryColorId: secondaryColor?.id || null, sku, active } });
       } else {
-        const item = await tx.inventoryItem.create({ data: { companyId, code: sku, name: `${product.name} · ${size.name} · ${productVariantColorLabel(color.name, secondaryColor?.name)}`, type: "FINISHED_PRODUCT", unitId: unit.id, minimumStock, lotTrackingMode: "NONE", active } });
+        const item = await tx.inventoryItem.create({ data: { companyId, code: sku, name: `${product.name} · ${size.name} · ${productVariantColorLabel(color.name, secondaryColor?.name)}`, type: "FINISHED_PRODUCT", componentMaterial: material, unitId: unit.id, minimumStock, lotTrackingMode: "NONE", active } });
         await tx.productVariant.create({ data: { productId: product.id, sizeId: size.id, colorId: color.id, secondaryColorId: secondaryColor?.id || null, inventoryItemId: item.id, sku, active } });
       }
       created(result);

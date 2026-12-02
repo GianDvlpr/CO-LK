@@ -113,6 +113,8 @@ describe("import workbooks", () => {
     const reordered = new ExcelJS.Workbook();
     await reordered.xlsx.load(Buffer.from(bytes as ArrayBuffer) as unknown as Parameters<typeof reordered.xlsx.load>[0]);
     const products = reordered.getWorksheet("Productos")!;
+    expect(products.getRow(1).values).toContain("Material");
+    expect(products.getCell("P2").dataValidation.formulae).toEqual(['"PVC,TR,PU,EVA"']);
     for (const rowNumber of [1, 2]) {
       const first = products.getCell(rowNumber, 1).value;
       products.getCell(rowNumber, 1).value = products.getCell(rowNumber, 2).value;

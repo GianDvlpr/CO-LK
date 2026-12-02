@@ -490,11 +490,12 @@ async function main() {
     prisma.color.create({ data: { companyId: company.id, code: "BLA", name: "Blanco", hex: "#F8FAFC" } }),
     prisma.color.create({ data: { companyId: company.id, code: "ROJ", name: "Rojo", hex: "#B91C1C" } }),
   ]);
-  const urbanSoleProduct = await prisma.product.create({ data: { companyId: company.id, code: `PROD-${businessYear}-000001`, matrixCode: "I0034", name: "Suela Urbana Flex", description: "Suela flexible de PVC/TR para calzado urbano, disponible en versión monocolor y bicolor", sizeGroup: "MEN" } });
-  const industrialSoleProduct = await prisma.product.create({ data: { companyId: company.id, code: `PROD-${businessYear}-000002`, matrixCode: "I0042", name: "Suela Industrial Grip", description: "Suela antideslizante reforzada para calzado industrial", sizeGroup: "MEN" } });
+  const urbanSoleProduct = await prisma.product.create({ data: { companyId: company.id, code: `PROD-${businessYear}-000001`, matrixCode: "I0034", name: "Suela Urbana Flex", description: "Suela flexible de PVC/TR para calzado urbano, disponible en versión monocolor y bicolor", material: "PVC", sizeGroup: "MEN" } });
+  const industrialSoleProduct = await prisma.product.create({ data: { companyId: company.id, code: `PROD-${businessYear}-000002`, matrixCode: "I0042", name: "Suela Industrial Grip", description: "Suela antideslizante reforzada para calzado industrial", material: "TR", sizeGroup: "MEN" } });
+  const productMaterialById = new Map<string, "PVC" | "TR">([[urbanSoleProduct.id, "PVC"], [industrialSoleProduct.id, "TR"]]);
 
   async function createVariant(productId: string, sizeId: string, colorId: string, sku: string, itemName: string, secondaryColorId?: string) {
-    const inventoryItem = await prisma.inventoryItem.create({ data: { companyId: company.id, code: sku, name: itemName, type: "FINISHED_PRODUCT", unitId: unitByCode.get("PAR")!.id, defaultWarehouseId: finishedWarehouse.id, minimumStock: 6, lotTrackingMode: "NONE" } });
+    const inventoryItem = await prisma.inventoryItem.create({ data: { companyId: company.id, code: sku, name: itemName, type: "FINISHED_PRODUCT", componentMaterial: productMaterialById.get(productId), unitId: unitByCode.get("PAR")!.id, defaultWarehouseId: finishedWarehouse.id, minimumStock: 6, lotTrackingMode: "NONE" } });
     return prisma.productVariant.create({ data: { productId, sizeId, colorId, secondaryColorId, inventoryItemId: inventoryItem.id, sku } });
   }
 

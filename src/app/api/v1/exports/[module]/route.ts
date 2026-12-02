@@ -43,7 +43,7 @@ async function reportData(module: keyof typeof workbookSpecs, companyId: string,
   if (module === "products") {
     const items = await prisma.product.findMany({ where: { companyId, createdAt: dateRange }, orderBy: { code: "asc" }, include: { variants: { include: { size: true, color: true, secondaryColor: true, inventoryItem: { include: { unit: true } } } } } });
     return {
-      Productos: items.flatMap((item) => (item.variants.length ? item.variants : [null]).map((variant) => [item.code, item.code, item.matrixCode, item.name, null, item.description, item.active ? "SI" : "NO", variant?.sku ?? null, variant?.size.code ?? null, variant?.color.code ?? null, variant?.secondaryColor?.code ?? null, variant?.inventoryItem.unit.code ?? null, variant ? Number(variant.inventoryItem.minimumStock) : null, null, variant ? (variant.active ? "SI" : "NO") : null])),
+      Productos: items.flatMap((item) => (item.variants.length ? item.variants : [null]).map((variant) => [item.code, item.code, item.matrixCode, item.name, null, item.description, item.active ? "SI" : "NO", variant?.sku ?? null, variant?.size.code ?? null, variant?.color.code ?? null, variant?.secondaryColor?.code ?? null, variant?.inventoryItem.unit.code ?? null, variant ? Number(variant.inventoryItem.minimumStock) : null, null, variant ? (variant.active ? "SI" : "NO") : null, item.material ?? null])),
     };
   }
   const items = await prisma.salesOrder.findMany({ where: { companyId, requestedAt: dateRange }, orderBy: { requestedAt: "desc" }, include: { customer: true, customerBrand: true, lines: { include: { productVariant: true, fenceItem: true, toeInsertItem: true, heelInsertItem: true } } } });

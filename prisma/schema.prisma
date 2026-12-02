@@ -930,6 +930,7 @@ model Product {
   matrixCode  String           @map("matrix_code")
   name        String
   description String?
+  material    ComponentMaterial?
   sizeGroup   SizeGroup        @default(STANDARD) @map("size_group")
   active      Boolean          @default(true)
   createdAt   DateTime         @default(now()) @map("created_at")

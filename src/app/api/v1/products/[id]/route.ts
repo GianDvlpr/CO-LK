@@ -20,6 +20,7 @@ const schema = z.object({
   matrixCode: z.string().trim().min(1).max(50),
   name: z.string().trim().min(1).max(150),
   description: z.string().trim().max(500).optional(),
+  material: z.enum(["PVC", "TR", "PU", "EVA"]).nullable().optional(),
   sizeGroup: z.enum([...footwearSizeGroups, "STANDARD"]),
   active: z.boolean(),
 });
@@ -52,18 +53,18 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         : [];
       if (sizeGroupChanged && targetSizes.length !== numericSizes.length) throw new Error("PRODUCT_SIZE_GROUP_INCOMPLETE");
       const targetSizeByNumber = new Map(targetSizes.map((size) => [size.numericValue, size]));
-      const value = await tx.product.update({ where: { id }, data: { ...parsed.data, matrixCode, description: parsed.data.description || null } });
+      const value = await tx.product.update({ where: { id }, data: { ...parsed.data, material: parsed.data.material ?? null, matrixCode, description: parsed.data.description || null } });
       for (const variant of product.variants) {
         const effectiveSize = sizeGroupChanged ? targetSizeByNumber.get(variant.size.numericValue) : variant.size;
         if (!effectiveSize) throw new Error("PRODUCT_SIZE_GROUP_INCOMPLETE");
         const sku = buildProductSku({ matrixCode, primaryColorCode: variant.color.code, secondaryColorCode: variant.secondaryColor?.code, sizeCode: effectiveSize.code });
         const colorLabel = productVariantColorLabel(variant.color.name, variant.secondaryColor?.name);
         if (variant.inventoryItem.type === "FINISHED_PRODUCT") {
-          await tx.inventoryItem.update({ where: { id: variant.inventoryItemId }, data: { code: sku, name: `${parsed.data.name} · ${effectiveSize.name} · ${colorLabel}`, ...(activeChanged ? { active: parsed.data.active } : {}) } });
+          await tx.inventoryItem.update({ where: { id: variant.inventoryItemId }, data: { code: sku, name: `${parsed.data.name} · ${effectiveSize.name} · ${colorLabel}`, componentMaterial: parsed.data.material ?? null, ...(activeChanged ? { active: parsed.data.active } : {}) } });
         }
         await tx.productVariant.update({ where: { id: variant.id }, data: { sizeId: effectiveSize.id, sku, ...(activeChanged ? { active: parsed.data.active } : {}) } });
       }
-      await tx.auditLog.create({ data: { companyId: user.companyId, userId: user.id, entity: "Product", entityId: id, action: "UPDATE", beforeData: { name: product.name, matrixCode: product.matrixCode, description: product.description, sizeGroup: product.sizeGroup, active: product.active }, afterData: { ...parsed.data, matrixCode } } });
+      await tx.auditLog.create({ data: { companyId: user.companyId, userId: user.id, entity: "Product", entityId: id, action: "UPDATE", beforeData: { name: product.name, matrixCode: product.matrixCode, description: product.description, material: product.material, sizeGroup: product.sizeGroup, active: product.active }, afterData: { ...parsed.data, material: parsed.data.material ?? null, matrixCode } } });
       return value;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     if (!updated) return apiError("PRODUCT_NOT_FOUND", "El producto no existe.", 404);
