@@ -5,7 +5,7 @@ export type ProductMaterial = typeof productMaterials[number];
 
 export const productMaterialOptions = productMaterials.map((value) => ({
   value,
-  label: value === "RB" ? "Caucho (RB)" : value,
+  label: value,
 }));
 
 export function isProductMaterial(value: string): value is ProductMaterial {
