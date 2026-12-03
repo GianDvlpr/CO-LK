@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import Decimal from "decimal.js";
 import { itemTypeChangeIssue } from "@/modules/inventory/domain/item-type-change";
 import { validPrice, type ProductPrices } from "@/modules/products/domain/customer-pricing";
+import { componentMaterials, isProductMaterial } from "@/modules/products/domain/product-material";
 import { calculateMovingAverage } from "@/modules/inventory/domain/calculate-moving-average";
 import { calculatePurchaseLine } from "@/modules/purchases/domain/calculate-purchase-line";
 import { nextBusinessCode } from "@/lib/database/business-code";
@@ -116,7 +117,8 @@ async function importInventory(tx: Prisma.TransactionClient, data: ImportData, c
     const typeIssue = existing && itemTypeChangeIssue(existing.type, type);
     if (typeIssue) throw new ImportApplicationError(typeIssue.code, typeIssue.message, row.rowNumber, "tipo_item");
     const componentMaterialText = text(row, "material_componente").toUpperCase();
-    if (componentMaterialText && !( ["PVC", "TR", "PU", "EVA"] as string[]).includes(componentMaterialText)) throw new ImportApplicationError("INVALID_TYPE", "material_componente debe ser PVC, TR, PU o EVA.", row.rowNumber, "material_componente");
+    const allowedMaterials = type === "FINISHED_PRODUCT" ? isProductMaterial(componentMaterialText) : componentMaterials.some((material) => material === componentMaterialText);
+    if (componentMaterialText && !allowedMaterials) throw new ImportApplicationError("INVALID_TYPE", "El material no es válido para este tipo de ítem.", row.rowNumber, "material_componente");
     if (componentMaterialText && type === "FINISHED_PRODUCT" && componentMaterialText !== existing?.componentMaterial) throw new ImportApplicationError("INVALID_TYPE", "El material del producto terminado se modifica desde Productos.", row.rowNumber, "material_componente");
     if (componentMaterialText && type !== "COMPONENT" && type !== "FINISHED_PRODUCT") throw new ImportApplicationError("INVALID_TYPE", "material_componente solo aplica a ítems de tipo COMPONENTE.", row.rowNumber, "material_componente");
     const componentMaterial = type === "COMPONENT" ? (componentMaterialText || existing?.componentMaterial || null) as "PVC" | "TR" | "PU" | "EVA" | null : null;
@@ -234,9 +236,10 @@ async function importProducts(tx: Prisma.TransactionClient, data: ImportData, co
     const sizeGroup = requestedGroups[0] ?? existing?.sizeGroup ?? "STANDARD";
     if (existing && requestedGroups.length && existing.sizeGroup !== sizeGroup) throw new ImportApplicationError("SIZE_GROUP_CHANGE_REQUIRES_UI", "Reclasifica primero el grupo del producto desde el módulo Productos.", row.rowNumber, "talla");
     const requestedMaterials = [...new Set(productRows.map((item) => text(item, "material").toUpperCase()).filter(Boolean))];
-    if (requestedMaterials.some((material) => !["PVC", "TR", "PU", "EVA"].includes(material))) throw new ImportApplicationError("INVALID_TYPE", "material debe ser PVC, TR, PU o EVA.", row.rowNumber, "material");
+    const requestedMaterial = requestedMaterials.at(0);
+    if (requestedMaterial !== undefined && !isProductMaterial(requestedMaterial)) throw new ImportApplicationError("INVALID_TYPE", "El material debe ser PVC, TR, PU, EVA o RB (caucho).", row.rowNumber, "material");
     if (requestedMaterials.length > 1) throw new ImportApplicationError("MATERIAL_CONFLICT", "Todas las variantes del producto deben usar el mismo material.", row.rowNumber, "material");
-    const material = (requestedMaterials[0] || existing?.material || null) as "PVC" | "TR" | "PU" | "EVA" | null;
+    const material = requestedMaterial ?? existing?.material ?? null;
     const prices: ProductPrices = {};
     for (const [field, column] of [["wholesalePrice", "precio_mayorista"], ["semiWholesalePrice", "precio_semimayorista"], ["retailPrice", "precio_minorista"]] as const) {
       for (const detail of productRows) {

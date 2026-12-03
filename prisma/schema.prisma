@@ -41,6 +41,7 @@ enum ComponentMaterial {
   TR
   PU
   EVA
+  RB
 }
 
 enum LotTrackingMode {

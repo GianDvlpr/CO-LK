@@ -1,5 +1,6 @@
 "use client";
 
+import { TableAction } from "@/components/common/table-action";
 import { CheckOutlined, CloseCircleOutlined, PlusOutlined, ReloadOutlined, WhatsAppOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { Alert, Button, Card, DatePicker, Divider, Empty, Form, Input, InputNumber, Modal, Segmented, Select, Space, Tag, Tooltip, Typography } from "antd";
@@ -185,14 +186,12 @@ export function PurchasesWorkspace({ permissions, canCreate, canApprove, canReje
     { title: "Líneas", width: 90, align: "center", render: (_, row) => row._count.lines },
     { title: "Total", width: 140, align: "right", render: (_, row) => `${row.currency.code} ${new Decimal(row.total).toFixed(2)}` },
     { title: "Estado", dataIndex: "status", width: 120, render: (value) => <Tag color={statusColor[value]}>{statusLabel[value] ?? value}</Tag> },
-    { title: "Acciones", fixed: "right", width: 300, render: (_, row) => {
+    { title: "Acciones", fixed: "right", width: 120, render: (_, row) => {
       const phone = normalizeWhatsAppPhone(row.supplier.phone);
       return <Space wrap>
-        <Tooltip title={phone ? "Enviar la solicitud de compra por WhatsApp" : "El proveedor no tiene un teléfono registrado"}>
-          <Button size="small" icon={<WhatsAppOutlined />} disabled={!phone} onClick={() => contactSupplier(row)}>WhatsApp</Button>
-        </Tooltip>
-        {row.status === "PENDING" && canApprove ? <Button size="small" icon={<CheckOutlined />} loading={approve.isPending} onClick={() => Modal.confirm({ title: `¿Aprobar ${row.code}?`, content: "La aprobación ingresará existencias al kardex y no puede editarse después.", okText: "Aprobar", cancelText: "Cancelar", onOk: () => approve.mutateAsync(row.id) })}>Aprobar</Button> : null}
-        {row.status === "PENDING" && canReject ? <Button size="small" danger icon={<CloseCircleOutlined />} loading={reject.isPending} onClick={() => Modal.confirm({ title: `¿Rechazar ${row.code}?`, content: "La compra quedará rechazada y no ingresará existencias al almacén.", okText: "Rechazar", okButtonProps: { danger: true }, cancelText: "Cancelar", onOk: () => reject.mutateAsync(row.id) })}>Rechazar</Button> : null}
+        <TableAction label="Enviar por WhatsApp" tooltip={phone ? "Enviar la solicitud de compra por WhatsApp" : "El proveedor no tiene un teléfono registrado"} icon={<WhatsAppOutlined />} disabled={!phone} onClick={() => contactSupplier(row)} />
+        {row.status === "PENDING" && canApprove ? <TableAction label="Aprobar" icon={<CheckOutlined />} loading={approve.isPending} onClick={() => Modal.confirm({ title: `¿Aprobar ${row.code}?`, content: "La aprobación ingresará existencias al kardex y no puede editarse después.", okText: "Aprobar", cancelText: "Cancelar", onOk: () => approve.mutateAsync(row.id) })} /> : null}
+        {row.status === "PENDING" && canReject ? <TableAction label="Rechazar" danger icon={<CloseCircleOutlined />} loading={reject.isPending} onClick={() => Modal.confirm({ title: `¿Rechazar ${row.code}?`, content: "La compra quedará rechazada y no ingresará existencias al almacén.", okText: "Rechazar", okButtonProps: { danger: true }, cancelText: "Cancelar", onOk: () => reject.mutateAsync(row.id) })} /> : null}
       </Space>;
     } },
   ];

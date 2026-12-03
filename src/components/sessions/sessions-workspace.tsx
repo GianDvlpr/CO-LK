@@ -1,5 +1,6 @@
 "use client";
 
+import { TableAction } from "@/components/common/table-action";
 import { DisconnectOutlined, ReloadOutlined, SearchOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, Empty, Input, Modal, Select, Space, Tag, Tooltip, Typography } from "antd";
@@ -146,8 +147,8 @@ export function SessionsWorkspace({ canRevoke }: { canRevoke: boolean }) {
     },
     {
       title: "Acción",
-      width: 125,
-      render: (_, row) => canRevoke && row.status === "ACTIVE" && !row.current ? <Button danger size="small" icon={<DisconnectOutlined />} loading={revoke.isPending} onClick={() => Modal.confirm({ title: `¿Cerrar la sesión de ${row.user.name}?`, content: "El acceso se invalidará en su siguiente solicitud y deberá iniciar sesión nuevamente.", okText: "Cerrar sesión", cancelText: "Cancelar", okButtonProps: { danger: true }, onOk: () => revoke.mutateAsync(row.id) })}>Cerrar</Button> : row.current ? <Typography.Text type="secondary">Sesión actual</Typography.Text> : null,
+      width: 96,
+      render: (_, row) => canRevoke && row.status === "ACTIVE" && !row.current ? <TableAction label="Cerrar" danger icon={<DisconnectOutlined />} loading={revoke.isPending} onClick={() => Modal.confirm({ title: `¿Cerrar la sesión de ${row.user.name}?`, content: "El acceso se invalidará en su siguiente solicitud y deberá iniciar sesión nuevamente.", okText: "Cerrar sesión", cancelText: "Cancelar", okButtonProps: { danger: true }, onOk: () => revoke.mutateAsync(row.id) })} /> : row.current ? <Typography.Text type="secondary">Sesión actual</Typography.Text> : null,
     },
   ];
 

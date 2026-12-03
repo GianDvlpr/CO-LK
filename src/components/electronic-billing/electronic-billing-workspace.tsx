@@ -1,6 +1,7 @@
 "use client";
 
-import { CloudSyncOutlined, DownOutlined, DownloadOutlined, EyeOutlined, InfoCircleOutlined, PlusOutlined, RedoOutlined, ReloadOutlined, SaveOutlined, SendOutlined, StopOutlined } from "@ant-design/icons";
+import { TableAction } from "@/components/common/table-action";
+import { SafetyCertificateOutlined, CodeOutlined, CloudSyncOutlined, DownloadOutlined, EyeOutlined, InfoCircleOutlined, PlusOutlined, RedoOutlined, ReloadOutlined, SaveOutlined, SendOutlined, StopOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, DatePicker, Dropdown, Empty, Form, Modal, Segmented, Select, Space, Tabs, Tag, Tooltip, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
@@ -169,20 +170,20 @@ export function ElectronicBillingWorkspace({ permissions, isSuperadmin }: { perm
     { title: "Estado", width: 180, render: (_, item) => { const [label, color] = statuses[item.status] ?? [item.status, "default"]; return <><Tag color={color}>{label}</Tag>{item.remoteStatus ? <Typography.Text type="secondary" style={{ display: "block" }}>{item.remoteStatus}</Typography.Text> : null}</>; } },
     { title: "Respuesta SUNAT", render: (_, item) => item.lastError ? <Typography.Text type="danger">{item.lastError}</Typography.Text> : <>{item.sunatCode ? <Tag>{item.sunatCode}</Tag> : null}{item.sunatDescription ?? (item.ticket ? `Ticket ${item.ticket}` : "—")}</> },
     { title: "Fecha", width: 145, render: (_, item) => dayjs(item.submittedAt ?? item.createdAt).format("DD/MM/YYYY HH:mm") },
-    { title: "Acciones", width: 285, render: (_, item) => <Space wrap>
-      {item.remoteId ? <Button size="small" icon={<EyeOutlined />} onClick={() => setDetailId(item.id)}>Detalle</Button> : null}
-      {item.remoteId ? <Tooltip title="Consultar estado"><Button size="small" icon={<ReloadOutlined />} loading={refresh.isPending && refresh.variables === item.id} onClick={() => refresh.mutate(item.id)}>Estado</Button></Tooltip> : null}
-      {item.remoteId && ["PENDING", "REJECTED", "ERROR"].includes(item.status) ? <Button size="small" icon={<RedoOutlined />} loading={resend.isPending && resend.variables === item.id} onClick={() => confirmResend(item.id)}>Reenviar</Button> : null}
-      {canCancel(item) ? <Button size="small" danger icon={<StopOutlined />} onClick={() => cancellationAction(item)}>{["RETENTION", "PERCEPTION"].includes(item.kind) ? "Revertir" : "Dar de baja"}</Button> : null}
+    { title: "Acciones", width: 248, render: (_, item) => <Space wrap>
+      {item.remoteId ? <TableAction label="Detalle" icon={<EyeOutlined />} onClick={() => setDetailId(item.id)} /> : null}
+      {item.remoteId ? <TableAction label="Estado" tooltip="Consultar estado" icon={<ReloadOutlined />} loading={refresh.isPending && refresh.variables === item.id} onClick={() => refresh.mutate(item.id)} /> : null}
+      {item.remoteId && ["PENDING", "REJECTED", "ERROR"].includes(item.status) ? <TableAction label="Reenviar" icon={<RedoOutlined />} loading={resend.isPending && resend.variables === item.id} onClick={() => confirmResend(item.id)} /> : null}
+      {canCancel(item) ? <TableAction label={["RETENTION", "PERCEPTION"].includes(item.kind) ? "Revertir" : "Dar de baja"} danger icon={<StopOutlined />} onClick={() => cancellationAction(item)} /> : null}
       {item.remoteId && !["DAILY_SUMMARY", "VOIDED_DOCUMENT", "REVERSION"].includes(item.kind) ? <Dropdown
         trigger={["click"]}
         menu={{ items: pdfFormats.map((format) => ({ key: format.value, label: <a href={`/api/v1/electronic-billing/documents/${item.id}/pdf?format=${format.value}`}>{format.label}</a> })) }}
-      ><Button size="small" icon={<DownloadOutlined />}>PDF <DownOutlined /></Button></Dropdown> : null}
-      {item.remoteId ? (["xml", "cdr"] as const).map((artifact) => <Button key={artifact} size="small" icon={<DownloadOutlined />} href={`/api/v1/electronic-billing/documents/${item.id}/${artifact}`}>{artifact.toUpperCase()}</Button>) : null}
+      ><TableAction label="Formatos PDF" icon={<DownloadOutlined />} /></Dropdown> : null}
+      {item.remoteId ? (["xml", "cdr"] as const).map((artifact) => <TableAction label={("Descargar " + artifact.toUpperCase())} key={artifact} icon={artifact === "xml" ? <CodeOutlined /> : <SafetyCertificateOutlined />} href={`/api/v1/electronic-billing/documents/${item.id}/${artifact}`} />) : null}
       {item.remoteId && permissions.includes("sales.print") ? <Dropdown
         trigger={["click"]}
         menu={{ items: (["pdf", "xml", "cdr"] as const).map((artifact) => ({ key: artifact, label: `${artifact.toUpperCase()}${artifact === "xml" ? " · consultable por chat" : ""}`, onClick: () => archive.mutate({ id: item.id, artifact }) })) }}
-      ><Button size="small" icon={<SaveOutlined />} loading={archive.isPending && archive.variables?.id === item.id}>Guardar en servidor <DownOutlined /></Button></Dropdown> : null}
+      ><TableAction label="Guardar en servidor" icon={<SaveOutlined />} loading={archive.isPending && archive.variables?.id === item.id} /></Dropdown> : null}
     </Space> },
   ];
 

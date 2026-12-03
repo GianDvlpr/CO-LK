@@ -1,6 +1,7 @@
 "use client";
 
-import { CheckOutlined, CloseCircleOutlined, DollarOutlined, EditOutlined, FilePdfOutlined, InfoCircleOutlined, PlusOutlined, ReloadOutlined } from "@ant-design/icons";
+import { TableAction } from "@/components/common/table-action";
+import { SafetyCertificateOutlined, CodeOutlined, CheckOutlined, CloseCircleOutlined, DollarOutlined, EditOutlined, FilePdfOutlined, InfoCircleOutlined, PlusOutlined, ReloadOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, DatePicker, Descriptions, Empty, Form, Input, InputNumber, Modal, Select, Space, Tag, Tooltip, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
@@ -186,21 +187,21 @@ export function SalesWorkspace({ permissions }: { permissions: string[] }) {
       }
       return <Tooltip title={detail}><Tag color={color}>{request ? `Anulación · ${label}` : label}</Tag></Tooltip>;
     } },
-    { title: "Acciones", width: 420, render: (_, sale) => {
+    { title: "Acciones", width: 312, render: (_, sale) => {
       const fiscal = primaryFiscal(sale);
       const request = voidRequest(sale);
       const consult = request?.remoteId ? request : fiscal;
       const electronic = sale.documentType === "INVOICE" || sale.documentType === "RECEIPT";
       return <Space wrap>
-        {sale.status === "DRAFT" && permissions.includes("sales.update") ? <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(sale)}>Editar</Button> : null}
-        {permissions.includes("sales.print") ? <Button size="small" icon={<FilePdfOutlined />} href={`/api/v1/sales/${sale.id}/print`}>PDF interno</Button> : null}
-        {sale.status === "DRAFT" && permissions.includes("sales.issue") ? <Button size="small" type="primary" icon={<CheckOutlined />} onClick={() => Modal.confirm({ title: `¿Emitir ${sale.number}?`, content: electronic ? "Se enviará directamente a la plataforma de facturación SUNAT y la venta quedará cerrada para edición." : "La venta quedará cerrada para edición. Esto no generará otro movimiento de stock.", okText: electronic ? "Emitir y enviar" : "Emitir", onOk: () => transition.mutateAsync({ id: sale.id, action: "issue" }) })}>Emitir</Button> : null}
-        {consult?.remoteId ? <Button size="small" icon={<ReloadOutlined />} loading={refreshFiscal.isPending && refreshFiscal.variables === consult.id} onClick={() => refreshFiscal.mutate(consult.id)}>{request?.remoteId ? "Consultar anulación" : "SUNAT"}</Button> : null}
-        {fiscal?.remoteId ? <Button size="small" href={`/api/v1/electronic-billing/documents/${fiscal.id}/pdf`}>PDF SUNAT</Button> : null}
-        {fiscal?.remoteId ? <Button size="small" href={`/api/v1/electronic-billing/documents/${fiscal.id}/xml`}>XML</Button> : null}
-        {fiscal?.remoteId ? <Button size="small" href={`/api/v1/electronic-billing/documents/${fiscal.id}/cdr`}>CDR</Button> : null}
-        {sale.status === "ISSUED" && displaySaleStatus(sale) === "ISSUED" && sale.paymentStatus !== "PAID" && permissions.includes("sales.payment") ? <Button size="small" icon={<DollarOutlined />} onClick={() => openPayment(sale)}>Registrar pago</Button> : null}
-        {sale.status === "ISSUED" && !request?.remoteId && sale.paymentStatus === "PENDING" && permissions.includes("sales.void") ? <Button size="small" danger icon={<CloseCircleOutlined />} onClick={() => Modal.confirm({ title: `¿Anular ${sale.number}?`, content: electronic ? "Se enviará una comunicación de baja (factura) o un resumen de anulación (boleta). SUNAT debe haber aceptado primero el comprobante." : "La anulación no altera el despacho ni el kardex.", okText: electronic ? "Solicitar anulación" : "Anular", okButtonProps: { danger: true }, onOk: () => transition.mutateAsync({ id: sale.id, action: "void" }) })}>Anular</Button> : null}
+        {sale.status === "DRAFT" && permissions.includes("sales.update") ? <TableAction label="Editar" icon={<EditOutlined />} onClick={() => openEdit(sale)} /> : null}
+        {permissions.includes("sales.print") ? <TableAction label="PDF interno" icon={<FilePdfOutlined />} href={`/api/v1/sales/${sale.id}/print`} /> : null}
+        {sale.status === "DRAFT" && permissions.includes("sales.issue") ? <TableAction label="Emitir" type="primary" icon={<CheckOutlined />} onClick={() => Modal.confirm({ title: `¿Emitir ${sale.number}?`, content: electronic ? "Se enviará directamente a la plataforma de facturación SUNAT y la venta quedará cerrada para edición." : "La venta quedará cerrada para edición. Esto no generará otro movimiento de stock.", okText: electronic ? "Emitir y enviar" : "Emitir", onOk: () => transition.mutateAsync({ id: sale.id, action: "issue" }) })} /> : null}
+        {consult?.remoteId ? <TableAction label={request?.remoteId ? "Consultar anulación" : "SUNAT"} icon={<ReloadOutlined />} loading={refreshFiscal.isPending && refreshFiscal.variables === consult.id} onClick={() => refreshFiscal.mutate(consult.id)} /> : null}
+        {fiscal?.remoteId ? <TableAction label="PDF SUNAT" icon={<FilePdfOutlined />} href={`/api/v1/electronic-billing/documents/${fiscal.id}/pdf`} /> : null}
+        {fiscal?.remoteId ? <TableAction label="XML" icon={<CodeOutlined />} href={`/api/v1/electronic-billing/documents/${fiscal.id}/xml`} /> : null}
+        {fiscal?.remoteId ? <TableAction label="CDR" icon={<SafetyCertificateOutlined />} href={`/api/v1/electronic-billing/documents/${fiscal.id}/cdr`} /> : null}
+        {sale.status === "ISSUED" && displaySaleStatus(sale) === "ISSUED" && sale.paymentStatus !== "PAID" && permissions.includes("sales.payment") ? <TableAction label="Registrar pago" icon={<DollarOutlined />} onClick={() => openPayment(sale)} /> : null}
+        {sale.status === "ISSUED" && !request?.remoteId && sale.paymentStatus === "PENDING" && permissions.includes("sales.void") ? <TableAction label="Anular" danger icon={<CloseCircleOutlined />} onClick={() => Modal.confirm({ title: `¿Anular ${sale.number}?`, content: electronic ? "Se enviará una comunicación de baja (factura) o un resumen de anulación (boleta). SUNAT debe haber aceptado primero el comprobante." : "La anulación no altera el despacho ni el kardex.", okText: electronic ? "Solicitar anulación" : "Anular", okButtonProps: { danger: true }, onOk: () => transition.mutateAsync({ id: sale.id, action: "void" }) })} /> : null}
       </Space>;
     } },
   ];

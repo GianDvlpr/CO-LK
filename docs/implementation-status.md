@@ -46,7 +46,7 @@ Actualizado: 03/12/2026.
 - Kardex valorizado con filtros por ítem y almacén, lote, cantidades, costos, valor y saldo posterior a cada movimiento.
 - Ítems de Almacén con código de producto del proveedor y costo de referencia opcional (precio neto, IGV y costo total calculado), administrables desde el modal y desde Excel sin afectar la valorización.
 - El tipo de un ítem puede corregirse en la edición entre materia prima, componente, insumo elaborado y merma; los productos terminados quedan bloqueados porque se gestionan desde Productos.
-- Los productos terminados admiten material base opcional `PVC`, `TR`, `PU` o `EVA`; el valor se sincroniza con todas sus variantes de inventario y con Excel.
+- Los productos terminados admiten material base opcional `PVC`, `TR`, `PU`, `EVA` o caucho `RB`. El valor se sincroniza con todas sus variantes de inventario y con Excel. El código `RB` requiere la migración `20261203140000_finished_product_rubber`.
 - Los ítems de Almacén pueden eliminarse solo si nunca tuvieron stock, movimientos ni referencias; en caso contrario se desactivan.
 - El saldo inicial admite referencia opcional y la genera automáticamente como SALDO-AAAA-######.
 - El IGV de una línea de compra y del costo de referencia del ítem se elige como Con IGV (tasa de la empresa) o Sin IGV (0 %), también al crear el ítem al vuelo desde otros módulos.

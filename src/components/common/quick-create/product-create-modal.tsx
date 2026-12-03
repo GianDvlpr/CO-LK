@@ -1,5 +1,6 @@
 "use client";
 
+import { productMaterialOptions, type ProductMaterial } from "@/modules/products/domain/product-material";
 import { PlusOutlined, SettingOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, Form, Input, InputNumber, Modal, Select, Space, Typography } from "antd";
@@ -14,7 +15,7 @@ type Size = { id: string; code: string; name: string; group: ProductSizeGroup; n
 type Color = { id: string; code: string; name: string; hex?: string };
 type Unit = { id: string; code: string; name: string; symbol: string };
 type Options = { sizes: Size[]; colors: Color[]; units: Unit[] };
-type ProductForm = ProductPrices & { matrixCode: string; name: string; description?: string; material?: "PVC" | "TR" | "PU" | "EVA"; sizeGroup: FootwearSizeGroup; unitId: string; minimumStock: number; variants: { sizeId: string; colorId: string; secondaryColorId?: string }[] };
+type ProductForm = ProductPrices & { matrixCode: string; name: string; description?: string; material?: ProductMaterial; sizeGroup: FootwearSizeGroup; unitId: string; minimumStock: number; variants: { sizeId: string; colorId: string; secondaryColorId?: string }[] };
 type OptionForm = { group?: FootwearSizeGroup; numericValue?: number; code?: string; name?: string; hex?: string };
 export type QuickCreatedProduct = { id: string; code: string; name: string };
 
@@ -58,7 +59,7 @@ export function ProductCreateModal({ open, onCancel, onCreated }: { open: boolea
         <div className="modal-form-grid modal-form-grid-3">
           <Form.Item name="matrixCode" label="Código de matriz" rules={[{ required: true }]}><Input placeholder="I0034" /></Form.Item>
           <Form.Item name="name" label="Nombre" rules={[{ required: true }]}><Input /></Form.Item>
-          <ProductPriceFields /><Form.Item name="material" label="Material" tooltip="Opcional. Se aplicará a todas las variantes."><Select allowClear placeholder="Sin especificar" options={["PVC", "TR", "PU", "EVA"].map((value) => ({ value, label: value }))} /></Form.Item>
+          <ProductPriceFields /><Form.Item name="material" label="Material" tooltip="Opcional. Se aplicará a todas las variantes."><Select allowClear placeholder="Sin especificar" options={productMaterialOptions} /></Form.Item>
           <Form.Item name="sizeGroup" label="Grupo de tallas" rules={[{ required: true }]}><Select options={sizeGroupOptions} onChange={() => { const variants = form.getFieldValue("variants") ?? []; form.setFieldValue("variants", variants.map((variant: ProductForm["variants"][number]) => ({ ...variant, sizeId: undefined }))); }} /></Form.Item>
           <Form.Item name="unitId" label="Unidad de stock" rules={[{ required: true }]}><Select showSearch optionFilterProp="label" options={options.data?.units.map((unit) => ({ value: unit.id, label: `${unit.code} · ${unit.name}` }))} /></Form.Item>
           <Form.Item name="minimumStock" label="Stock mínimo" tooltip="Stock mínimo aplicado a cada variante del producto." rules={[{ required: true }]}><InputNumber min={0} precision={0} style={{ width: "100%" }} /></Form.Item>
@@ -84,7 +85,7 @@ export function ProductCreateModal({ open, onCancel, onCreated }: { open: boolea
     <Modal title={optionType === "SIZE" ? "Nueva talla" : "Nuevo color"} open={Boolean(optionType)} onCancel={() => setOptionType(undefined)} onOk={() => optionForm.submit()} okText="Crear" confirmLoading={createOption.isPending} width={640} destroyOnHidden>
       <Form form={optionForm} layout="vertical" onFinish={(values) => createOption.mutate(values)}>
         <div className="modal-form-grid modal-form-grid-2">
-          {optionType === "SIZE" ? <><Form.Item name="group" label="Grupo" rules={[{ required: true }]}><Select options={sizeGroupOptions} /></Form.Item><Form.Item name="numericValue" label="Número de talla" rules={[{ required: true }]} extra="El código se genera automáticamente, por ejemplo D39 o C40."><InputNumber min={21} max={43} precision={0} style={{ width: "100%" }} /></Form.Item></> : <><Form.Item name="code" label="Código" rules={[{ required: true }]}><Input placeholder="NEG" /></Form.Item><Form.Item name="name" label="Nombre" rules={[{ required: true }]}><Input placeholder="Negro" /></Form.Item><Form.Item name="hex" label="Color hexadecimal" rules={[{ pattern: /^#[0-9A-Fa-f]{6}$/, message: "Usa el formato #RRGGBB" }]}><Input placeholder="#000000" /></Form.Item></>}
+          {optionType === "SIZE" ? <><Form.Item name="group" label="Grupo" rules={[{ required: true }]}><Select options={sizeGroupOptions} /></Form.Item><Form.Item name="numericValue" label="Número de talla" rules={[{ required: true }]} extra="El código se genera automáticamente, por ejemplo D39 o C40."><InputNumber min={21} max={43} precision={0} style={{ width: "100%" }} /></Form.Item></> : <><Form.Item name="code" label="Código" rules={[{ required: true }]}><Input placeholder="NEG" /></Form.Item><Form.Item name="name" label="Nombre" rules={[{ required: true }]}><Input placeholder="Negro" /></Form.Item><Form.Item name="hex" label="Hexadecimal (opcional)" rules={[{ pattern: /^#[0-9A-Fa-f]{6}$/, message: "Usa el formato #RRGGBB" }]}><Input placeholder="#000000" /></Form.Item></>}
         </div>
       </Form>
     </Modal>

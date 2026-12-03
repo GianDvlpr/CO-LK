@@ -1,5 +1,6 @@
 "use client";
 
+import { TableAction } from "@/components/common/table-action";
 import { CheckOutlined, CloseCircleOutlined, EditOutlined, FilePdfOutlined, PlusOutlined, ReloadOutlined, SendOutlined, ShoppingCartOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, DatePicker, Descriptions, Empty, Form, Input, InputNumber, Modal, Select, Space, Tag, Tooltip, Typography } from "antd";
@@ -116,13 +117,13 @@ export function QuotationsWorkspace({ permissions }: { permissions: string[] }) 
     { title: "Total", width: 140, align: "right", render: (_, row) => `${row.currency.symbol} ${amountSummary(row).total.toFixed(2)}` },
     { title: "Estado", dataIndex: "status", width: 125, render: (value) => { const [label, color] = statuses[value] ?? [value, "default"]; return <Tag color={color}>{label}</Tag>; } },
     { title: "Pedido", width: 150, render: (_, row) => row.salesOrder ? <Button type="link" href="/dashboard/orders" style={{ padding: 0 }}>{row.salesOrder.number}</Button> : "—" },
-    { title: "Acciones", width: 330, render: (_, row) => <Space wrap>
-      {row.status === "DRAFT" && permissions.includes("quotations.update") ? <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(row)}>Editar</Button> : null}
-      {permissions.includes("quotations.print") ? <Button size="small" icon={<FilePdfOutlined />} href={`/api/v1/quotations/${row.id}/print`}>PDF</Button> : null}
-      {row.status === "DRAFT" && permissions.includes("quotations.send") ? <Button size="small" icon={<SendOutlined />} onClick={() => transition.mutate({ id: row.id, action: "send" })}>Enviar</Button> : null}
-      {["DRAFT", "SENT"].includes(row.status) && permissions.includes("quotations.approve") ? <Button size="small" type="primary" icon={<CheckOutlined />} onClick={() => Modal.confirm({ title: `¿Aprobar ${row.number}?`, content: "Quedará lista para convertirse en pedido.", okText: "Aprobar", onOk: () => transition.mutateAsync({ id: row.id, action: "approve" }) })}>Aprobar</Button> : null}
-      {["DRAFT", "SENT"].includes(row.status) && permissions.includes("quotations.reject") ? <Button size="small" danger icon={<CloseCircleOutlined />} onClick={() => Modal.confirm({ title: `¿Rechazar ${row.number}?`, okText: "Rechazar", okButtonProps: { danger: true }, onOk: () => transition.mutateAsync({ id: row.id, action: "reject" }) })}>Rechazar</Button> : null}
-      {row.status === "APPROVED" && permissions.includes("quotations.convert") ? <Button size="small" type="primary" icon={<ShoppingCartOutlined />} onClick={() => Modal.confirm({ title: `¿Convertir ${row.number} en pedido?`, content: "Se creará un pedido en borrador. Aún no reservará stock.", okText: "Crear pedido", onOk: () => transition.mutateAsync({ id: row.id, action: "convert" }) })}>Crear pedido</Button> : null}
+    { title: "Acciones", width: 216, render: (_, row) => <Space wrap>
+      {row.status === "DRAFT" && permissions.includes("quotations.update") ? <TableAction label="Editar" icon={<EditOutlined />} onClick={() => openEdit(row)} /> : null}
+      {permissions.includes("quotations.print") ? <TableAction label="Descargar PDF" icon={<FilePdfOutlined />} href={`/api/v1/quotations/${row.id}/print`} /> : null}
+      {row.status === "DRAFT" && permissions.includes("quotations.send") ? <TableAction label="Enviar" icon={<SendOutlined />} onClick={() => transition.mutate({ id: row.id, action: "send" })} /> : null}
+      {["DRAFT", "SENT"].includes(row.status) && permissions.includes("quotations.approve") ? <TableAction label="Aprobar" type="primary" icon={<CheckOutlined />} onClick={() => Modal.confirm({ title: `¿Aprobar ${row.number}?`, content: "Quedará lista para convertirse en pedido.", okText: "Aprobar", onOk: () => transition.mutateAsync({ id: row.id, action: "approve" }) })} /> : null}
+      {["DRAFT", "SENT"].includes(row.status) && permissions.includes("quotations.reject") ? <TableAction label="Rechazar" danger icon={<CloseCircleOutlined />} onClick={() => Modal.confirm({ title: `¿Rechazar ${row.number}?`, okText: "Rechazar", okButtonProps: { danger: true }, onOk: () => transition.mutateAsync({ id: row.id, action: "reject" }) })} /> : null}
+      {row.status === "APPROVED" && permissions.includes("quotations.convert") ? <TableAction label="Crear pedido" type="primary" icon={<ShoppingCartOutlined />} onClick={() => Modal.confirm({ title: `¿Convertir ${row.number} en pedido?`, content: "Se creará un pedido en borrador. Aún no reservará stock.", okText: "Crear pedido", onOk: () => transition.mutateAsync({ id: row.id, action: "convert" }) })} /> : null}
     </Space> },
   ];
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { TableAction } from "@/components/common/table-action";
 import { ClockCircleOutlined, EyeOutlined, RedoOutlined, ReloadOutlined, WarningOutlined } from "@ant-design/icons";
 import { Alert, Button, Card, Col, Empty, Row, Space, Statistic, Table, Tag, Tooltip, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
@@ -58,10 +59,10 @@ export function FiscalAttentionInbox({ documents, loading, canResend, refreshing
     { title: "Motivo", render: (_, item) => <><Typography.Text type={["REJECTED", "ERROR"].includes(item.status) ? "danger" : undefined}>{item.lastError ?? item.sunatDescription ?? "Esperando respuesta de SUNAT"}</Typography.Text>{item.sunatCode ? <Tag style={{ marginLeft: 6 }}>{item.sunatCode}</Tag> : null}</> },
     { title: "Antigüedad", width: 125, render: (_, item) => <Tooltip title={dayjs(item.submittedAt ?? item.createdAt).format("DD/MM/YYYY HH:mm")}><span>{elapsed(item.submittedAt ?? item.createdAt)}</span></Tooltip> },
     { title: "Intentos", dataIndex: "attempts", width: 80, align: "right", render: (value) => value ?? 0 },
-    { title: "Acciones", width: 250, render: (_, item) => <Space wrap>
-      {item.remoteId ? <Button size="small" icon={<EyeOutlined />} onClick={() => onOpen(item.id)}>Detalle</Button> : null}
-      {item.remoteId ? <Button size="small" icon={<ReloadOutlined />} loading={refreshingId === item.id} onClick={() => onRefresh(item.id)}>Consultar</Button> : null}
-      {item.remoteId && canResend && ["PENDING", "REJECTED", "ERROR"].includes(item.status) ? <Button size="small" danger={item.status !== "PENDING"} icon={<RedoOutlined />} loading={resendingId === item.id} onClick={() => onResend(item.id)}>Reenviar</Button> : null}
+    { title: "Acciones", width: 120, render: (_, item) => <Space wrap>
+      {item.remoteId ? <TableAction label="Detalle" icon={<EyeOutlined />} onClick={() => onOpen(item.id)} /> : null}
+      {item.remoteId ? <TableAction label="Consultar" icon={<ReloadOutlined />} loading={refreshingId === item.id} onClick={() => onRefresh(item.id)} /> : null}
+      {item.remoteId && canResend && ["PENDING", "REJECTED", "ERROR"].includes(item.status) ? <TableAction label="Reenviar" danger={item.status !== "PENDING"} icon={<RedoOutlined />} loading={resendingId === item.id} onClick={() => onResend(item.id)} /> : null}
     </Space> },
   ];
 

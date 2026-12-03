@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
 import { isBlankNumericCell, isNumericCell } from "../domain/numeric-cell";
+import { productMaterials } from "@/modules/products/domain/product-material";
 
 export const importModules = ["purchases", "inventory", "inventory-formulas", "recipes", "products", "orders"] as const;
 export type ImportModule = (typeof importModules)[number];
@@ -139,7 +140,7 @@ const columnDescriptions: Record<string, string> = {
   nombre: "Nombre descriptivo del ítem o producto.",
   tipo_item: "Clasificación: MATERIA_PRIMA para insumos transformados, COMPONENTE para piezas incorporadas al pedido, INSUMO_ELABORADO para mezclas internas, MERMA para sobrantes y PRODUCTO_TERMINADO para variantes de Productos.",
   material_componente: "Material base opcional del componente (PVC, TR, PU o EVA). En productos terminados es informativo y se mantiene desde Productos.",
-  material: "Material base opcional del producto terminado. Usa PVC, TR, PU o EVA.",
+  material: "Material base opcional del producto terminado. Usa PVC, TR, PU, EVA o RB (caucho).",
   formula_codigo: "Código oficial de la fórmula. Déjalo vacío para crearla; conserva el código del reporte para registrar una nueva versión.",
   nombre_formula: "Nombre reconocible de la mezcla o insumo elaborado.",
   insumo_resultante_codigo: "Código del ítem de tipo INSUMO_ELABORADO que se obtendrá al ejecutar la transformación.",
@@ -531,9 +532,9 @@ export async function createWorkbook(module: ImportModule, data: WorkbookData = 
         const lastRow = Math.max(1001, sheet.rowCount + 100);
         for (let rowNumber = 2; rowNumber <= lastRow; rowNumber += 1) {
           sheet.getCell(rowNumber, index + 1).dataValidation = {
-            type: "list", allowBlank: true, formulae: ['"PVC,TR,PU,EVA"'], showInputMessage: true,
-            promptTitle: "Material", prompt: "Opcional. Selecciona PVC, TR, PU o EVA.",
-            showErrorMessage: true, errorStyle: "stop", errorTitle: "Material no válido", error: "Selecciona PVC, TR, PU o EVA.",
+            type: "list", allowBlank: true, formulae: ['"' + productMaterials.join(",") + '"'], showInputMessage: true,
+            promptTitle: "Material", prompt: "Opcional. Selecciona PVC, TR, PU, EVA o RB (caucho).",
+            showErrorMessage: true, errorStyle: "stop", errorTitle: "Material no válido", error: "Selecciona PVC, TR, PU, EVA o RB.",
           };
         }
       }

@@ -1,6 +1,7 @@
 "use client";
 
-import {
+import { TableAction } from "@/components/common/table-action";
+import { UnlockOutlined,
   AppstoreOutlined, CheckOutlined, DeleteOutlined, DownOutlined, EditOutlined, FileExcelOutlined,
   FilePdfOutlined, PlusOutlined, ReloadOutlined, RocketOutlined, UnorderedListOutlined,
 } from "@ant-design/icons";
@@ -337,12 +338,12 @@ export function ProductionWorkspace({ permissions }: { permissions: string[] }) 
     { title: "Planificado", dataIndex: "plannedQuantity", width: 120, align: "right", render: (value, row) => `${new Decimal(value).toFixed(row.targetType === "INTERMEDIATE" ? 3 : 0)} ${row.targetType === "INTERMEDIATE" ? row.outputItem?.unit.symbol ?? "und." : "pares"}` },
     { title: "Producido", dataIndex: "producedQuantity", width: 120, align: "right", render: (value, row) => `${new Decimal(value).toFixed(row.targetType === "INTERMEDIATE" ? 3 : 0)} ${row.targetType === "INTERMEDIATE" ? row.outputItem?.unit.symbol ?? "und." : "pares"}` },
     { title: "Estado", dataIndex: "status", width: 115, render: (value) => { const [label, color] = statuses[value] ?? [value, "default"]; return <Tag color={color}>{label}</Tag>; } },
-    { title: "Acciones", fixed: "right", width: 430, render: (_, row) => <Space wrap>
-      {row.targetType === "PRODUCT" ? <><Button size="small" icon={<FileExcelOutlined />} href={`/api/v1/production/${row.id}/export?format=xlsx`}>Excel</Button><Button size="small" icon={<FilePdfOutlined />} href={`/api/v1/production/${row.id}/export?format=pdf`}>PDF</Button></> : null}
-      {row.targetType === "PRODUCT" && row.productVariant && permissions.includes("production.create") && !["COMPLETED", "CANCELLED"].includes(row.status) ? <Button size="small" icon={<EditOutlined />} onClick={() => { setEditOrder(row); editForm.setFieldsValue(orderToSheet(row, options.data?.variants ?? [])); }}>Editar</Button> : null}
-      {row.status === "DRAFT" && permissions.includes("production.release") ? <Button size="small" onClick={() => Modal.confirm({ title: `¿Liberar ${row.number}?`, content: "Se validará y reservará el stock de formulaciones y componentes.", okText: "Liberar", onOk: () => transition.mutateAsync({ id: row.id, action: "release" }) })}>Liberar</Button> : null}
-      {row.status === "RELEASED" && permissions.includes("production.start") ? <Button size="small" type="primary" icon={<RocketOutlined />} onClick={() => Modal.confirm({ title: `¿Iniciar ${row.number}?`, content: "Se descontarán del kardex los materiales y componentes reservados.", okText: "Iniciar", onOk: () => transition.mutateAsync({ id: row.id, action: "start" }) })}>Iniciar</Button> : null}
-      {row.status === "IN_PROGRESS" && permissions.includes("production.complete") ? <Button size="small" type="primary" icon={<CheckOutlined />} onClick={() => openCompletion(row)}>Finalizar</Button> : null}
+    { title: "Acciones", fixed: "right", width: 216, render: (_, row) => <Space wrap>
+      {row.targetType === "PRODUCT" ? <><TableAction label="Descargar Excel" icon={<FileExcelOutlined />} href={`/api/v1/production/${row.id}/export?format=xlsx`} /><TableAction label="Descargar PDF" icon={<FilePdfOutlined />} href={`/api/v1/production/${row.id}/export?format=pdf`} /></> : null}
+      {row.targetType === "PRODUCT" && row.productVariant && permissions.includes("production.create") && !["COMPLETED", "CANCELLED"].includes(row.status) ? <TableAction label="Editar" icon={<EditOutlined />} onClick={() => { setEditOrder(row); editForm.setFieldsValue(orderToSheet(row, options.data?.variants ?? [])); }} /> : null}
+      {row.status === "DRAFT" && permissions.includes("production.release") ? <TableAction label="Liberar" icon={<UnlockOutlined />} onClick={() => Modal.confirm({ title: `¿Liberar ${row.number}?`, content: "Se validará y reservará el stock de formulaciones y componentes.", okText: "Liberar", onOk: () => transition.mutateAsync({ id: row.id, action: "release" }) })} /> : null}
+      {row.status === "RELEASED" && permissions.includes("production.start") ? <TableAction label="Iniciar" type="primary" icon={<RocketOutlined />} onClick={() => Modal.confirm({ title: `¿Iniciar ${row.number}?`, content: "Se descontarán del kardex los materiales y componentes reservados.", okText: "Iniciar", onOk: () => transition.mutateAsync({ id: row.id, action: "start" }) })} /> : null}
+      {row.status === "IN_PROGRESS" && permissions.includes("production.complete") ? <TableAction label="Finalizar" type="primary" icon={<CheckOutlined />} onClick={() => openCompletion(row)} /> : null}
     </Space> },
   ];
   const materialColumns: ColumnsType<Material> = [

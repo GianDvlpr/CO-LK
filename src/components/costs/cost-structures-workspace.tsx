@@ -1,5 +1,6 @@
 "use client";
 
+import { TableAction } from "@/components/common/table-action";
 import { CalculatorOutlined, EditOutlined, ReloadOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, Empty, Form, Input, InputNumber, Modal, Select, Space, Tag, Tooltip, Typography } from "antd";
@@ -91,7 +92,7 @@ export function CostStructuresWorkspace({ canManage }: { canManage: boolean }) {
     { title: "Costo del lote", width: 140, align: "right", render: (_, row) => <strong>{money(row.batchCost)}</strong> },
     { title: "Costo unitario", width: 145, align: "right", render: (_, row) => <strong>{money(row.unitCost)}</strong> },
     { title: "Estado", width: 105, render: (_, row) => row.isActive ? <Tag color="green">Activa</Tag> : <Tag>Borrador</Tag> },
-    ...(canManage ? [{ title: "Acciones", width: 110, fixed: "right" as const, render: (_: unknown, row: CostRow) => <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(row)}>Tarifas</Button> }] : []),
+    ...(canManage ? [{ title: "Acciones", width: 96, fixed: "right" as const, render: (_: unknown, row: CostRow) => <TableAction label="Tarifas" icon={<EditOutlined />} onClick={() => openEdit(row)} /> }] : []),
   ];
 
   return <>

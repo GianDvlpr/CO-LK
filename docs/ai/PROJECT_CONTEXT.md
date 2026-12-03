@@ -209,7 +209,7 @@ El sistema ya implementa:
 - catálogos editables, activación/inactivación y consulta DNI/RUC;
 - compras con presentación, IGV, aprobación e ingreso valorizado;
 - almacén, stock inicial controlado, kardex, lotes, mínimos, componentes y proveedor predeterminado opcional; los componentes admiten material descriptivo `PVC`, `TR`, `PU` o `EVA`;
-- productos con matriz, grupos de talla Niño/Juvenil/Dama/Caballero, hasta dos colores, material opcional `PVC`/`TR`/`PU`/`EVA`, SKU, stock por variante e imágenes;
+- productos con matriz, grupos de talla Niño/Juvenil/Dama/Caballero, hasta dos colores, material opcional `PVC`/`TR`/`PU`/`EVA`/`RB`, SKU, stock por variante e imágenes;
 - recetas versionadas con rendimiento manual y cantidades estándar;
 - estructura de costos por receta con materiales, tarifas directas y costo unitario;
 - producción por pedido, talla, color, formulaciones C1/C2, máquina, turnos, componentes, reserva, consumo, merma real al cierre y entrada terminada;

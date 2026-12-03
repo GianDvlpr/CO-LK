@@ -1,5 +1,6 @@
 "use client";
 
+import { TableAction } from "@/components/common/table-action";
 import { CameraOutlined, CheckOutlined, EditOutlined, InboxOutlined, PlusOutlined, ReloadOutlined, SendOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, DatePicker, Empty, Form, Input, InputNumber, Modal, Select, Space, Tag, Tooltip, Typography } from "antd";
@@ -93,11 +94,11 @@ export function OrdersWorkspace({ permissions }: { permissions: string[] }) {
     { title: "Total", width: 130, align: "right", render: (_, row) => `S/ ${row.lines.reduce((sum, line) => sum.add(new Decimal(line.quantity).mul(line.unitPrice)), new Decimal(0)).toFixed(2)}` },
     { title: "Estado", dataIndex: "status", width: 130, render: (value) => { const [label, color] = labels[value] ?? [value, "default"]; return <Tag color={color}>{label}</Tag>; } },
     { title: "Origen", dataIndex: "origin", width: 135, render: (value) => value === "IMAGE_ALREADY_PRODUCED" ? <Tag color="purple">Foto fabricada</Tag> : <Tag>Manual</Tag> },
-    { title: "Acciones", fixed: "right", width: 300, render: (_, row) => <Space wrap>
-      {row.status === "DRAFT" && permissions.includes("orders.update") ? <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(row)}>Editar</Button> : null}
-      {row.status === "DRAFT" && permissions.includes("orders.confirm") ? <Button size="small" icon={<CheckOutlined />} onClick={() => Modal.confirm({ title: `¿Confirmar ${row.number}?`, content: "Se reservará el stock disponible del almacén principal.", okText: "Confirmar", onOk: () => transition.mutateAsync({ id: row.id, action: "confirm" }) })}>Confirmar</Button> : null}
-      {row.status === "CONFIRMED" && permissions.includes("pick_pack.read") ? <Button size="small" icon={<InboxOutlined />} href="/dashboard/pick-pack">Pick & Pack</Button> : null}
-      {row.status === "READY" && permissions.includes("orders.dispatch") ? <Button size="small" type="primary" icon={<SendOutlined />} onClick={() => Modal.confirm({ title: `¿Despachar ${row.number}?`, content: "Se descontarán del kardex las cantidades empacadas en Pick & Pack.", okText: "Despachar", onOk: () => transition.mutateAsync({ id: row.id, action: "dispatch" }) })}>Despachar</Button> : null}
+    { title: "Acciones", fixed: "right", width: 152, render: (_, row) => <Space wrap>
+      {row.status === "DRAFT" && permissions.includes("orders.update") ? <TableAction label="Editar" icon={<EditOutlined />} onClick={() => openEdit(row)} /> : null}
+      {row.status === "DRAFT" && permissions.includes("orders.confirm") ? <TableAction label="Confirmar" icon={<CheckOutlined />} onClick={() => Modal.confirm({ title: `¿Confirmar ${row.number}?`, content: "Se reservará el stock disponible del almacén principal.", okText: "Confirmar", onOk: () => transition.mutateAsync({ id: row.id, action: "confirm" }) })} /> : null}
+      {row.status === "CONFIRMED" && permissions.includes("pick_pack.read") ? <TableAction label="Pick & Pack" icon={<InboxOutlined />} href="/dashboard/pick-pack" /> : null}
+      {row.status === "READY" && permissions.includes("orders.dispatch") ? <TableAction label="Despachar" type="primary" icon={<SendOutlined />} onClick={() => Modal.confirm({ title: `¿Despachar ${row.number}?`, content: "Se descontarán del kardex las cantidades empacadas en Pick & Pack.", okText: "Despachar", onOk: () => transition.mutateAsync({ id: row.id, action: "dispatch" }) })} /> : null}
     </Space> },
   ];
 

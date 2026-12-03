@@ -45,18 +45,18 @@ describe("inventory import warehouse assignment", () => {
 
 describe("productos terminados en el Excel de Almacén", () => {
   const sku = "M001-NEG-C40";
-  function context(existingType?: string) {
+  function context(existingType?: string, existingMaterial = "PVC") {
     const update = vi.fn(async () => ({ id: "item", code: sku }));
     const tx = {
       supplier: { findMany: async () => [] }, currency: { findMany: async () => [] },
       company: { findUniqueOrThrow: async () => ({ igvRate: 18 }) },
       unitOfMeasure: { findUnique: async () => ({ id: "par" }) },
-      inventoryItem: { findUnique: async () => existingType ? { id: "item", type: existingType, code: sku, componentMaterial: "PVC" } : null, update },
+      inventoryItem: { findUnique: async () => existingType ? { id: "item", type: existingType, code: sku, componentMaterial: existingMaterial } : null, update },
     } as unknown as Prisma.TransactionClient;
     return { tx, update };
   }
-  it.each(["PVC", ""])("reimporta el reporte conservando la variante con material '%s'", async (material) => {
-    const { tx, update } = context("FINISHED_PRODUCT");
+  it.each(["PVC", "RB", ""])("reimporta el reporte conservando la variante con material '%s'", async (material) => {
+    const { tx, update } = context("FINISHED_PRODUCT", material || "RB");
     const values: Record<string, string> = { codigo: sku, nombre: "Suela", tipo_item: "PRODUCTO_TERMINADO", unidad_base: "PAR", material_componente: material, stock_minimo: "5" };
     const columns = workbookSpecs.inventory.sheets[0]!.columns;
     const bytes = await createWorkbook("inventory", { "Almacén": [columns.map((key) => values[key] ?? null)] }, { fileKind: "REPORT" });
@@ -72,6 +72,7 @@ describe("productos terminados en el Excel de Almacén", () => {
     ["COMPONENT", "PRODUCTO_TERMINADO", ""],
     ["FINISHED_PRODUCT", "MATERIA_PRIMA", ""],
     ["FINISHED_PRODUCT", "PRODUCTO_TERMINADO", "EVA"],
+    ["COMPONENT", "COMPONENTE", "RB"],
   ])("rechaza el alta, la reclasificación o el cambio de material desde Almacén (%s, %s, %s)", async (previous, next, material) => {
     const { tx, update } = context(previous);
     const values = { codigo: previous ? sku : "", nombre: "Suela", tipo_item: next!, unidad_base: "PAR", material_componente: material! };

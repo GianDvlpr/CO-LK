@@ -9,7 +9,7 @@ import { buildGroupedSizeCode, footwearSizeGroups, groupedSizeSortOrder } from "
 
 const schema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("SIZE"), group: z.enum(footwearSizeGroups), numericValue: z.number().int() }),
-  z.object({ type: z.literal("COLOR"), code: z.string().trim().min(1).max(30), name: z.string().trim().min(1).max(80), hex: z.string().trim().regex(/^#[0-9A-Fa-f]{6}$/).optional() }),
+  z.object({ type: z.literal("COLOR"), code: z.string().trim().min(1).max(30), name: z.string().trim().min(1).max(80), hex: z.preprocess((value) => typeof value === "string" && !value.trim() ? undefined : value, z.string().trim().regex(/^#[0-9A-Fa-f]{6}$/).optional()) }),
 ]);
 
 export async function GET() {

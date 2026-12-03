@@ -45,14 +45,15 @@ describe("tarifas por tipo de cliente", () => {
 describe("tarifas del Excel de productos", () => {
   function setup() {
     const update = vi.fn().mockResolvedValue({ id: "producto" });
+    const updateMany = vi.fn();
     const tx = {
       product: { findUnique: async () => ({ id: "producto", matrixCode: "M001", sizeGroup: "MEN" }), update },
-      inventoryItem: { updateMany: vi.fn() },
+      inventoryItem: { updateMany },
     } as unknown as Prisma.TransactionClient;
     const importar = (...rows: Record<string, string>[]) => applyImport(tx, "products", {
       Productos: rows.map((values, i) => ({ rowNumber: i + 2, values: { producto_codigo: "PR-001", nombre: "Suela", ...values } })),
     }, "empresa", "usuario", "trabajo", "CREATE_UPDATE");
-    return { importar, update };
+    return { importar, update, updateMany };
   }
 
   it("actualiza los precios informados y conserva los vacíos o ausentes", async () => {
@@ -62,6 +63,17 @@ describe("tarifas del Excel de productos", () => {
     expect(data.wholesalePrice).toBe("0");
     expect(data).not.toHaveProperty("retailPrice");
     expect(data).not.toHaveProperty("semiWholesalePrice");
+  });
+
+  it("guarda el caucho importado y lo sincroniza con el inventario terminado", async () => {
+    const { importar, update, updateMany } = setup();
+    await importar({ material: "rb" });
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ material: "RB" }),
+    }));
+    expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      data: { componentMaterial: "RB" },
+    }));
   });
 
   it("señala la fila y la tarifa cuando dos tallas declaran precios distintos", async () => {

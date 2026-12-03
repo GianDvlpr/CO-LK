@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { productPriceFields } from "@/modules/products/application/price-schema";
+import { productMaterials } from "@/modules/products/domain/product-material";
 import { z } from "zod";
 import { destroyInventoryImage, destroyProductImage } from "@/lib/cloudinary/server";
 import { prisma } from "@/lib/database/prisma";
@@ -22,7 +23,7 @@ const schema = z.object({
   matrixCode: z.string().trim().min(1).max(50),
   name: z.string().trim().min(1).max(150),
   description: z.string().trim().max(500).optional(),
-  material: z.enum(["PVC", "TR", "PU", "EVA"]).nullable().optional(),
+  material: z.enum(productMaterials).nullable().optional(),
   sizeGroup: z.enum([...footwearSizeGroups, "STANDARD"]),
   active: z.boolean(),
 });

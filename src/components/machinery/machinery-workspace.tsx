@@ -1,5 +1,6 @@
 "use client";
 
+import { TableAction } from "@/components/common/table-action";
 import {
   AppstoreOutlined,
   BarsOutlined,
@@ -162,11 +163,11 @@ export function MachineryWorkspace({ permissions }: { permissions: string[] }) {
     { title: "Estado", dataIndex: "status", width: 150, render: (value) => { const [label, color] = statuses[value] ?? [value, "default"]; return <Tag color={color}>{label}</Tag>; } },
     { title: "Próximo mantenimiento", width: 180, render: (_, row) => { const due = nextMaintenance(row); return due ? <Tag color={dayjs(due).isBefore(dayjs(), "day") ? "red" : "blue"}>{dayjs(due).format("DD/MM/YYYY")}</Tag> : "Sin programar"; } },
     { title: "Órdenes", width: 90, align: "right", render: (_, row) => row._count.productionOrders },
-    { title: "Acciones", fixed: "right", width: 300, render: (_, row) => <Space wrap>
-      {permissions.includes("machinery.create") ? <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(row)}>Editar</Button> : null}
-      {permissions.includes("machinery.maintenance") ? <Button size="small" icon={<ToolOutlined />} onClick={() => openMaintenance(row)}>Mantenimiento</Button> : null}
-      <Button size="small" icon={<SettingOutlined />} onClick={() => setParameterMachine(row)}>Parámetros</Button>
-      <Button size="small" icon={<HistoryOutlined />} onClick={() => setHistoryMachine(row)}>Historial</Button>
+    { title: "Acciones", fixed: "right", width: 152, render: (_, row) => <Space wrap>
+      {permissions.includes("machinery.create") ? <TableAction label="Editar" icon={<EditOutlined />} onClick={() => openEdit(row)} /> : null}
+      {permissions.includes("machinery.maintenance") ? <TableAction label="Mantenimiento" icon={<ToolOutlined />} onClick={() => openMaintenance(row)} /> : null}
+      <TableAction label="Parámetros" icon={<SettingOutlined />} onClick={() => setParameterMachine(row)} />
+      <TableAction label="Historial" icon={<HistoryOutlined />} onClick={() => setHistoryMachine(row)} />
     </Space> },
   ];
   const historyColumns: ColumnsType<Maintenance> = [

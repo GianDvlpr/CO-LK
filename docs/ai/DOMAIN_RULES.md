@@ -93,7 +93,7 @@ Tipos de ítem:
 - `INTERMEDIATE`: insumo elaborado internamente.
 - `WASTE`: merma o sobrante físico recuperable, medible, almacenado y potencialmente reutilizable.
 - `FINISHED_PRODUCT`: existencia creada desde una variante de Productos.
-- Un producto terminado puede registrar opcionalmente un material base (`PVC`, `TR`, `PU` o `EVA`). El material pertenece al producto y se replica en todas sus variantes de inventario.
+- Un producto terminado puede registrar opcionalmente un material base (`PVC`, `TR`, `PU`, `EVA` o caucho `RB`). El material pertenece al producto y se replica en todas sus variantes de inventario.
 
 Referencias de abastecimiento:
 

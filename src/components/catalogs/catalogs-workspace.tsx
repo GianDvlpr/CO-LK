@@ -1,5 +1,6 @@
 "use client";
 
+import { TableAction } from "@/components/common/table-action";
 import { CheckCircleOutlined, CloudSyncOutlined, DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined, StopOutlined, TagsOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, Checkbox, Empty, Form, Input, InputNumber, Modal, Select, Space, Tabs, Tag, Tooltip } from "antd";
@@ -95,7 +96,7 @@ const statusColumn: ColumnType<Common> = {
 
 const commonColumns: ColumnsType<Common> = [codeColumn, nameColumn];
 const contactColumns: ColumnsType<Common> = [...commonColumns, documentColumn, statusColumn];
-const customerActionsWidth = 330;
+const customerActionsWidth = 136;
 const customerColumns: ColumnsType<Common> = [
   { ...codeColumn, width: 115 },
   // El nombre ocupa el espacio restante y puede envolver razones sociales largas.
@@ -226,16 +227,11 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
     const scrollWidth = isCustomer ? 710 + (canManage ? customerActionsWidth : 0) : type === "SUPPLIER" ? 900 : 720;
     const actionColumns: ColumnsType<Common> = canManage ? [{
       title: "Acciones",
-      width: isCustomer ? customerActionsWidth : type === "SUPPLIER" ? 230 : type === "WAREHOUSE" ? 340 : 100,
+      width: isCustomer ? customerActionsWidth : type === "UNIT" || type === "CURRENCY" ? 96 : 136,
       render: (_: unknown, row: Common) => <Space wrap size={isCustomer ? 4 : "small"}>
-        <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(row)}>Editar</Button>
-        {type === "CUSTOMER" ? <Button size="small" icon={<TagsOutlined />} onClick={() => { setBrandCustomer(row as Contact); setNewBrand(""); setEditingBrand(undefined); }}>Logos / marcas</Button> : null}
-        {type === "SUPPLIER" || type === "CUSTOMER" || type === "WAREHOUSE" ? <Button
-          size="small"
-          danger={row.active !== false}
-          icon={row.active === false ? <CheckCircleOutlined /> : <StopOutlined />}
-          loading={changeStatus.isPending}
-          onClick={() => {
+        <TableAction label="Editar" icon={<EditOutlined />} onClick={() => openEdit(row)} />
+        {type === "CUSTOMER" ? <TableAction label="Logos / marcas" icon={<TagsOutlined />} onClick={() => { setBrandCustomer(row as Contact); setNewBrand(""); setEditingBrand(undefined); }} /> : null}
+        {type === "SUPPLIER" || type === "CUSTOMER" || type === "WAREHOUSE" ? <TableAction label={row.active === false ? "Reactivar" : type === "WAREHOUSE" ? "Desactivar" : "Inactivar"} danger={row.active !== false} icon={row.active === false ? <CheckCircleOutlined /> : <StopOutlined />} loading={changeStatus.isPending} onClick={() => {
             const nextActive = row.active === false;
             const content = type === "WAREHOUSE"
               ? nextActive
@@ -250,9 +246,8 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
               okButtonProps: { danger: !nextActive },
               onOk: () => changeStatus.mutateAsync({ type, id: row.id, nextActive }),
             });
-          }}
-        >{row.active === false ? "Reactivar" : type === "WAREHOUSE" ? "Desactivar" : "Inactivar"}</Button> : null}
-        {type === "WAREHOUSE" ? <Button size="small" danger icon={<DeleteOutlined />} loading={deleteWarehouse.isPending} onClick={() => Modal.confirm({ title: `¿Eliminar ${row.name}?`, content: "Solo se elimina si nunca tuvo movimientos, stock ni documentos asociados.", okText: "Eliminar", cancelText: "Cancelar", okButtonProps: { danger: true }, onOk: () => deleteWarehouse.mutateAsync(row.id) })}>Eliminar</Button> : null}
+          }} /> : null}
+        {type === "WAREHOUSE" ? <TableAction label="Eliminar" danger icon={<DeleteOutlined />} loading={deleteWarehouse.isPending} onClick={() => Modal.confirm({ title: `¿Eliminar ${row.name}?`, content: "Solo se elimina si nunca tuvo movimientos, stock ni documentos asociados.", okText: "Eliminar", cancelText: "Cancelar", okButtonProps: { danger: true }, onOk: () => deleteWarehouse.mutateAsync(row.id) })} /> : null}
       </Space>,
     }] : [];
     return <Table
@@ -363,11 +358,11 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
           },
           {
             title: "Acciones",
-            width: 280,
+            width: 120,
             render: (_: unknown, brand: CustomerBrand) => <Space wrap>
-              <Button size="small" icon={<EditOutlined />} onClick={() => setEditingBrand({ id: brand.id, name: brand.name })}>Editar</Button>
-              <Button size="small" loading={updateBrand.isPending} onClick={() => updateBrand.mutate({ customerId: brandCustomer!.id, brandId: brand.id, active: !brand.active })}>{brand.active ? "Desactivar" : "Reactivar"}</Button>
-              <Button size="small" danger loading={deleteBrand.isPending} onClick={() => Modal.confirm({ title: "¿Eliminar logo/marca?", content: `Se eliminará "${brand.name}". Si ya se usó en órdenes de producción, desactívalo en su lugar.`, okText: "Eliminar", cancelText: "Cancelar", okButtonProps: { danger: true }, onOk: () => deleteBrand.mutateAsync({ customerId: brandCustomer!.id, brandId: brand.id }) })}>Eliminar</Button>
+              <TableAction label="Editar" icon={<EditOutlined />} onClick={() => setEditingBrand({ id: brand.id, name: brand.name })} />
+              <TableAction label={brand.active ? "Desactivar" : "Reactivar"} icon={brand.active ? <StopOutlined /> : <CheckCircleOutlined />} loading={updateBrand.isPending} onClick={() => updateBrand.mutate({ customerId: brandCustomer!.id, brandId: brand.id, active: !brand.active })} />
+              <TableAction label="Eliminar" icon={<DeleteOutlined />} danger loading={deleteBrand.isPending} onClick={() => Modal.confirm({ title: "¿Eliminar logo/marca?", content: `Se eliminará "${brand.name}". Si ya se usó en órdenes de producción, desactívalo en su lugar.`, okText: "Eliminar", cancelText: "Cancelar", okButtonProps: { danger: true }, onOk: () => deleteBrand.mutateAsync({ customerId: brandCustomer!.id, brandId: brand.id }) })} />
             </Space>,
           },
         ]}

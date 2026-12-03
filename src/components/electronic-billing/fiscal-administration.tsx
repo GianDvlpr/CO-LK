@@ -1,5 +1,6 @@
 "use client";
 
+import { TableAction } from "@/components/common/table-action";
 import { DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, Checkbox, Form, Input, InputNumber, Modal, Select, Space, Table, Tag, Tabs } from "antd";
@@ -46,7 +47,7 @@ export function FiscalAdministration() {
           { title: "Correlativo", dataIndex: "correlativo", align: "right" }, { title: "Siguiente", dataIndex: "siguiente_numero" },
           { title: "Sucursal", render: (_, item) => item.sucursal ? `${item.sucursal.cod_local} · ${item.sucursal.nombre}` : "Sin asignar" },
           { title: "Estado", dataIndex: "activo", render: (value) => value ? <Tag color="green">Activa</Tag> : <Tag>Inactiva</Tag> },
-          { title: "Acciones", render: (_, item) => <Space><Button size="small" icon={<EditOutlined />} onClick={() => openSeries(item)}>Editar</Button>{item.activo ? <Button size="small" danger icon={<DeleteOutlined />} onClick={() => Modal.confirm({ title: `¿Desactivar ${item.serie}?`, okText: "Desactivar", okButtonProps: { danger: true }, cancelText: "Cancelar", onOk: () => mutate.mutateAsync({ entity: "series", action: "delete", id: item.id }) })}>Desactivar</Button> : null}</Space> },
+          { title: "Acciones", render: (_, item) => <Space><TableAction label="Editar" icon={<EditOutlined />} onClick={() => openSeries(item)} />{item.activo ? <TableAction label="Desactivar" danger icon={<DeleteOutlined />} onClick={() => Modal.confirm({ title: `¿Desactivar ${item.serie}?`, okText: "Desactivar", okButtonProps: { danger: true }, cancelText: "Cancelar", onOk: () => mutate.mutateAsync({ entity: "series", action: "delete", id: item.id }) })} /> : null}</Space> },
         ]} />
       </> },
       { key: "branches", label: "Sucursales", children: <>
@@ -54,7 +55,7 @@ export function FiscalAdministration() {
         <Table<Branch> rowKey="id" size="small" loading={administration.isLoading} dataSource={branches} scroll={{ x: 900 }} columns={[
           { title: "Código", dataIndex: "cod_local" }, { title: "Nombre", dataIndex: "nombre" }, { title: "Dirección", dataIndex: "direccion" }, { title: "Ubigeo", dataIndex: "ubigeo" },
           { title: "Series", dataIndex: "total_series", align: "right" }, { title: "Tipo", render: (_, item) => item.es_principal ? <Tag color="gold">Principal</Tag> : item.activo ? <Tag color="green">Activa</Tag> : <Tag>Inactiva</Tag> },
-          { title: "Acciones", render: (_, item) => <Space><Button size="small" icon={<EditOutlined />} onClick={() => openBranch(item)}>Editar</Button>{!item.es_principal && item.total_series === 0 ? <Button size="small" danger icon={<DeleteOutlined />} onClick={() => Modal.confirm({ title: `¿Eliminar ${item.nombre}?`, okText: "Eliminar", okButtonProps: { danger: true }, cancelText: "Cancelar", onOk: () => mutate.mutateAsync({ entity: "branches", action: "delete", id: item.id }) })}>Eliminar</Button> : null}</Space> },
+          { title: "Acciones", render: (_, item) => <Space><TableAction label="Editar" icon={<EditOutlined />} onClick={() => openBranch(item)} />{!item.es_principal && item.total_series === 0 ? <TableAction label="Eliminar" danger icon={<DeleteOutlined />} onClick={() => Modal.confirm({ title: `¿Eliminar ${item.nombre}?`, okText: "Eliminar", okButtonProps: { danger: true }, cancelText: "Cancelar", onOk: () => mutate.mutateAsync({ entity: "branches", action: "delete", id: item.id }) })} /> : null}</Space> },
         ]} />
       </> },
     ]} />

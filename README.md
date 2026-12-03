@@ -17,7 +17,7 @@ El repositorio contiene un MVP funcional conectado a Neon:
 - Consulta DNI/RUC mediante la API SUNAT integrada, con el proveedor anterior como respaldo cuando corresponde.
 - Roles iniciales `SUPERADMIN` y `ADMIN`, acceso exclusivamente por nombre de usuario, sesiones administrables y cambio obligatorio de contraseña temporal.
 - Flujo operativo de Compras, Almacén, Productos, Recetas, Producción, Pedidos, ventas y Pick & Pack con kardex valorizado.
-- Componentes y productos terminados con material opcional `PVC`, `TR`, `PU` o `EVA`; productos con tallas agrupadas y stock en pares.
+- Componentes y productos terminados con material opcional `PVC`, `TR`, `PU` o `EVA`. Los productos terminados también admiten caucho (`RB)), tallas agrupadas y stock en pares.
 - Pedidos desde foto manuscrita de producción ya fabricada, con revisión humana antes de crear pedido, despacho administrativo y venta en borrador.
 - Asistente IA flotante para consultas comerciales y documentación funcional con fuentes.
 - Maquinaria, mantenimientos, calendario, Kanban, notificaciones y analítica.

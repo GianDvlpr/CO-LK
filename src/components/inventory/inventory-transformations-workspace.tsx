@@ -1,5 +1,6 @@
 "use client";
 
+import { TableAction } from "@/components/common/table-action";
 import { CheckCircleOutlined, EditOutlined, MinusCircleOutlined, PlayCircleOutlined, PlusOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, Empty, Form, Input, InputNumber, Modal, Select, Space, Tabs, Tag } from "antd";
@@ -53,7 +54,7 @@ export function InventoryTransformationsWorkspace({ permissions, canManage }: { 
     { title: "Versión", width: 90, render: (_, row) => row.versions[0]?.version ?? "—" },
     { title: "Rendimiento", width: 130, render: (_, row) => row.versions[0] ? `${row.versions[0].yieldQuantity} ${row.outputItem.unit.symbol}` : "—" },
     { title: "Componentes", width: 360, render: (_, row) => <Space wrap>{row.versions[0]?.ingredients.map((ingredient) => <Tag key={ingredient.id}>{ingredient.item.code}: {ingredient.quantity} {ingredient.item.unit.symbol}</Tag>)}</Space> },
-    ...(canManage ? [{ title: "Acciones", width: 120, render: (_: unknown, row: Formula) => <Button size="small" icon={<EditOutlined />} onClick={() => { const version = row.versions[0]; formulaForm.setFieldsValue({ code: row.code, name: row.name, outputItemId: row.outputItem.id, yieldQuantity: Number(version?.yieldQuantity ?? 1), notes: version?.notes ?? undefined, ingredients: version?.ingredients.map((ingredient) => ({ itemId: ingredient.item.id, quantity: Number(ingredient.quantity) })) ?? [] }); setFormulaOpen(true); }}>Nueva versión</Button> }] : []),
+    ...(canManage ? [{ title: "Acciones", width: 96, render: (_: unknown, row: Formula) => <TableAction label="Nueva versión" icon={<EditOutlined />} onClick={() => { const version = row.versions[0]; formulaForm.setFieldsValue({ code: row.code, name: row.name, outputItemId: row.outputItem.id, yieldQuantity: Number(version?.yieldQuantity ?? 1), notes: version?.notes ?? undefined, ingredients: version?.ingredients.map((ingredient) => ({ itemId: ingredient.item.id, quantity: Number(ingredient.quantity) })) ?? [] }); setFormulaOpen(true); }} /> }] : []),
   ];
   const statusLabel: Record<string, { label: string; color: string }> = { DRAFT: { label: "Borrador", color: "default" }, IN_PROGRESS: { label: "En curso", color: "processing" }, COMPLETED: { label: "Finalizada", color: "success" }, CANCELLED: { label: "Cancelada", color: "error" } };
   const transformationColumns: ColumnsType<Transformation> = [
@@ -65,7 +66,7 @@ export function InventoryTransformationsWorkspace({ permissions, canManage }: { 
     { title: "Obtenido", width: 110, align: "right", render: (_, row) => row.status === "COMPLETED" ? row.actualOutputQuantity : "—" },
     { title: "Merma", width: 100, align: "right", render: (_, row) => row.status === "COMPLETED" ? row.actualWasteQuantity : "—" },
     { title: "Estado", width: 115, render: (_, row) => <Tag color={statusLabel[row.status]?.color}>{statusLabel[row.status]?.label ?? row.status}</Tag> },
-    ...(canManage ? [{ title: "Acciones", width: 150, render: (_: unknown, row: Transformation) => row.status === "DRAFT" ? <Button size="small" type="primary" icon={<PlayCircleOutlined />} loading={startOrder.isPending} onClick={() => Modal.confirm({ title: "Iniciar transformación", content: "Se descontarán los componentes del stock y se registrará el kardex.", okText: "Iniciar", onOk: () => startOrder.mutateAsync(row.id) })}>Iniciar</Button> : row.status === "IN_PROGRESS" ? <Button size="small" type="primary" icon={<CheckCircleOutlined />} onClick={() => { setCompleting(row); completionForm.setFieldsValue({ actualOutputQuantity: Number(row.plannedOutputQuantity), actualWasteQuantity: 0 }); }}>Finalizar</Button> : null }] : []),
+    ...(canManage ? [{ title: "Acciones", width: 96, render: (_: unknown, row: Transformation) => row.status === "DRAFT" ? <TableAction label="Iniciar" type="primary" icon={<PlayCircleOutlined />} loading={startOrder.isPending} onClick={() => Modal.confirm({ title: "Iniciar transformación", content: "Se descontarán los componentes del stock y se registrará el kardex.", okText: "Iniciar", onOk: () => startOrder.mutateAsync(row.id) })} /> : row.status === "IN_PROGRESS" ? <TableAction label="Finalizar" type="primary" icon={<CheckCircleOutlined />} onClick={() => { setCompleting(row); completionForm.setFieldsValue({ actualOutputQuantity: Number(row.plannedOutputQuantity), actualWasteQuantity: 0 }); }} /> : null }] : []),
   ];
   return <Card className="section-card" title="Elaboración de insumos">
     <Tabs items={[

@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { productPriceFields } from "@/modules/products/application/price-schema";
+import { productMaterials } from "@/modules/products/domain/product-material";
 import { z } from "zod";
 import { prisma } from "@/lib/database/prisma";
 import { apiError, apiSuccess } from "@/lib/http/api-response";
@@ -13,7 +14,7 @@ import { footwearSizeGroups } from "@/modules/products/domain/size-groups";
 const createSchema = z.object({
   ...productPriceFields,
   matrixCode: z.string().trim().min(1).max(50), name: z.string().trim().min(1).max(150), description: z.string().trim().max(500).optional(),
-  material: z.enum(["PVC", "TR", "PU", "EVA"]).nullable().optional(),
+  material: z.enum(productMaterials).nullable().optional(),
   sizeGroup: z.enum(footwearSizeGroups),
   unitId: z.uuid(), minimumStock: z.union([z.string(), z.number()]).default(0),
   variants: z.array(z.object({ sizeId: z.uuid(), colorId: z.uuid(), secondaryColorId: z.uuid().optional() })).min(1),
