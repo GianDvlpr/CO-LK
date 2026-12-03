@@ -19,6 +19,54 @@ export const orderImageExtractionSchema = z.object({
 
 export type ExtractedOrderImage = z.infer<typeof orderImageExtractionSchema>;
 
+export type RegisteredMatrixMatch = {
+  status: "MATCHED" | "AMBIGUOUS" | "NOT_FOUND";
+  matrixCode: string | null;
+  candidates: string[];
+  matchedBy: "EXACT" | "NUMERIC" | null;
+};
+
+function normalizeMatrixCode(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "");
+}
+
+function matrixNumericPart(value: string) {
+  return normalizeMatrixCode(value).replace(/\D/g, "");
+}
+
+export function matchRegisteredMatrixCodes(
+  readCodes: Array<string | null | undefined>,
+  registeredCodes: string[],
+): RegisteredMatrixMatch {
+  const catalog = [...new Set(registeredCodes.map((code) => code.trim()).filter(Boolean))];
+  const normalizedReads = [...new Set(readCodes.map((code) => normalizeMatrixCode(code ?? "")).filter(Boolean))];
+  if (!normalizedReads.length || !catalog.length) {
+    return { status: "NOT_FOUND", matrixCode: null, candidates: [], matchedBy: null };
+  }
+
+  const exactCandidates = catalog.filter((code) => normalizedReads.includes(normalizeMatrixCode(code)));
+  if (exactCandidates.length === 1) {
+    return { status: "MATCHED", matrixCode: exactCandidates[0], candidates: exactCandidates, matchedBy: "EXACT" };
+  }
+  if (exactCandidates.length > 1) {
+    return { status: "AMBIGUOUS", matrixCode: null, candidates: exactCandidates, matchedBy: null };
+  }
+
+  const numericReads = [...new Set(normalizedReads.map(matrixNumericPart).filter(Boolean))];
+  const numericCandidates = catalog.filter((code) => numericReads.includes(matrixNumericPart(code)));
+  if (numericCandidates.length === 1) {
+    return { status: "MATCHED", matrixCode: numericCandidates[0], candidates: numericCandidates, matchedBy: "NUMERIC" };
+  }
+  if (numericCandidates.length > 1) {
+    return { status: "AMBIGUOUS", matrixCode: null, candidates: numericCandidates, matchedBy: null };
+  }
+  return { status: "NOT_FOUND", matrixCode: null, candidates: [], matchedBy: null };
+}
+
 export type RegisteredCustomer = { id: string; code: string; name: string };
 export type RegisteredCustomerMatch = {
   status: "MATCHED" | "AMBIGUOUS" | "NOT_FOUND";

@@ -1,6 +1,6 @@
 # Reglas vigentes del negocio
 
-Actualizado: 02/12/2026.
+Actualizado: 03/12/2026.
 
 Este documento resume el comportamiento que no debe cambiarse accidentalmente. Ante duda, confirmar la implementación en el esquema, los servicios y las pruebas.
 
@@ -264,6 +264,7 @@ DRAFT → CONFIRMED → IN_PRODUCTION/READY → DISPATCHED
 - El flujo excepcional **Desde foto fabricada** recibe una imagen manuscrita y usa OpenAI/ChatGPT o Anthropic/Claude para proponer cliente, fecha, material, código del producto o matriz, referencia de producción y cantidades por talla. Cerco y unicolor/bicolor se extraen solo cuando aparecen; su ausencia no debe inventarse ni bloquear el registro.
 - Las tallas agrupadas, por ejemplo `42.43` o `42-43`, se conservan literalmente. La IA no reparte una cantidad total entre tallas sin evidencia escrita; el usuario resuelve la coincidencia contra el catálogo.
 - En la lectura desde foto, el código del producto o matriz determina primero el grupo. Un número como 40 se contrasta después contra la variante D40 o C40 de ese producto; si falta el código y existen ambas posibilidades, la coincidencia permanece ambigua y requiere selección manual.
+- Después de la lectura de la foto, LKINNOVA contrasta el código manuscrito con las matrices activas sin enviar el catálogo completo al proveedor de IA. Cuando una letra se confunde, por ejemplo `Y` con `V`, la secuencia numérica tiene prioridad: si identifica una única matriz se usa su código registrado exacto; si varias matrices comparten los mismos números, la selección permanece ambigua y requiere revisión manual.
 - Antes de analizar la foto nueva, LKINNOVA intenta descargar desde la API privada del Ubuntu una referencia visual aislada por RUC y autenticada con las credenciales de facturación. Verifica tipo, tamaño, firma y SHA-256; si falla, continúa solo con las reglas textuales y avisa al usuario.
 - La referencia y su lectura validada se envían al proveedor como ejemplo visual dentro de la misma solicitud. Sus valores nunca deben copiarse al pedido nuevo.
 - Al confirmar un pedido manual o detectado desde foto se puede elegir `Sin marca` o una marca activa del cliente seleccionado. La marca queda persistida en el pedido y se valida en servidor contra ese cliente.

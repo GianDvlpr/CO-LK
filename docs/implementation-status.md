@@ -1,6 +1,6 @@
 # Estado de implementación
 
-Actualizado: 02/12/2026.
+Actualizado: 03/12/2026.
 
 ## Completado
 
@@ -82,6 +82,7 @@ Actualizado: 02/12/2026.
 - Documento de orden de producción en Excel y PDF A5, con un formato A5 en blanco descargable para llenar a mano.
 - Módulo operativo de Pedidos con cliente, marca opcional y, por cada línea, variante SKU, cerco/vira e insertos opcionales, cantidades, precios e importes.
 - Pedidos admite el flujo **Desde foto fabricada**: ChatGPT o Claude extraen cliente, fecha, material, código de producto o matriz, referencia OP y cantidades manuscritas por talla; cerco y unicolor/bicolor son opcionales. El nombre leído se contrasta con clientes activos y solo se autoselecciona ante una coincidencia suficientemente clara; de lo contrario exige revisión manual. La forma de pago inicia en Crédito, no se solicitan observaciones libres y el tipo de cambio solo aparece para USD. El usuario corrige coincidencias y precios antes de crear de forma atómica el pedido despachado, el despacho administrativo y la venta en borrador. La imagen y la decisión quedan auditadas, no se toca stock y la emisión SUNAT continúa siendo manual.
+- Después de la lectura, el servidor contrasta los códigos manuscritos del flujo **Desde foto fabricada** con las matrices activas, sin enviar el catálogo completo a la IA. La secuencia numérica corrige confusiones de letra como `V0034` frente a `Y0034` cuando existe una única matriz posible; coincidencias numéricas múltiples permanecen ambiguas para revisión humana.
 - El reconocimiento puede usar una referencia visual privada alojada en el Ubuntu: la API la entrega por RUC mediante autenticación `X-Api-Key`/`X-Api-Secret`, y LKINNOVA valida integridad antes de enviarla como ejemplo a ChatGPT o Claude. Una caída del repositorio no bloquea el análisis y se informa en la revisión.
 - Módulo de Cotizaciones con correlativo COT, cliente, moneda y tipo de cambio, vigencia, descuento, IGV, condiciones comerciales, estados, PDF A4 y conversión única a Pedido en borrador sin afectar stock previamente.
 - Módulo de Ventas con correlativo VTA, consolidación de pedidos despachados del mismo cliente, cantidades reales de Pick & Pack, documento comercial interno, emisión, PDF A4, pagos parciales, saldo y anulación controlada sin duplicar movimientos de stock; integra emisión electrónica individual y masiva mediante la API SUNAT.

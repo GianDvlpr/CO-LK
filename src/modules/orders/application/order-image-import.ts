@@ -9,7 +9,7 @@ import { readServerEnv } from "@/lib/env/server";
 import { readAiProviderConfig } from "@/modules/ai-chat/infrastructure/config";
 import { ElectronicBillingClient } from "@/modules/electronic-billing/infrastructure/client";
 import { readElectronicBillingConfig } from "@/modules/electronic-billing/infrastructure/config";
-import { matchRegisteredCustomer, orderImageExtractionSchema, parseOrderImageExtractionText, type ExtractedOrderImage } from "@/modules/orders/domain/order-image-extraction";
+import { matchRegisteredCustomer, matchRegisteredMatrixCodes, orderImageExtractionSchema, parseOrderImageExtractionText, type ExtractedOrderImage } from "@/modules/orders/domain/order-image-extraction";
 import { sizeGroupLabel } from "@/modules/products/domain/size-groups";
 
 export type OrderImageProvider = "openai" | "anthropic";
@@ -27,7 +27,7 @@ type VisualReference = { bytes: Uint8Array; mimeType: "image/jpeg" | "image/png"
 
 const extractionPrompt = `Analiza esta foto manuscrita de un pedido de suelas ya fabricadas. Las anotaciones rojas explicativas pueden aparecer en ejemplos, pero no forman parte del pedido y deben ignorarse. Devuelve exclusivamente JSON válido, sin Markdown, con esta estructura:
 {"date":"YYYY-MM-DD o null","customerName":"cliente manuscrito o null","productionReference":"referencia OP u otra o null","rows":[{"productCode":"código escrito junto al signo = o null","internalProductCode":"segundo código interno/matriz, sólo si es distinto y visible, o null","material":"descripción completa del material, color, marca y acabado o null","hasFence":true|false|null,"colorMode":"UNICOLOR"|"BICOLOR"|null,"primaryColor":"texto o código o null","secondaryColor":"texto o código o null","sizes":[{"size":"talla escrita literalmente","quantity":numero}]}],"warnings":["dudas de lectura"]}.
-  La fecha normalmente está escrita como DD-MM-YYYY. El nombre del cliente y la fecha suelen estar en la cabecera. Debajo aparece el material y luego un código seguido de '='; sobre una línea están las tallas y debajo sus cantidades. Si el material dice claramente negro, marrón u otro color, copia ese dato también en primaryColor. Conserva literalmente tallas agrupadas como 42.43 o 42-43: no repartas una cantidad entre tallas si la hoja no muestra el reparto. Si la hoja solo dice 40, devuelve 40 y no inventes D40 o C40; el sistema determinará Dama o Caballero mediante el producto registrado. No inventes texto ilegible. C2, dos colores o la palabra bicolor significan BICOLOR; si no se indica, usa null, no UNICOLOR. Si no se menciona cerco, usa null. Las cantidades representan pares ya fabricados.`;
+  La fecha normalmente está escrita como DD-MM-YYYY. El nombre del cliente y la fecha suelen estar en la cabecera. Debajo aparece el material y luego un código seguido de '='; sobre una línea están las tallas y debajo sus cantidades. Si el material dice claramente negro, marrón u otro color, copia ese dato también en primaryColor. Conserva literalmente tallas agrupadas como 42.43 o 42-43: no repartas una cantidad entre tallas si la hoja no muestra el reparto. Si la hoja solo dice 40, devuelve 40 y no inventes D40 o C40; el sistema determinará Dama o Caballero mediante el producto registrado. Lee los códigos tal como aparecen, conserva todos sus dígitos y ceros y no los completes ni reordenes para forzar una interpretación. Si una letra o un número no es claro, conserva la mejor lectura visible y agrega una advertencia. C2, dos colores o la palabra bicolor significan BICOLOR; si no se indica, usa null, no UNICOLOR. Si no se menciona cerco, usa null. Las cantidades representan pares ya fabricados.`;
 
 function asObject(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
@@ -166,6 +166,7 @@ export async function previewOrderImage(database: PrismaClient, input: { company
   ]);
   const visualReference = await loadVisualReference(company?.taxId ?? null);
   const extracted = await readImageWithAi(input.provider, input.bytes, input.mimeType, visualReference.reference);
+  const matrixCodes = [...new Set(variants.map((variant) => variant.product.matrixCode))].sort((left, right) => left.localeCompare(right, "es", { numeric: true }));
   const variantOptions = variants.map((variant) => ({
     id: variant.id,
     label: `${variant.sku} · ${variant.product.name} · ${sizeGroupLabel(variant.product.sizeGroup)} ${variant.size.name} · ${variant.color.name}${variant.secondaryColor ? ` / ${variant.secondaryColor.name}` : ""}`,
@@ -173,12 +174,16 @@ export async function previewOrderImage(database: PrismaClient, input: { company
   const lines = extracted.rows.flatMap((row, rowIndex) => row.sizes.map((size, sizeIndex) => {
     const productCode = normalize(row.productCode);
     const internal = normalize(row.internalProductCode);
+    const matrixMatch = matchRegisteredMatrixCodes([row.internalProductCode, row.productCode], matrixCodes);
+    const matrixCandidates = new Set(matrixMatch.candidates.map(normalize));
     const primary = normalize(row.primaryColor);
     const secondary = normalize(row.secondaryColor);
     const requestedSize = normalize(size.size);
     const candidates = variants.filter((variant) => {
-      if (productCode && ![normalize(variant.product.code), normalize(variant.product.matrixCode)].includes(productCode)) return false;
-      if (internal && normalize(variant.product.matrixCode) !== internal) return false;
+      const matrixCode = normalize(variant.product.matrixCode);
+      if (matrixCandidates.size && !matrixCandidates.has(matrixCode)) return false;
+      if (!matrixCandidates.size && productCode && ![normalize(variant.product.code), matrixCode].includes(productCode)) return false;
+      if (!matrixCandidates.size && internal && matrixCode !== internal) return false;
       if (requestedSize && ![normalize(variant.size.code), normalize(variant.size.name)].includes(requestedSize)) return false;
       if (row.colorMode === "UNICOLOR" && variant.secondaryColorId) return false;
       if (row.colorMode === "BICOLOR" && !variant.secondaryColorId) return false;
@@ -191,7 +196,7 @@ export async function previewOrderImage(database: PrismaClient, input: { company
       key: `${rowIndex}-${sizeIndex}`,
       rowIndex,
       productCode: row.productCode,
-      internalProductCode: row.internalProductCode,
+      internalProductCode: matrixMatch.matrixCode ?? row.internalProductCode,
       material: row.material,
       hasFence: row.hasFence,
       colorMode: row.colorMode,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchRegisteredCustomer, orderImageExtractionSchema, parseOrderImageExtractionText } from "@/modules/orders/domain/order-image-extraction";
+import { matchRegisteredCustomer, matchRegisteredMatrixCodes, orderImageExtractionSchema, parseOrderImageExtractionText } from "@/modules/orders/domain/order-image-extraction";
 
 describe("lectura estructurada de una hoja de producción", () => {
   it("acepta cliente, fecha, material, código, referencia y cantidades por talla", () => {
@@ -57,5 +57,30 @@ describe("lectura estructurada de una hoja de producción", () => {
 
     expect(match.status).toBe("NOT_FOUND");
     expect(match.suggestedCustomerId).toBeNull();
+  });
+
+  it("corrige una letra manuscrita confundida cuando los números identifican una sola matriz", () => {
+    const match = matchRegisteredMatrixCodes([null, "V0034"], ["Y001", "Y0034", "I0090"]);
+
+    expect(match).toEqual({
+      status: "MATCHED",
+      matrixCode: "Y0034",
+      candidates: ["Y0034"],
+      matchedBy: "NUMERIC",
+    });
+  });
+
+  it("respeta una coincidencia exacta normalizando espacios y separadores", () => {
+    const match = matchRegisteredMatrixCodes(["y-001", null], ["Y001", "Y0034"]);
+
+    expect(match).toMatchObject({ status: "MATCHED", matrixCode: "Y001", matchedBy: "EXACT" });
+  });
+
+  it("mantiene la selección manual si varias matrices comparten la misma parte numérica", () => {
+    const match = matchRegisteredMatrixCodes([null, "U0034"], ["Y0034", "V0034"]);
+
+    expect(match.status).toBe("AMBIGUOUS");
+    expect(match.matrixCode).toBeNull();
+    expect(match.candidates).toEqual(["Y0034", "V0034"]);
   });
 });
