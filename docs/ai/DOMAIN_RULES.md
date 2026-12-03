@@ -149,7 +149,7 @@ El kardex es inmutable. Correcciones contables deben realizarse mediante movimie
 - Producto representa el modelo de suela.
 - `matrixCode` es el código interno de matriz conocido por la fábrica.
 - Una variante combina grupo de talla, número de talla, color principal C1 y color secundario C2 opcional. El mismo número no representa la misma horma entre grupos: D40 y C40 son tallas distintas.
-- Grupos y códigos vigentes: Niño `N21`–`N33`, Juvenil `J34`–`J37`, Dama `D34`–`D40` y Caballero `C38`–`C44`. El prefijo forma parte del código persistido de la talla.
+- Grupos y códigos vigentes: Niño `N21`–`N33`, Juvenil `J34`–`J38`, Dama `D34`–`D40` y Caballero `C38`–`C44`. El prefijo forma parte del código persistido de la talla.
 - Todo producto nuevo elige un solo grupo y sus variantes deben usar tallas de ese grupo. Los productos históricos quedan como `STANDARD` hasta que un usuario los clasifique; la reclasificación conserva el número, cambia la referencia de talla y regenera SKU e ítem terminado dentro de una transacción.
 - Producto solo representa el modelo y sus variantes. No depende de cliente, marca, cerco, vira ni insertos.
 - Máximo dos colores. C2 indica una suela bicolor, no una cantidad adicional de pares.
@@ -302,6 +302,7 @@ DRAFT → ISSUED → VOIDED, solo si no tiene pagos
 - Usa la cantidad realmente empacada en Pick & Pack; la cantidad no se edita en Ventas.
 - Crear, emitir, pagar o anular una venta no mueve stock: el kardex ya se actualizó durante el despacho.
 - Registra código automático `VTA-AAAA-######`, tipo de documento, serie, número, moneda, tipo de cambio, descuento, IGV y vencimiento.
+- El formulario de nueva venta selecciona Crédito como forma de pago inicial y permite cambiarlo antes de guardar.
 - Emitir una factura o boleta envía el comprobante a la plataforma SUNAT. Las demás ventas se emiten internamente. Una solicitud de baja mantiene la venta emitida y bloquea pagos hasta resolverse. La aceptación anula la venta y el rechazo conserva la emisión.
 - Una venta emitida admite pagos parciales sin superar el saldo; el estado de pago es Pendiente, Parcial o Pagada.
 - Una venta con pagos registrados no puede anularse en este MVP.
