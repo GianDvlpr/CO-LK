@@ -23,6 +23,7 @@ describe("SKU de productos", () => {
   });
 
   it("rechaza números fuera del rango del grupo", () => {
+    expect(() => buildGroupedSizeCode("YOUTH", 32)).toThrow("SIZE_OUT_OF_GROUP_RANGE");
     expect(() => buildGroupedSizeCode("YOUTH", 39)).toThrow("SIZE_OUT_OF_GROUP_RANGE");
     expect(parseGroupedSizeCode("J39")).toBeNull();
     expect(parseGroupedSizeCode("D41")).toBeNull();
@@ -43,5 +44,13 @@ describe("SKU de productos", () => {
     expect(buildGroupedSizeCode("MEN", 38)).toBe("C38");
     expect(parseGroupedSizeCode(sizeCode)).toEqual({ group: "YOUTH", numericValue: 38 });
     expect(buildProductSku({ matrixCode: "I0034", primaryColorCode: "NEG", sizeCode })).toBe("I0034-NEG-J38");
+  });
+
+  it("admite la talla Juvenil J33 y la distingue de Niño N33", () => {
+    const sizeCode = buildGroupedSizeCode("YOUTH", 33);
+    expect(sizeCode).toBe("J33");
+    expect(buildGroupedSizeCode("CHILD", 33)).toBe("N33");
+    expect(parseGroupedSizeCode(sizeCode)).toEqual({ group: "YOUTH", numericValue: 33 });
+    expect(buildProductSku({ matrixCode: "I0034", primaryColorCode: "NEG", sizeCode })).toBe("I0034-NEG-J33");
   });
 });

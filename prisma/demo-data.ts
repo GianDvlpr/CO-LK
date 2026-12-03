@@ -486,6 +486,7 @@ async function main() {
     prisma.size.create({ data: { companyId: company.id, code: "C42", name: "42", group: "MEN", numericValue: 42, sortOrder: 4042 } }),
     prisma.size.create({ data: { companyId: company.id, code: "C43", name: "43", group: "MEN", numericValue: 43, sortOrder: 4043 } }),
     prisma.size.create({ data: { companyId: company.id, code: "C44", name: "44", group: "MEN", numericValue: 44, sortOrder: 4044 } }),
+    prisma.size.create({ data: { companyId: company.id, code: "J33", name: "33", group: "YOUTH", numericValue: 33, sortOrder: 2033 } }),
     prisma.size.create({ data: { companyId: company.id, code: "J38", name: "38", group: "YOUTH", numericValue: 38, sortOrder: 2038 } }),
   ]);
   const [black, white, red] = await Promise.all([

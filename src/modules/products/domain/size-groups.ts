@@ -9,7 +9,7 @@ export const sizeGroupDefinitions: Record<FootwearSizeGroup, {
   maximum: number;
 }> = {
   CHILD: { label: "Niño", prefix: "N", minimum: 21, maximum: 33 },
-  YOUTH: { label: "Juvenil", prefix: "J", minimum: 34, maximum: 38 },
+  YOUTH: { label: "Juvenil", prefix: "J", minimum: 33, maximum: 38 },
   WOMEN: { label: "Dama", prefix: "D", minimum: 34, maximum: 40 },
   MEN: { label: "Caballero", prefix: "C", minimum: 38, maximum: 44 },
 };
