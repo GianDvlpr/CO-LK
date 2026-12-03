@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { customerTiers, defaultCustomerTier } from "@/modules/products/domain/customer-pricing";
 import { z } from "zod";
 import { prisma } from "@/lib/database/prisma";
 import { apiError, apiSuccess } from "@/lib/http/api-response";
@@ -28,7 +29,7 @@ const taxpayerFields = {
 };
 const createSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("SUPPLIER"), ...taxpayerFields }),
-  z.object({ type: z.literal("CUSTOMER"), ...taxpayerFields }),
+  z.object({ type: z.literal("CUSTOMER"), priceTier: z.enum(customerTiers).nullish(), ...taxpayerFields }),
   z.object({ type: z.literal("WAREHOUSE"), code: commonCode, name: commonName }),
   z.object({ type: z.literal("UNIT"), code: commonCode, name: commonName, symbol: z.string().trim().min(1).max(20), decimalPlaces: z.number().int().min(0).max(6) }),
   z.object({ type: z.literal("CURRENCY"), code: z.string().trim().length(3).transform((value) => value.toUpperCase()), name: commonName, symbol: z.string().trim().min(1).max(10), isBase: z.boolean().default(false) }),
@@ -69,7 +70,7 @@ export async function POST(request: Request) {
       const input = parsed.data;
       let created: { id: string; code?: string };
       if (input.type === "SUPPLIER") created = await tx.supplier.create({ data: { companyId: user.companyId, code: await nextBusinessCode(tx, user.companyId, "SUPPLIER"), name: input.name, documentType: input.documentType, taxId: clean(input.taxId), email: clean(input.email), phone: clean(input.phone), fiscalAddress: clean(input.fiscalAddress), ubigeo: clean(input.ubigeo), department: clean(input.department), province: clean(input.province), district: clean(input.district), rucStatus: clean(input.rucStatus), rucCondition: clean(input.rucCondition), sunatSource: input.sunatSource, sunatCheckedAt: input.sunatCheckedAt } });
-      else if (input.type === "CUSTOMER") created = await tx.customer.create({ data: { companyId: user.companyId, code: await nextBusinessCode(tx, user.companyId, "CUSTOMER"), name: input.name, documentType: input.documentType, taxId: clean(input.taxId), email: clean(input.email), phone: clean(input.phone), fiscalAddress: clean(input.fiscalAddress), ubigeo: clean(input.ubigeo), department: clean(input.department), province: clean(input.province), district: clean(input.district), rucStatus: clean(input.rucStatus), rucCondition: clean(input.rucCondition), sunatSource: input.sunatSource, sunatCheckedAt: input.sunatCheckedAt } });
+      else if (input.type === "CUSTOMER") created = await tx.customer.create({ data: { priceTier: input.priceTier ?? defaultCustomerTier, companyId: user.companyId, code: await nextBusinessCode(tx, user.companyId, "CUSTOMER"), name: input.name, documentType: input.documentType, taxId: clean(input.taxId), email: clean(input.email), phone: clean(input.phone), fiscalAddress: clean(input.fiscalAddress), ubigeo: clean(input.ubigeo), department: clean(input.department), province: clean(input.province), district: clean(input.district), rucStatus: clean(input.rucStatus), rucCondition: clean(input.rucCondition), sunatSource: input.sunatSource, sunatCheckedAt: input.sunatCheckedAt } });
       else if (input.type === "WAREHOUSE") created = await tx.warehouse.create({ data: { companyId: user.companyId, code: input.code, name: input.name } });
       else if (input.type === "UNIT") created = await tx.unitOfMeasure.create({ data: { companyId: user.companyId, code: input.code, name: input.name, symbol: input.symbol, decimalPlaces: input.decimalPlaces } });
       else {

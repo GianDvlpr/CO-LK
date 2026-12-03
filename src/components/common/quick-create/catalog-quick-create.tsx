@@ -3,9 +3,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Form, Input, InputNumber, Modal, Select } from "antd";
 import { toast } from "sonner";
+import { TaxpayerFields } from "@/components/catalogs/taxpayer-fields";
+import { defaultCustomerTier, tierOptions, type CustomerTier } from "@/modules/products/domain/customer-pricing";
 import { apiJson } from "./api";
 
-export type QuickCreatedCatalog = { id: string; code: string; name: string };
+export type QuickCreatedCatalog = { priceTier?: CustomerTier | null; id: string; code: string; name: string };
 
 function useCatalogCreate<T>(type: string, dependencies: string[][], successMessage: string, onCreated: (created: QuickCreatedCatalog) => void, onError?: (error: Error) => void) {
   const queryClient = useQueryClient();
@@ -20,7 +22,7 @@ function useCatalogCreate<T>(type: string, dependencies: string[][], successMess
   });
 }
 
-const invalidations = [["catalogs"], ["warehouse-layout"], ["inventory-options"], ["purchase-options"], ["production-options"], ["recipe-options"], ["order-options"], ["product-options"]];
+const invalidations = [["catalogs"], ["warehouse-layout"], ["inventory-options"], ["purchase-options"], ["production-options"], ["recipe-options"], ["order-options"], ["quotation-options"], ["product-options"]];
 
 export function WarehouseQuickCreateModal({ open, onCancel, onCreated }: { open: boolean; onCancel: () => void; onCreated: (created: QuickCreatedCatalog) => void }) {
   const [form] = Form.useForm<{ code: string; name: string }>();
@@ -36,16 +38,12 @@ export function WarehouseQuickCreateModal({ open, onCancel, onCreated }: { open:
 }
 
 export function ContactQuickCreateModal({ kind, open, onCancel, onCreated }: { kind: "SUPPLIER" | "CUSTOMER"; open: boolean; onCancel: () => void; onCreated: (created: QuickCreatedCatalog) => void }) {
-  const [form] = Form.useForm<{ documentType: "DNI" | "RUC"; taxId?: string; name: string }>();
-  const create = useCatalogCreate<{ documentType: "DNI" | "RUC"; taxId?: string; name: string }>(kind, invalidations, kind === "SUPPLIER" ? "Proveedor creado." : "Cliente creado.", onCreated);
-  const documentType = Form.useWatch("documentType", form) ?? "RUC";
+  const [form] = Form.useForm<{ priceTier?: CustomerTier; documentType: "DNI" | "RUC"; taxId?: string; name: string }>();
+  const create = useCatalogCreate<{ priceTier?: CustomerTier; documentType: "DNI" | "RUC"; taxId?: string; name: string }>(kind, invalidations, kind === "SUPPLIER" ? "Proveedor creado." : "Cliente creado.", onCreated);
   return <Modal title={kind === "SUPPLIER" ? "Nuevo proveedor" : "Nuevo cliente"} open={open} onCancel={() => { form.resetFields(); onCancel(); }} onOk={() => form.submit()} okText="Crear" confirmLoading={create.isPending} destroyOnHidden>
-    <Form form={form} layout="vertical" onFinish={(values) => create.mutate(values, { onSuccess: () => form.resetFields() })} initialValues={{ documentType: "RUC" }}>
-      <div className="catalog-document-grid">
-        <Form.Item name="documentType" label="Tipo de documento" rules={[{ required: true }]}><Select options={[{ value: "RUC", label: "RUC" }, { value: "DNI", label: "DNI" }]} /></Form.Item>
-        <Form.Item name="taxId" label="Número de documento" rules={[{ required: true }, { pattern: documentType === "DNI" ? /^\d{8}$/ : /^\d{11}$/, message: `Ingresa un ${documentType} válido.` }]}><Input inputMode="numeric" maxLength={documentType === "DNI" ? 8 : 11} /></Form.Item>
-      </div>
-      <Form.Item name="name" label="Nombre o razón social" rules={[{ required: true }]}><Input maxLength={150} /></Form.Item>
+    <Form form={form} layout="vertical" onFinish={(values) => create.mutate(values, { onSuccess: () => form.resetFields() })} initialValues={{ documentType: "RUC", priceTier: kind === "CUSTOMER" ? defaultCustomerTier : undefined }}>
+      <TaxpayerFields required />
+      {kind === "CUSTOMER" && <Form.Item name="priceTier" label="Tipo de cliente"><Select options={tierOptions} /></Form.Item>}
     </Form>
   </Modal>;
 }

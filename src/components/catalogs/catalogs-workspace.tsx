@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircleOutlined, CloudSyncOutlined, DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined, SearchOutlined, StopOutlined, TagsOutlined } from "@ant-design/icons";
+import { CheckCircleOutlined, CloudSyncOutlined, DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined, StopOutlined, TagsOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, Checkbox, Empty, Form, Input, InputNumber, Modal, Select, Space, Tabs, Tag, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
@@ -11,9 +11,13 @@ import { ResponsiveTable as Table } from "@/components/common/responsive-table";
 import { TableSearch, matchesSearch } from "@/components/common/table-search";
 import { AdvancedFilterField, AdvancedFiltersDrawer } from "@/components/common/advanced-filters-drawer";
 
+import { TaxpayerFields } from "./taxpayer-fields";
+import { defaultCustomerTier, tierLabels, tierOptions, type CustomerTier } from "@/modules/products/domain/customer-pricing";
+
 type CatalogType = "SUPPLIER" | "CUSTOMER" | "WAREHOUSE" | "UNIT" | "CURRENCY";
 type DocumentType = "DNI" | "RUC";
 type Common = {
+  priceTier?: CustomerTier | null;
   id: string;
   code: string;
   name: string;
@@ -42,6 +46,7 @@ type Unit = Common & { symbol: string; decimalPlaces: number };
 type Currency = Common & { symbol: string; isBase: boolean };
 type Catalogs = { suppliers: Contact[]; customers: Contact[]; warehouses: Warehouse[]; units: Unit[]; currencies: Currency[] };
 type CatalogForm = {
+  priceTier?: CustomerTier | null;
   code?: string;
   name: string;
   documentType?: DocumentType;
@@ -61,29 +66,6 @@ type CatalogForm = {
   decimalPlaces?: number;
   isBase?: boolean;
 };
-type RucLookup = {
-  ruc: string;
-  name: string;
-  status: string | null;
-  condition: string | null;
-  fiscalAddress: string | null;
-  ubigeo: string | null;
-  department: string | null;
-  province: string | null;
-  district: string | null;
-  source: "SUNAT_API" | "APIS.NET.PE";
-  consultedAt: string;
-};
-type DniLookup = {
-  dni: string;
-  name: string;
-  firstNames: string | null;
-  paternalSurname: string | null;
-  maternalSurname: string | null;
-  source: "SUNAT_API" | "APIS.NET.PE";
-  consultedAt: string;
-};
-
 const labels: Record<CatalogType, { singular: string; plural: string }> = {
   SUPPLIER: { singular: "proveedor", plural: "Proveedores" },
   CUSTOMER: { singular: "cliente", plural: "Clientes" },
@@ -115,7 +97,6 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
   const [active, setActive] = useState<CatalogType>("SUPPLIER");
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Common>();
-  const [checkedDocument, setCheckedDocument] = useState<string>();
   const [form] = Form.useForm<CatalogForm>();
   const [search, setSearch] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -125,8 +106,6 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
   const [newBrand, setNewBrand] = useState("");
   const [editingBrand, setEditingBrand] = useState<{ id: string; name: string }>();
   const [settingsForm] = Form.useForm<{ igvRate: number }>();
-  const taxId = Form.useWatch("taxId", form);
-  const documentType = Form.useWatch("documentType", form) ?? "RUC";
 
   const catalogs = useQuery({ queryKey: ["catalogs"], queryFn: () => api<Catalogs>("/api/v1/catalogs") });
   const settings = useQuery({ queryKey: ["settings"], queryFn: () => api<{ igvRate: string }>("/api/v1/settings") });
@@ -134,6 +113,7 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
     queryClient.invalidateQueries({ queryKey: ["catalogs"] }),
     queryClient.invalidateQueries({ queryKey: ["purchase-options"] }),
     queryClient.invalidateQueries({ queryKey: ["order-options"] }),
+    queryClient.invalidateQueries({ queryKey: ["quotation-options"] }),
     queryClient.invalidateQueries({ queryKey: ["inventory-options"] }),
     queryClient.invalidateQueries({ queryKey: ["production-options"] }),
     queryClient.invalidateQueries({ queryKey: ["recipe-options"] }),
@@ -147,48 +127,6 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
   const update = useMutation({
     mutationFn: (values: CatalogForm) => api(`/api/v1/catalogs/${active}/${editing?.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(values) }),
     onSuccess: async () => { toast.success("Registro actualizado."); setOpen(false); setEditing(undefined); form.resetFields(); await refreshCatalogDependencies(); },
-    onError: (error) => toast.error(error.message),
-  });
-  const rucLookup = useMutation({
-    mutationFn: (ruc: string) => api<RucLookup>("/api/v1/taxpayers/ruc", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ruc }) }),
-    onSuccess: (result) => {
-      form.setFieldsValue({
-        taxId: result.ruc,
-        name: result.name,
-        fiscalAddress: result.fiscalAddress ?? undefined,
-        ubigeo: result.ubigeo ?? undefined,
-        department: result.department ?? undefined,
-        province: result.province ?? undefined,
-        district: result.district ?? undefined,
-        rucStatus: result.status ?? undefined,
-        rucCondition: result.condition ?? undefined,
-        sunatSource: result.source,
-        sunatCheckedAt: result.consultedAt,
-      });
-      setCheckedDocument(result.ruc);
-      toast.success("Datos del RUC encontrados. Revísalos antes de guardar.");
-    },
-    onError: (error) => toast.error(error.message),
-  });
-  const dniLookup = useMutation({
-    mutationFn: (dni: string) => api<DniLookup>("/api/v1/taxpayers/dni", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ dni }) }),
-    onSuccess: (result) => {
-      form.setFieldsValue({
-        taxId: result.dni,
-        name: result.name,
-        fiscalAddress: undefined,
-        ubigeo: undefined,
-        department: undefined,
-        province: undefined,
-        district: undefined,
-        rucStatus: undefined,
-        rucCondition: undefined,
-        sunatSource: result.source,
-        sunatCheckedAt: result.consultedAt,
-      });
-      setCheckedDocument(result.dni);
-      toast.success("Nombre encontrado. Revísalo antes de guardar.");
-    },
     onError: (error) => toast.error(error.message),
   });
   const updateSettings = useMutation({
@@ -244,20 +182,15 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
 
   const openCreate = () => {
     setEditing(undefined);
-    setCheckedDocument(undefined);
-    rucLookup.reset();
-    dniLookup.reset();
     form.resetFields();
-    form.setFieldsValue(active === "UNIT" ? { decimalPlaces: 3 } : active === "CURRENCY" ? { isBase: false } : (active === "SUPPLIER" || active === "CUSTOMER") ? { documentType: "RUC" } : {});
+    form.setFieldsValue(active === "UNIT" ? { decimalPlaces: 3 } : active === "CURRENCY" ? { isBase: false } : active === "CUSTOMER" ? { documentType: "RUC", priceTier: defaultCustomerTier } : active === "SUPPLIER" ? { documentType: "RUC" } : {});
     setOpen(true);
   };
   const openEdit = (record: Common) => {
     setEditing(record);
-    setCheckedDocument(record.sunatCheckedAt ? record.taxId ?? undefined : undefined);
-    rucLookup.reset();
-    dniLookup.reset();
     form.setFieldsValue({
       ...record,
+      priceTier: record.priceTier ?? defaultCustomerTier,
       documentType: record.documentType ?? (record.taxId?.length === 8 ? "DNI" : "RUC"),
       taxId: record.taxId ?? undefined,
       email: record.email ?? undefined,
@@ -324,7 +257,7 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
   };
   const tabs = [
     { key: "SUPPLIER", label: "Proveedores", children: table("SUPPLIER", catalogs.data?.suppliers ?? [], contactColumns) },
-    { key: "CUSTOMER", label: "Clientes", children: table("CUSTOMER", catalogs.data?.customers ?? [], contactColumns) },
+    { key: "CUSTOMER", label: "Clientes", children: table("CUSTOMER", catalogs.data?.customers ?? [], [...contactColumns, { title: "Tipo de cliente", dataIndex: "priceTier", render: (tier: CustomerTier | null) => tierLabels[tier ?? defaultCustomerTier] }]) },
     { key: "WAREHOUSE", label: "Almacenes", children: table("WAREHOUSE", catalogs.data?.warehouses ?? [], [...commonColumns, { title: "Estado", dataIndex: "active", width: 110, render: (value) => value ? <Tag color="green">Activo</Tag> : <Tag>Inactivo</Tag> }]) },
     { key: "UNIT", label: "Unidades", children: table("UNIT", catalogs.data?.units ?? [], [...commonColumns, { title: "Símbolo", dataIndex: "symbol", width: 120 }, { title: "Decimales", dataIndex: "decimalPlaces", width: 120 }]) },
     { key: "CURRENCY", label: "Monedas", children: table("CURRENCY", catalogs.data?.currencies ?? [], [...commonColumns, { title: "Símbolo", dataIndex: "symbol", width: 120 }, { title: "Tipo", dataIndex: "isBase", width: 130, render: (value) => value ? <Tag color="gold">Moneda base</Tag> : "Alterna" }]) },
@@ -354,7 +287,7 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
       title={`${editing ? "Editar" : "Nuevo"} ${labels[active].singular}`}
       width={760}
       open={open}
-      onCancel={() => { setOpen(false); setEditing(undefined); setCheckedDocument(undefined); }}
+      onCancel={() => { setOpen(false); setEditing(undefined); }}
       onOk={() => form.submit()}
       okText={editing ? "Guardar cambios" : "Crear"}
       confirmLoading={create.isPending || update.isPending}
@@ -364,57 +297,11 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
         form={form}
         layout="vertical"
         onFinish={(values) => editing ? update.mutate(values) : create.mutate(values)}
-        onValuesChange={(changed) => {
-          if ("taxId" in changed && changed.taxId !== checkedDocument) {
-            form.setFieldsValue({ rucStatus: undefined, rucCondition: undefined, sunatSource: undefined, sunatCheckedAt: undefined });
-          }
-        }}
       >
         {contactCatalog ? <>
-          <Form.Item name="rucStatus" hidden><Input /></Form.Item>
-          <Form.Item name="rucCondition" hidden><Input /></Form.Item>
-          <Form.Item name="sunatSource" hidden><Input /></Form.Item>
-          <Form.Item name="sunatCheckedAt" hidden><Input /></Form.Item>
           {editing ? <Form.Item label="Código"><Input disabled value={editing.code} /></Form.Item> : null}
-          <div className="catalog-document-grid">
-            <Form.Item name="documentType" label="Tipo" tooltip="Tipo de comprobante: DNI o RUC." rules={[{ required: true }]}>
-              <Select
-                options={[{ value: "DNI", label: "DNI" }, { value: "RUC", label: "RUC" }]}
-                onChange={() => {
-                  setCheckedDocument(undefined);
-                  rucLookup.reset();
-                  dniLookup.reset();
-                  form.setFieldsValue({ taxId: undefined, fiscalAddress: undefined, ubigeo: undefined, department: undefined, province: undefined, district: undefined, rucStatus: undefined, rucCondition: undefined, sunatSource: undefined, sunatCheckedAt: undefined });
-                }}
-              />
-            </Form.Item>
-            <Form.Item label="Número de documento">
-              <Space.Compact block>
-                <Form.Item
-                  name="taxId"
-                  noStyle
-                  normalize={(value) => typeof value === "string" ? value.replace(/\D/g, "").slice(0, documentType === "DNI" ? 8 : 11) : value}
-                  rules={[{ pattern: documentType === "DNI" ? /^\d{8}$/ : /^\d{11}$/, message: `Ingresa un ${documentType} válido.` }]}
-                >
-                  <Input inputMode="numeric" maxLength={documentType === "DNI" ? 8 : 11} placeholder={documentType === "DNI" ? "44556677" : "20131312955"} />
-                </Form.Item>
-                <Button
-                  icon={<SearchOutlined />}
-                  loading={rucLookup.isPending || dniLookup.isPending}
-                  disabled={documentType === "DNI" ? !/^\d{8}$/.test(taxId ?? "") : !/^\d{11}$/.test(taxId ?? "")}
-                  onClick={() => documentType === "DNI" ? dniLookup.mutate(taxId!) : rucLookup.mutate(taxId!)}
-                >Consultar {documentType}</Button>
-              </Space.Compact>
-            </Form.Item>
-          </div>
-          <Form.Item name="name" label={documentType === "DNI" ? "Nombre completo" : "Nombre o razón social"} rules={[{ required: true }]}><Input /></Form.Item>
-          <Form.Item name="fiscalAddress" label="Dirección fiscal"><Input.TextArea autoSize={{ minRows: 2, maxRows: 4 }} /></Form.Item>
-          <div className="catalog-location-grid">
-            <Form.Item name="department" label="Departamento"><Input /></Form.Item>
-            <Form.Item name="province" label="Provincia"><Input /></Form.Item>
-            <Form.Item name="district" label="Distrito"><Input /></Form.Item>
-            <Form.Item name="ubigeo" label="Ubigeo"><Input maxLength={6} /></Form.Item>
-          </div>
+          <TaxpayerFields />
+          {active === "CUSTOMER" && <Form.Item name="priceTier" label="Tipo de cliente"><Select options={tierOptions} /></Form.Item>}
           <div className="catalog-contact-grid">
             <Form.Item name="email" label="Correo"><Input type="email" /></Form.Item>
             <Form.Item name="phone" label="Teléfono"><Input /></Form.Item>

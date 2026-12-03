@@ -16,9 +16,15 @@ describe("consulta de DNI", () => {
       firstNames: "ERACLEO JUAN",
       paternalSurname: "HUAMANI",
       maternalSurname: "MENDOZA",
+      fiscalAddress: null, department: null, province: null, district: null, ubigeo: null,
       source: "APIS.NET.PE",
       consultedAt: "2026-10-16T12:00:00.000Z",
     });
+  });
+
+  it("conserva la ubicación si la fuente la entrega, incluido un ubigeo con cero inicial", () => {
+    const result = mapApisNetPeDni({ numero: "00000001", nombre: "Persona", departamento: "Amazonas", provincia: "Chachapoyas", distrito: "Chachapoyas", ubigeo: "010101" });
+    expect(result).toMatchObject({ department: "Amazonas", province: "Chachapoyas", district: "Chachapoyas", ubigeo: "010101" });
   });
 
   it("acepta la estructura alternativa del proveedor", () => {

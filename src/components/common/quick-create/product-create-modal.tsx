@@ -5,6 +5,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, Form, Input, InputNumber, Modal, Select, Space, Typography } from "antd";
 import { useState } from "react";
 import { toast } from "sonner";
+import { ProductPriceFields } from "@/components/products/product-price-fields";
+import type { ProductPrices } from "@/modules/products/domain/customer-pricing";
 import { apiJson } from "./api";
 import { sizeGroupLabel, sizeGroupOptions, type FootwearSizeGroup, type ProductSizeGroup } from "@/modules/products/domain/size-groups";
 
@@ -12,7 +14,7 @@ type Size = { id: string; code: string; name: string; group: ProductSizeGroup; n
 type Color = { id: string; code: string; name: string; hex?: string };
 type Unit = { id: string; code: string; name: string; symbol: string };
 type Options = { sizes: Size[]; colors: Color[]; units: Unit[] };
-type ProductForm = { matrixCode: string; name: string; description?: string; material?: "PVC" | "TR" | "PU" | "EVA"; sizeGroup: FootwearSizeGroup; unitId: string; minimumStock: number; variants: { sizeId: string; colorId: string; secondaryColorId?: string }[] };
+type ProductForm = ProductPrices & { matrixCode: string; name: string; description?: string; material?: "PVC" | "TR" | "PU" | "EVA"; sizeGroup: FootwearSizeGroup; unitId: string; minimumStock: number; variants: { sizeId: string; colorId: string; secondaryColorId?: string }[] };
 type OptionForm = { group?: FootwearSizeGroup; numericValue?: number; code?: string; name?: string; hex?: string };
 export type QuickCreatedProduct = { id: string; code: string; name: string };
 
@@ -33,6 +35,7 @@ export function ProductCreateModal({ open, onCancel, onCreated }: { open: boolea
         queryClient.invalidateQueries({ queryKey: ["inventory-options"] }),
         queryClient.invalidateQueries({ queryKey: ["recipe-options"] }),
         queryClient.invalidateQueries({ queryKey: ["order-options"] }),
+        queryClient.invalidateQueries({ queryKey: ["quotation-options"] }),
         queryClient.invalidateQueries({ queryKey: ["production-options"] }),
       ]);
       onCreated(created);
@@ -55,7 +58,7 @@ export function ProductCreateModal({ open, onCancel, onCreated }: { open: boolea
         <div className="modal-form-grid modal-form-grid-3">
           <Form.Item name="matrixCode" label="Código de matriz" rules={[{ required: true }]}><Input placeholder="I0034" /></Form.Item>
           <Form.Item name="name" label="Nombre" rules={[{ required: true }]}><Input /></Form.Item>
-          <Form.Item name="material" label="Material" tooltip="Opcional. Se aplicará a todas las variantes."><Select allowClear placeholder="Sin especificar" options={["PVC", "TR", "PU", "EVA"].map((value) => ({ value, label: value }))} /></Form.Item>
+          <ProductPriceFields /><Form.Item name="material" label="Material" tooltip="Opcional. Se aplicará a todas las variantes."><Select allowClear placeholder="Sin especificar" options={["PVC", "TR", "PU", "EVA"].map((value) => ({ value, label: value }))} /></Form.Item>
           <Form.Item name="sizeGroup" label="Grupo de tallas" rules={[{ required: true }]}><Select options={sizeGroupOptions} onChange={() => { const variants = form.getFieldValue("variants") ?? []; form.setFieldValue("variants", variants.map((variant: ProductForm["variants"][number]) => ({ ...variant, sizeId: undefined }))); }} /></Form.Item>
           <Form.Item name="unitId" label="Unidad de stock" rules={[{ required: true }]}><Select showSearch optionFilterProp="label" options={options.data?.units.map((unit) => ({ value: unit.id, label: `${unit.code} · ${unit.name}` }))} /></Form.Item>
           <Form.Item name="minimumStock" label="Stock mínimo" tooltip="Stock mínimo aplicado a cada variante del producto." rules={[{ required: true }]}><InputNumber min={0} precision={0} style={{ width: "100%" }} /></Form.Item>

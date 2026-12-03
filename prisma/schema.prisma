@@ -924,6 +924,9 @@ model Attachment {
 }
 
 model Product {
+  wholesalePrice     Decimal? @map("wholesale_price") @db.Decimal(14, 2)
+  semiWholesalePrice Decimal? @map("semi_wholesale_price") @db.Decimal(14, 2)
+  retailPrice        Decimal? @map("retail_price") @db.Decimal(14, 2)
   id          String           @id @default(uuid()) @db.Uuid
   companyId   String           @map("company_id") @db.Uuid
   code        String
@@ -1268,7 +1271,14 @@ model ProductionComponent {
   @@map("production_components")
 }
 
+enum CustomerTier {
+  WHOLESALE
+  SEMI_WHOLESALE
+  RETAIL
+}
+
 model Customer {
+  priceTier      CustomerTier    @default(SEMI_WHOLESALE) @map("price_tier")
   id             String          @id @default(uuid()) @db.Uuid
   companyId      String          @map("company_id") @db.Uuid
   code           String

@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { productPriceFields } from "@/modules/products/application/price-schema";
 import { z } from "zod";
 import { prisma } from "@/lib/database/prisma";
 import { apiError, apiSuccess } from "@/lib/http/api-response";
@@ -10,6 +11,7 @@ import { buildProductSku, normalizeMatrixCode, productVariantColorLabel } from "
 import { footwearSizeGroups } from "@/modules/products/domain/size-groups";
 
 const createSchema = z.object({
+  ...productPriceFields,
   matrixCode: z.string().trim().min(1).max(50), name: z.string().trim().min(1).max(150), description: z.string().trim().max(500).optional(),
   material: z.enum(["PVC", "TR", "PU", "EVA"]).nullable().optional(),
   sizeGroup: z.enum(footwearSizeGroups),
@@ -50,7 +52,7 @@ export async function POST(request: Request) {
       const matrixCode = normalizeMatrixCode(parsed.data.matrixCode);
       if (!matrixCode) throw new Error("PRODUCT_INVALID_MATRIX");
       const code = await nextBusinessCode(tx, user.companyId, "PRODUCT");
-      const product = await tx.product.create({ data: { companyId: user.companyId, code, matrixCode, name: parsed.data.name, description: parsed.data.description, material: parsed.data.material ?? null, sizeGroup: parsed.data.sizeGroup } });
+      const product = await tx.product.create({ data: { companyId: user.companyId, code, matrixCode, wholesalePrice: parsed.data.wholesalePrice, semiWholesalePrice: parsed.data.semiWholesalePrice, retailPrice: parsed.data.retailPrice, name: parsed.data.name, description: parsed.data.description, material: parsed.data.material ?? null, sizeGroup: parsed.data.sizeGroup } });
       const sizeMap = new Map(sizes.map((size) => [size.id, size])); const colorMap = new Map(colors.map((color) => [color.id, color]));
       for (const variant of parsed.data.variants) {
         const primary = colorMap.get(variant.colorId)!;
@@ -59,7 +61,7 @@ export async function POST(request: Request) {
         const item = await tx.inventoryItem.create({ data: { companyId: user.companyId, code: sku, name: `${parsed.data.name} · ${sizeMap.get(variant.sizeId)!.name} · ${productVariantColorLabel(primary.name, secondary?.name)}`, type: "FINISHED_PRODUCT", componentMaterial: parsed.data.material ?? null, unitId: parsed.data.unitId, minimumStock: parsed.data.minimumStock, lotTrackingMode: "NONE" } });
         await tx.productVariant.create({ data: { productId: product.id, sizeId: variant.sizeId, colorId: variant.colorId, secondaryColorId: variant.secondaryColorId || null, inventoryItemId: item.id, sku } });
       }
-      await tx.auditLog.create({ data: { companyId: user.companyId, userId: user.id, entity: "Product", entityId: product.id, action: "CREATE", afterData: { code: product.code, material: product.material, variantCount: parsed.data.variants.length } } });
+      await tx.auditLog.create({ data: { companyId: user.companyId, userId: user.id, entity: "Product", entityId: product.id, action: "CREATE", afterData: { code: product.code, material: product.material, wholesalePrice: parsed.data.wholesalePrice, semiWholesalePrice: parsed.data.semiWholesalePrice, retailPrice: parsed.data.retailPrice, variantCount: parsed.data.variants.length } } });
       await tx.outboxEvent.create({ data: { companyId: user.companyId, topic: `private-company-${user.companyId}`, eventName: "product.created.v1", aggregateId: product.id, payload: { productId: product.id, code: product.code } } });
       return product;
     });

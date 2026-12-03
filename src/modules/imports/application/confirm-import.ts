@@ -1,5 +1,7 @@
 import { Prisma } from "@prisma/client";
 import Decimal from "decimal.js";
+import { itemTypeChangeIssue } from "@/modules/inventory/domain/item-type-change";
+import { validPrice, type ProductPrices } from "@/modules/products/domain/customer-pricing";
 import { calculateMovingAverage } from "@/modules/inventory/domain/calculate-moving-average";
 import { calculatePurchaseLine } from "@/modules/purchases/domain/calculate-purchase-line";
 import { nextBusinessCode } from "@/lib/database/business-code";
@@ -108,9 +110,15 @@ async function importInventory(tx: Prisma.TransactionClient, data: ImportData, c
     const rawType = text(row, "tipo_item").toUpperCase();
     const type = rawType === "MATERIA_PRIMA" ? "RAW_MATERIAL" : rawType === "COMPONENTE" ? "COMPONENT" : rawType === "INSUMO_ELABORADO" ? "INTERMEDIATE" : rawType === "MERMA" ? "WASTE" : rawType === "PRODUCTO_TERMINADO" ? "FINISHED_PRODUCT" : rawType;
     if (!( ["RAW_MATERIAL", "COMPONENT", "INTERMEDIATE", "WASTE", "FINISHED_PRODUCT"] as string[]).includes(type)) throw new ImportApplicationError("INVALID_TYPE", "tipo_item debe ser MATERIA_PRIMA, COMPONENTE, INSUMO_ELABORADO, MERMA o PRODUCTO_TERMINADO.", row.rowNumber, "tipo_item");
+    if (!existing && type === "FINISHED_PRODUCT") {
+      throw new ImportApplicationError("INVALID_TYPE", "Crea el producto terminado y sus variantes desde Productos.", row.rowNumber, "tipo_item");
+    }
+    const typeIssue = existing && itemTypeChangeIssue(existing.type, type);
+    if (typeIssue) throw new ImportApplicationError(typeIssue.code, typeIssue.message, row.rowNumber, "tipo_item");
     const componentMaterialText = text(row, "material_componente").toUpperCase();
     if (componentMaterialText && !( ["PVC", "TR", "PU", "EVA"] as string[]).includes(componentMaterialText)) throw new ImportApplicationError("INVALID_TYPE", "material_componente debe ser PVC, TR, PU o EVA.", row.rowNumber, "material_componente");
-    if (componentMaterialText && type !== "COMPONENT") throw new ImportApplicationError("INVALID_TYPE", "material_componente solo aplica a ítems de tipo COMPONENTE.", row.rowNumber, "material_componente");
+    if (componentMaterialText && type === "FINISHED_PRODUCT" && componentMaterialText !== existing?.componentMaterial) throw new ImportApplicationError("INVALID_TYPE", "El material del producto terminado se modifica desde Productos.", row.rowNumber, "material_componente");
+    if (componentMaterialText && type !== "COMPONENT" && type !== "FINISHED_PRODUCT") throw new ImportApplicationError("INVALID_TYPE", "material_componente solo aplica a ítems de tipo COMPONENTE.", row.rowNumber, "material_componente");
     const componentMaterial = type === "COMPONENT" ? (componentMaterialText || existing?.componentMaterial || null) as "PVC" | "TR" | "PU" | "EVA" | null : null;
     const modeLot = (text(row, "modo_lote") || "NONE").toUpperCase();
     if (!( ["NONE", "OPTIONAL", "REQUIRED"] as string[]).includes(modeLot)) throw new ImportApplicationError("INVALID_LOT_MODE", "modo_lote no es válido.", row.rowNumber, "modo_lote");
@@ -162,7 +170,9 @@ async function importInventory(tx: Prisma.TransactionClient, data: ImportData, c
     }
     const values = { name: text(row, "nombre"), abbreviation: text(row, "sigla") || null, type: type as "RAW_MATERIAL" | "COMPONENT" | "INTERMEDIATE" | "WASTE" | "FINISHED_PRODUCT", componentMaterial, supplierId: supplierMatches[0]?.id ?? null, currencyId: currencyMatches[0]?.id ?? null, unitId: unit.id, lotTrackingMode: modeLot as "NONE" | "OPTIONAL" | "REQUIRED", minimumStock: number(row, "stock_minimo", 0).toString(), active: boolean(row, "activo"), supplierProductCode: supplierProductCode || existing?.supplierProductCode || null, referenceNetPrice: netPrice ? netPrice.toString() : existing?.referenceNetPrice?.toString() ?? null, referenceTaxRate: taxRate ? taxRate.toString() : existing?.referenceTaxRate?.toString() ?? null, ...presentation, defaultWarehouseId };
     const item = existing
-      ? await tx.inventoryItem.update({ where: { id: existing.id }, data: values })
+      ? await tx.inventoryItem.update({ where: { id: existing.id }, data: type === "FINISHED_PRODUCT"
+        ? { ...values, name: undefined, unitId: undefined, active: undefined, componentMaterial: undefined }
+        : values })
       : await tx.inventoryItem.create({ data: { companyId, code, ...values } });
     created(result);
 
@@ -227,7 +237,19 @@ async function importProducts(tx: Prisma.TransactionClient, data: ImportData, co
     if (requestedMaterials.some((material) => !["PVC", "TR", "PU", "EVA"].includes(material))) throw new ImportApplicationError("INVALID_TYPE", "material debe ser PVC, TR, PU o EVA.", row.rowNumber, "material");
     if (requestedMaterials.length > 1) throw new ImportApplicationError("MATERIAL_CONFLICT", "Todas las variantes del producto deben usar el mismo material.", row.rowNumber, "material");
     const material = (requestedMaterials[0] || existing?.material || null) as "PVC" | "TR" | "PU" | "EVA" | null;
+    const prices: ProductPrices = {};
+    for (const [field, column] of [["wholesalePrice", "precio_mayorista"], ["semiWholesalePrice", "precio_semimayorista"], ["retailPrice", "precio_minorista"]] as const) {
+      for (const detail of productRows) {
+        const raw = text(detail, column);
+        if (isBlankNumericCell(raw)) continue;
+        const price = number(detail, column).toString();
+        if (!validPrice.test(price)) throw new ImportApplicationError("INVALID_PRICE", "Ingresa un precio no negativo con hasta dos decimales.", detail.rowNumber, column);
+        if (prices[field] !== undefined && prices[field] !== price) throw new ImportApplicationError("PRICE_CONFLICT", "Las variantes de un producto deben compartir la misma tarifa.", detail.rowNumber, column);
+        prices[field] = price;
+      }
+    }
     const values = {
+      ...prices,
       matrixCode,
       name: text(row, "nombre"),
       description: text(row, "descripcion") || null,

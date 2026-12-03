@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isValidPeruvianRuc, lookupRuc, mapApisNetPeRuc, RucLookupError } from "@/modules/catalogs/application/ruc-lookup";
+import { completeRucLocation, isValidPeruvianRuc, lookupRuc, mapApisNetPeRuc, RucLookupError } from "@/modules/catalogs/application/ruc-lookup";
 import { configuredSunatApiTokens, randomizedSunatApiTokens } from "@/modules/catalogs/application/sunat-token-pool";
 
 afterEach(() => {
@@ -26,6 +26,19 @@ describe("consulta de RUC", () => {
       fiscalAddress: "AV. JOSE GALVEZ 566", ubigeo: "150131", department: "LIMA", province: "LIMA", district: "SAN ISIDRO",
       source: "APIS.NET.PE", consultedAt: "2026-10-16T12:00:00.000Z",
     });
+  });
+
+  it("completa la ubicación parcial con el formato vigente sin perder los datos primarios", async () => {
+    const primary = { ...mapApisNetPeRuc({ numeroDocumento: "20131312955", nombre: "Empresa", estado: "ACTIVO", departamento: "Lima" }), source: "SUNAT_API" as const };
+    const secondary = mapApisNetPeRuc({ numero_documento: primary.ruc, razon_social: "Empresa", departamento: "LIMA", provincia: "Lima", distrito: "Lima", ubigeo: "150101" });
+    const result = await completeRucLocation(primary, async () => secondary);
+    expect(result).toMatchObject({ department: "Lima", province: "Lima", district: "Lima", ubigeo: "150101", source: "SUNAT_API", status: "ACTIVO", locationSource: "APIS.NET.PE" });
+    const unused = vi.fn();
+    expect(await completeRucLocation(result, unused)).toBe(result);
+    expect(unused).not.toHaveBeenCalled();
+    expect(await completeRucLocation(primary, async () => { throw new Error(); })).toBe(primary);
+    expect(await completeRucLocation(primary, async () => ({ ...secondary, department: "Cusco" }))).toBe(primary);
+    expect(await completeRucLocation(primary, async () => ({ ...secondary, ruc: "00000000000" }))).toBe(primary);
   });
 
   it("rechaza respuestas incompletas del proveedor", () => {

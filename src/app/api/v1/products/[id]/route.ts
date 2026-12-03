@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { productPriceFields } from "@/modules/products/application/price-schema";
 import { z } from "zod";
 import { destroyInventoryImage, destroyProductImage } from "@/lib/cloudinary/server";
 import { prisma } from "@/lib/database/prisma";
@@ -17,6 +18,7 @@ import { footwearSizeGroups } from "@/modules/products/domain/size-groups";
 export const runtime = "nodejs";
 
 const schema = z.object({
+  ...productPriceFields,
   matrixCode: z.string().trim().min(1).max(50),
   name: z.string().trim().min(1).max(150),
   description: z.string().trim().max(500).optional(),
@@ -64,7 +66,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         }
         await tx.productVariant.update({ where: { id: variant.id }, data: { sizeId: effectiveSize.id, sku, ...(activeChanged ? { active: parsed.data.active } : {}) } });
       }
-      await tx.auditLog.create({ data: { companyId: user.companyId, userId: user.id, entity: "Product", entityId: id, action: "UPDATE", beforeData: { name: product.name, matrixCode: product.matrixCode, description: product.description, material: product.material, sizeGroup: product.sizeGroup, active: product.active }, afterData: { ...parsed.data, material: parsed.data.material ?? null, matrixCode } } });
+      await tx.auditLog.create({ data: { companyId: user.companyId, userId: user.id, entity: "Product", entityId: id, action: "UPDATE", beforeData: { wholesalePrice: product.wholesalePrice?.toString(), semiWholesalePrice: product.semiWholesalePrice?.toString(), retailPrice: product.retailPrice?.toString(), name: product.name, matrixCode: product.matrixCode, description: product.description, material: product.material, sizeGroup: product.sizeGroup, active: product.active }, afterData: { ...parsed.data, material: parsed.data.material ?? null, matrixCode } } });
       return value;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     if (!updated) return apiError("PRODUCT_NOT_FOUND", "El producto no existe.", 404);

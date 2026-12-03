@@ -3,6 +3,26 @@ import ExcelJS from "exceljs";
 import { createWorkbook, validateWorkbook, workbookSpecs } from "@/modules/imports/application/workbook";
 
 describe("import workbooks", () => {
+  it("recupera las tres tarifas del reporte de productos y acepta el formato anterior", async () => {
+    const columns = workbookSpecs.products.sheets[0]!.columns;
+    const row: Record<string, string | number> = {
+      referencia_carga: "Modelo", codigo_matriz: "M001", nombre: "Suela", talla: "C40", color: "NEG", unidad: "PAR",
+      precio_mayorista: 0, precio_semimayorista: 9.75, precio_minorista: 12,
+    };
+    const bytes = await createWorkbook("products", { Productos: [columns.map((key) => row[key] ?? null)] }, { fileKind: "REPORT" });
+    const report = await validateWorkbook("products", bytes as ArrayBuffer);
+    expect(report.errors).toEqual([]);
+    expect(report.data.Productos?.[0]?.values).toMatchObject({ precio_mayorista: "0", precio_semimayorista: "9.75", precio_minorista: "12" });
+
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(Buffer.from(bytes as ArrayBuffer) as unknown as Parameters<typeof workbook.xlsx.load>[0]);
+    const sheet = workbook.getWorksheet("Productos")!;
+    sheet.spliceColumns(columns.indexOf("precio_mayorista") + 1, 3);
+    const legacy = await validateWorkbook("products", await workbook.xlsx.writeBuffer() as ArrayBuffer);
+    expect(legacy.errors).toEqual([]);
+    expect(legacy.totalRows).toBe(1);
+  });
+
   it("genera una plantilla Excel válida con todas las hojas", async () => {
     const bytes = await createWorkbook("products");
     const result = await validateWorkbook("products", bytes as ArrayBuffer);

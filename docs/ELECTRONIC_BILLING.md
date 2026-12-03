@@ -100,7 +100,7 @@ La API de facturación debe estar levantada antes de emitir. Iniciar LKINNOVA no
 
 Una factura requiere que el cliente tenga RUC válido de 11 dígitos. La boleta admite DNI u otros documentos soportados. El precio enviado a la API incluye IGV; LKINNOVA lo calcula desde el precio neto y la tasa de la venta.
 
-Una factura/boleta solo puede solicitar anulación después de estar aceptada. Las facturas usan comunicación de baja; las boletas usan resumen diario de anulación.
+Una factura/boleta solo puede solicitar anulación después de estar aceptada. Las facturas usan comunicación de baja; las boletas usan resumen diario de anulación. Ventas muestra «Anulación en trámite» mientras se resuelve la solicitud y bloquea nuevos pagos. La aceptación confirma la anulación. Si SUNAT rechaza la solicitud, la venta queda emitida y Ventas muestra el motivo disponible. El botón «Consultar anulación» actualiza la solicitud vinculada.
 
 ## 6. Reconciliación automática
 

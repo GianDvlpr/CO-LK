@@ -1,6 +1,7 @@
 import Decimal from "decimal.js";
 import { Prisma, type PrismaClient, type SaleDocumentType, type SalePaymentMethod } from "@prisma/client";
 import { nextBusinessCode } from "@/lib/database/business-code";
+import { saleVoidOutcome } from "@/modules/electronic-billing/domain/status";
 import { issueElectronicSale, voidElectronicSale } from "@/modules/electronic-billing/application/electronic-document-service";
 import { paymentSummary, saleTotals } from "@/modules/sales/domain/sale-calculations";
 
@@ -159,6 +160,13 @@ export async function addSalePayment(database: PrismaClient, command: { companyI
     const sale = await tx.sale.findFirst({ where: { id: command.saleId, companyId: command.companyId }, include: { lines: true, payments: { select: { amount: true } } } });
     if (!sale) throw new SaleError("SALE_NOT_FOUND", "La venta no existe.");
     if (sale.status !== "ISSUED") throw new SaleError("SALE_INVALID_STATE", "Los pagos solo pueden registrarse en una venta emitida.");
+    const cancellation = await tx.electronicDocument.findUnique({
+      where: { companyId_businessKey: { companyId: command.companyId, businessKey: `sale:${sale.id}:void` } },
+      select: { status: true },
+    });
+    if (cancellation && saleVoidOutcome(cancellation.status) !== "rejected") {
+      throw new SaleError("SALE_VOID_REQUESTED", "No se pueden registrar pagos mientras se resuelve la anulación.");
+    }
     const totals = saleTotals(sale.lines, sale.discountRate.toString(), sale.taxRate.toString(), sale.exchangeRate.toString());
     const before = paymentSummary(totals.total, sale.payments);
     if (amount.greaterThan(before.balance)) throw new SaleError("SALE_PAYMENT_EXCEEDS_BALANCE", "El pago supera el saldo pendiente.");

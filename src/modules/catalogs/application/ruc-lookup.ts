@@ -1,16 +1,14 @@
 import { readServerEnv } from "@/lib/env/server";
 import { configuredSunatApiTokens, randomizedSunatApiTokens } from "./sunat-token-pool";
 
-export type RucLookupResult = {
+import { taxpayerLocation, type TaxpayerLocation } from "../domain/taxpayer-location";
+
+export type RucLookupResult = TaxpayerLocation & {
+  locationSource?: "APIS.NET.PE";
   ruc: string;
   name: string;
   status: string | null;
   condition: string | null;
-  fiscalAddress: string | null;
-  ubigeo: string | null;
-  department: string | null;
-  province: string | null;
-  district: string | null;
   source: "SUNAT_API" | "APIS.NET.PE";
   consultedAt: string;
 };
@@ -41,21 +39,45 @@ function optionalText(value: unknown) {
 export function mapApisNetPeRuc(payload: unknown, consultedAt = new Date().toISOString()): RucLookupResult {
   if (!payload || typeof payload !== "object") throw new RucLookupError("RUC_PROVIDER_UNAVAILABLE", "El servicio de consulta RUC devolvió una respuesta inválida.", 502);
   const data = payload as Record<string, unknown>;
-  const ruc = optionalText(data.numeroDocumento);
-  const name = optionalText(data.razonSocial) ?? optionalText(data.nombre);
+  const ruc = optionalText(data.numeroDocumento) ?? optionalText(data.numero_documento);
+  const name = optionalText(data.razonSocial) ?? optionalText(data.razon_social) ?? optionalText(data.nombre);
   if (!ruc || !name) throw new RucLookupError("RUC_PROVIDER_UNAVAILABLE", "El servicio de consulta RUC devolvió datos incompletos.", 502);
   return {
     ruc,
     name,
     status: optionalText(data.estado),
     condition: optionalText(data.condicion),
-    fiscalAddress: optionalText(data.direccion),
-    ubigeo: optionalText(data.ubigeo),
-    department: optionalText(data.departamento),
-    province: optionalText(data.provincia),
-    district: optionalText(data.distrito),
+    ...taxpayerLocation(data),
     source: "APIS.NET.PE",
     consultedAt,
+  };
+}
+
+export async function completeRucLocation(primary: RucLookupResult, lookup = lookupRuc): Promise<RucLookupResult> {
+  const fields = ["ubigeo", "department", "province", "district"] as const;
+  if (fields.every((field) => primary[field])) return primary;
+  let secondary: RucLookupResult;
+  try {
+    secondary = await lookup(primary.ruc);
+  } catch {
+    return primary;
+  }
+  if (secondary.ruc !== primary.ruc) return primary;
+  // Evita combinar partes de domicilios distintos si las fuentes discrepan.
+  for (const field of fields) {
+    const first = primary[field];
+    const other = secondary[field];
+    if (first && other && first.localeCompare(other, "es", { sensitivity: "base" }) !== 0) return primary;
+  }
+  if (!fields.some((field) => !primary[field] && secondary[field])) return primary;
+  return {
+    ...primary,
+    department: primary.department ?? secondary.department,
+    province: primary.province ?? secondary.province,
+    district: primary.district ?? secondary.district,
+    ubigeo: primary.ubigeo ?? secondary.ubigeo,
+    fiscalAddress: primary.fiscalAddress ?? secondary.fiscalAddress,
+    locationSource: "APIS.NET.PE",
   };
 }
 

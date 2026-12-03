@@ -4,6 +4,9 @@ Actualizado: 03/12/2026.
 
 ## Completado
 
+- Tarifas comerciales por tipo de cliente implementadas en Productos, Catálogos, pedidos manuales y por foto, cotizaciones y Excel. El tipo predeterminado es semimayorista. Se requieren las migraciones `20261203120000_customer_tier_prices` y `20261203130000_default_customer_price_tier` antes de desplegar.
+- El alta rápida y Catálogos consultan el DNI o RUC al completar el número. La ubicación recibida se puede editar. Con un RUC incompleto se intenta recuperar la ubicación mediante la fuente de respaldo.
+
 - Asistente IA comercial flotante disponible desde todo el dashboard, con OpenAI/ChatGPT, Anthropic/Claude y DeepSeek; `SUPERADMIN` también puede evaluar una lista cerrada de endpoints experimentales de NVIDIA Build (Kimi, Mistral, Nemotron, MiniMax, GLM y Laguna). Mantiene herramientas controladas para ventas y documentos electrónicos, límites de uso, auditoría y aislamiento por empresa.
 - Recuperación aumentada con la documentación funcional vigente de LKINNOVA: índice determinista generado durante el build, búsqueda con fuentes y secciones, y exclusión deliberada de documentos históricos de `docs/phase-0/`.
 - Repositorio documental privado integrado con la API del Ubuntu: los usuarios con `sales.print` pueden archivar PDF, XML o CDR de un documento electrónico; el XML se indexa para consultas citadas desde el chat y las operaciones quedan auditadas.
@@ -86,6 +89,7 @@ Actualizado: 03/12/2026.
 - El reconocimiento puede usar una referencia visual privada alojada en el Ubuntu: la API la entrega por RUC mediante autenticación `X-Api-Key`/`X-Api-Secret`, y LKINNOVA valida integridad antes de enviarla como ejemplo a ChatGPT o Claude. Una caída del repositorio no bloquea el análisis y se informa en la revisión.
 - Módulo de Cotizaciones con correlativo COT, cliente, moneda y tipo de cambio, vigencia, descuento, IGV, condiciones comerciales, estados, PDF A4 y conversión única a Pedido en borrador sin afectar stock previamente.
 - Módulo de Ventas con correlativo VTA, consolidación de pedidos despachados del mismo cliente, cantidades reales de Pick & Pack, documento comercial interno, emisión, PDF A4, pagos parciales, saldo y anulación controlada sin duplicar movimientos de stock; integra emisión electrónica individual y masiva mediante la API SUNAT.
+- La baja electrónica conserva la venta emitida hasta la aceptación fiscal. Ventas muestra las solicitudes en trámite y el motivo disponible de rechazo. El Excel de Almacén protege la clasificación y los atributos de las variantes terminadas al reimportar reportes.
 - Centro de facturación electrónica con sincronización completa de comprobantes remotos, detalle estructurado, pagos y cobranzas, reintentos, bajas, reversiones, resúmenes de boletas, exportación ZIP de XML/PDF y descarga individual en A4, A5 o ticket de 80/58 mm.
 - Panel fiscal ampliado con evolución anual, ventas por sucursal y moneda, clientes, productos, documentos recientes, alertas, rechazos y cobranzas; incluye monitor automático del circuito SUNAT cada 60 segundos.
 - Centro de reportes fiscales conectado a la API SUNAT con filtros, vista previa y descargas PDF/Excel para ventas, notas, cobranzas, documentos internos, clientes y sucursales.

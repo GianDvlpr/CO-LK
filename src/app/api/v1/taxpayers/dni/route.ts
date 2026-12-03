@@ -6,6 +6,7 @@ import { requireSameOrigin } from "@/modules/auth/application/request-security";
 import { requirePermission } from "@/modules/auth/application/session-service";
 import { DniLookupError, lookupDni } from "@/modules/catalogs/application/dni-lookup";
 import type { DniLookupResult } from "@/modules/catalogs/application/dni-lookup";
+import { taxpayerLocation } from "@/modules/catalogs/domain/taxpayer-location";
 import { lookupRemoteTaxpayer } from "@/modules/electronic-billing/application/electronic-document-service";
 
 const schema = z.object({ dni: z.string().trim().regex(/^\d{8}$/) });
@@ -20,9 +21,10 @@ export async function POST(request: Request) {
     try {
       const remote = await lookupRemoteTaxpayer(prisma, user.companyId, "1", parsed.data.dni);
       const name = String(remote.razon_social ?? "");
-      if (!name) throw new Error("Respuesta incompleta");
+      if (!name.trim() || String(remote.num_doc ?? parsed.data.dni) !== parsed.data.dni) throw new Error("Respuesta incompleta");
       result = {
         dni: String(remote.num_doc ?? parsed.data.dni),
+        ...taxpayerLocation(remote),
         name,
         firstNames: typeof remote.nombres === "string" ? remote.nombres : null,
         paternalSurname: typeof remote.apellido_paterno === "string" ? remote.apellido_paterno : null,

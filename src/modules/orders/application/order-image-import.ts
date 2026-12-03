@@ -285,7 +285,7 @@ export async function createAlreadyProducedOrderSale(database: PrismaClient, com
       requestedAt: command.requestedAt,
       notes: orderNotes,
     } });
-    await tx.salesOrderLine.createMany({ data: [...grouped].map(([productVariantId, line]) => ({ salesOrderId: order.id, productVariantId, fenceItemId: line.fenceItemId, toeInsertItemId: line.toeInsertItemId, heelInsertItemId: line.heelInsertItemId, quantity: line.quantity, unitPrice: line.unitPrice })) });
+    await tx.salesOrderLine.createMany({ data: [...grouped].map(([productVariantId, line]) => ({ salesOrderId: order.id, productVariantId, fenceItemId: line.fenceItemId, toeInsertItemId: line.toeInsertItemId, heelInsertItemId: line.heelInsertItemId, quantity: line.quantity, unitPrice: currency.isBase ? line.unitPrice : line.unitPrice.mul(command.exchangeRate).toDecimalPlaces(4) })) });
     const orderLines = await tx.salesOrderLine.findMany({ where: { salesOrderId: order.id } });
 
     const pickPackNumber = await nextBusinessCode(tx, command.companyId, "PICK_PACK", command.requestedAt);

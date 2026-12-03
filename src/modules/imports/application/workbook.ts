@@ -56,7 +56,7 @@ export const workbookSpecs: Record<ImportModule, ModuleSpec> = {
   products: {
     label: "Productos", permission: "products.read", file: "productos",
     sheets: [
-      { name: "Productos", columns: ["referencia_carga", "producto_codigo", "codigo_matriz", "nombre", "categoria", "descripcion", "producto_activo", "sku", "talla", "color", "color_secundario", "unidad", "stock_minimo", "precio_venta", "variante_activa", "material"], required: ["referencia_carga", "codigo_matriz", "nombre", "talla", "color", "unidad"], uniqueBy: [["sku"], ["codigo_matriz", "talla", "color", "color_secundario"]], optionalHeaders: ["material"], numeric: ["stock_minimo"] },
+      { name: "Productos", columns: ["referencia_carga", "producto_codigo", "codigo_matriz", "nombre", "categoria", "descripcion", "producto_activo", "sku", "talla", "color", "color_secundario", "unidad", "stock_minimo", "precio_venta", "variante_activa", "material", "precio_mayorista", "precio_semimayorista", "precio_minorista"], required: ["referencia_carga", "codigo_matriz", "nombre", "talla", "color", "unidad"], uniqueBy: [["sku"], ["codigo_matriz", "talla", "color", "color_secundario"]], optionalHeaders: ["material", "precio_mayorista", "precio_semimayorista", "precio_minorista"], numeric: ["stock_minimo", "precio_mayorista", "precio_semimayorista", "precio_minorista"] },
     ],
   },
   orders: {
@@ -89,7 +89,7 @@ function exampleValue(column: string): string | number {
     codigo_producto_proveedor: "PVC-450S", precio_neto: 4.5, costo_total: 5.31,
     variante_sku: "ZAP-001-NEG-D40", version: 1, rendimiento: 1, unidad_salida: "PAR",
     unidad: "KG", categoria: "Calzado", descripcion: "Suela urbana", codigo_matriz: "I0034", sku: "(se genera)",
-    talla: "D39", color: "NEG", color_secundario: "ROJ", material: "PVC", precio_venta: 120, numero_pedido: "(se genera)", cliente_codigo: "CLI-000001", marca_cliente: "Paso Firme",
+    talla: "D39", color: "NEG", color_secundario: "ROJ", material: "PVC", precio_venta: 120, precio_mayorista: 8, precio_semimayorista: 10, precio_minorista: 12, numero_pedido: "(se genera)", cliente_codigo: "CLI-000001", marca_cliente: "Paso Firme",
     cerco_codigo: "COMP-000001", inserto_punta_codigo: "COMP-000003", inserto_talon_codigo: "COMP-000002",
     fecha_requerida: "2026-10-20", precio_neto_unitario: 100,
     formula_codigo: "(se genera)", nombre_formula: "Compuesto PVC negro", insumo_resultante_codigo: "IE-000001", componente_codigo: "MP-000001", cantidad_componente: 80,
@@ -138,7 +138,7 @@ const columnDescriptions: Record<string, string> = {
   sigla: "Abreviatura usada para identificar rápidamente el material, por ejemplo PVC, TR, RB o EVA.",
   nombre: "Nombre descriptivo del ítem o producto.",
   tipo_item: "Clasificación: MATERIA_PRIMA para insumos transformados, COMPONENTE para piezas incorporadas al pedido, INSUMO_ELABORADO para mezclas internas, MERMA para sobrantes y PRODUCTO_TERMINADO para variantes de Productos.",
-  material_componente: "Material base opcional para ítems de tipo COMPONENTE. Usa PVC, TR, PU o EVA; déjalo vacío para los demás tipos.",
+  material_componente: "Material base opcional del componente (PVC, TR, PU o EVA). En productos terminados es informativo y se mantiene desde Productos.",
   material: "Material base opcional del producto terminado. Usa PVC, TR, PU o EVA.",
   formula_codigo: "Código oficial de la fórmula. Déjalo vacío para crearla; conserva el código del reporte para registrar una nueva versión.",
   nombre_formula: "Nombre reconocible de la mezcla o insumo elaborado.",
@@ -179,7 +179,10 @@ const columnDescriptions: Record<string, string> = {
   color_secundario: "Código del color secundario C2. Es opcional y solo se usa cuando la suela es bicolor.",
   talla: "Código de talla con grupo: N21–N33 para Niño, J34–J37 para Juvenil, D34–D40 para Dama o C38–C43 para Caballero.",
   color: "Color de la variante del producto.",
-  precio_venta: "Precio de venta de la variante.",
+  precio_mayorista: "Tarifa mayorista por unidad en soles, sin IGV. Vacío conserva el precio registrado.",
+  precio_semimayorista: "Tarifa semimayorista por unidad en soles, sin IGV. Vacío conserva el precio registrado.",
+  precio_minorista: "Tarifa minorista por unidad en soles, sin IGV. Vacío conserva el precio registrado.",
+  precio_venta: "Campo histórico informativo.",
   numero_pedido: "Código oficial del pedido. Déjalo vacío al crear; el sistema lo genera y lo incluye en los reportes.",
   cliente_codigo: "Código del cliente registrado en el sistema.",
   marca_cliente: "Nombre de una marca activa registrada para el cliente. Es opcional y se aplica a todo el pedido.",
@@ -286,6 +289,7 @@ const friendlyLabels: Record<string, string> = {
   color_secundario: "Color secundario C2",
   talla: "Talla",
   color: "Color",
+  precio_mayorista: "Mayorista sin IGV (S/)", precio_semimayorista: "Semimayorista sin IGV (S/)", precio_minorista: "Minorista sin IGV (S/)",
   precio_venta: "Precio de venta",
   numero_pedido: "Número de pedido",
   cliente_codigo: "Código de cliente",
@@ -357,7 +361,7 @@ const integerColumns = new Set(["secuencia_recepcion", "linea_numero", "lote_lin
 const quantityColumns = new Set(["contenido_por_presentacion", "cantidad_base", "stock_minimo", "stock_inicial", "rendimiento", "cantidad", "cantidad_componente"]);
 const unitCostColumns = new Set(["tipo_cambio_pen", "costo_unitario_pen", "precio_neto_unidad_base", "precio_unitario_con_igv", "precio_neto", "costo_total"]);
 const percentageColumns = new Set(["tasa_igv"]);
-const moneyColumns = new Set(["subtotal_neto", "igv", "total_linea", "costo_manual", "precio_venta", "precio_neto_unitario"]);
+const moneyColumns = new Set(["precio_mayorista", "precio_semimayorista", "precio_minorista", "subtotal_neto", "igv", "total_linea", "costo_manual", "precio_venta", "precio_neto_unitario"]);
 
 function excelNumberFormat(column: string) {
   if (integerColumns.has(column)) return "0";
@@ -627,6 +631,9 @@ export async function validateWorkbook(module: ImportModule, bytes: ArrayBuffer)
         for (const field of ["costo_unitario_pen", "fecha_inicial"]) if (!record[field]) errors.push(workbookIssue({ rowNumber, sheet: sheetSpec.name, field, code: "REQUIRED_FIELD", message: `“${friendlyLabel(sheetSpec.name, field)}” es obligatorio cuando existe stock inicial.`, rawData: record }));
       }
       if (sheetSpec.name === "Almacén") {
+        if (!record.codigo && ["PRODUCTO_TERMINADO", "FINISHED_PRODUCT"].includes(record.tipo_item.trim().toUpperCase())) {
+          errors.push(workbookIssue({ rowNumber, sheet: sheetSpec.name, field: "tipo_item", code: "INVALID_TYPE", message: "Crea el producto terminado y sus variantes desde Productos.", rawData: record }));
+        }
         const hasPresentationType = Boolean(record.tipo_presentacion.trim());
         const hasPresentationContent = !isBlankNumericCell(record.contenido_por_presentacion);
         if (hasPresentationType !== hasPresentationContent) {

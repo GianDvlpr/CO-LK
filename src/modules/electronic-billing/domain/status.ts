@@ -32,6 +32,12 @@ export function isFinalElectronicStatus(status: ElectronicDocumentStatus) {
   return ["ACCEPTED", "ACCEPTED_WITH_OBSERVATION", "REJECTED", "VOIDED"].includes(status);
 }
 
+export function saleVoidOutcome(status: string) {
+  if (["ACCEPTED", "ACCEPTED_WITH_OBSERVATION", "VOIDED"].includes(status)) return "accepted";
+  if (status === "REJECTED") return "rejected";
+  return "pending";
+}
+
 export function nextPollingDate(attempts: number, now = new Date()) {
   const delays = [2, 5, 10, 30, 60, 120, 300, 600];
   const seconds = delays[Math.min(Math.max(attempts, 0), delays.length - 1)];

@@ -80,7 +80,15 @@
     "priority": 3
   },
   {
-    "id": "6c3d55aba7d375847f82",
+    "id": "3bf508d445829034bec1",
+    "source": "docs/ai/DOMAIN_RULES.md",
+    "title": "Reglas vigentes del negocio",
+    "heading": "Reglas vigentes del negocio > 6. Productos y SKU",
+    "content": "- Cada cliente se registra como semimayorista por defecto y puede elegirse mayorista o minorista. Cada producto admite tres precios unitarios netos opcionales en PEN, compartidos por sus variantes. Pedidos, revisión de foto y Cotizaciones sugieren el precio según el cliente y permiten editarlo. En otra moneda se divide la tarifa por el tipo de cambio del documento. Sin tarifa se ingresa el precio manualmente. Los cambios de catálogo se aplican a selecciones nuevas y conservan los precios guardados.",
+    "priority": 3
+  },
+  {
+    "id": "b05b468dfd7e9e01fcfb",
     "source": "docs/ai/DOMAIN_RULES.md",
     "title": "Reglas vigentes del negocio",
     "heading": "Reglas vigentes del negocio > 6. Productos y SKU",
@@ -88,7 +96,7 @@
     "priority": 3
   },
   {
-    "id": "efaa9fb6917c4277b0f8",
+    "id": "9637c5d8759218a64ada",
     "source": "docs/ai/DOMAIN_RULES.md",
     "title": "Reglas vigentes del negocio",
     "heading": "Reglas vigentes del negocio > 6. Productos y SKU",
@@ -160,19 +168,27 @@
     "priority": 3
   },
   {
-    "id": "942f2ac424269628647e",
+    "id": "9fa580a88111f0c6c59a",
     "source": "docs/ai/DOMAIN_RULES.md",
     "title": "Reglas vigentes del negocio",
     "heading": "Reglas vigentes del negocio > 10. Cotizaciones, Pedidos, Pick & Pack y despacho",
-    "content": "referencia y su lectura validada se envían al proveedor como ejemplo visual dentro de la misma solicitud. Sus valores nunca deben copiarse al pedido nuevo.\n- Al confirmar un pedido manual o detectado desde foto se puede elegir `Sin marca` o una marca activa del cliente seleccionado. La marca queda persistida en el pedido y se valida en servidor contra ese cliente.\n- Cerco/vira, inserto de punta e inserto de talón son adiciones opcionales de cada línea del pedido, nunca atributos del producto. Solo pueden seleccionarse ítems activos de Almacén que no sean productos terminados; la referencia histórica se conserva si el ítem se desactiva después.\n- La lectura de IA nunca crea documentos por sí sola: el usuario debe seleccionar cliente, revisar o corregir cada variante, completar precios y confirmar explícitamente.\n- El nombre leído se contrasta únicamente con clientes activos de la misma empresa. La comparación tolera mayúsculas, tildes, puntuación, razón social y errores menores; una coincidencia ambigua o débil nunca autoselecciona y exige elegir manualmente un cliente registrado.\n- La venta propuesta usa `Crédito` como forma de pago inicial. El flujo no solicita observaciones libres y solo muestra el tipo de cambio cuando la moneda elegida es USD.\n- La foto representa producción terminada antes de su registro en el sistema. Al confirmar se crea un pedido `DISPATCHED`, un Pick & Pack administrativo `DISPATCHED` y una venta `DRAFT` dentro de una sola transacción, sin reservar, validar ni descontar stock y sin crear movimientos de kardex.\n- El origen `IMAGE_ALREADY_PRODUCED`, la imagen original, la lectura de IA, los valores confirmados, el proveedor y la omisión intencional de inventario quedan trazados. Las adiciones seleccionadas quedan vinculadas a las líneas, pero no",
+    "content": "referencia y su lectura validada se envían al proveedor como ejemplo visual dentro de la misma solicitud. Sus valores nunca deben copiarse al pedido nuevo.\n- Al confirmar un pedido manual o detectado desde foto se puede elegir `Sin marca` o una marca activa del cliente seleccionado. La marca queda persistida en el pedido y se valida en servidor contra ese cliente.\n- Cerco/vira, inserto de punta e inserto de talón son adiciones opcionales de cada línea del pedido, nunca atributos del producto. Solo pueden seleccionarse ítems activos de Almacén que no sean productos terminados; la referencia histórica se conserva si el ítem se desactiva después.\n- La lectura de IA nunca crea documentos por sí sola: el usuario debe seleccionar cliente, revisar o corregir cada variante, completar precios y confirmar explícitamente.\n- El nombre leído se contrasta únicamente con clientes activos de la misma empresa. La comparación tolera mayúsculas, tildes, puntuación, razón social y errores menores; una coincidencia ambigua o débil nunca autoselecciona y exige elegir manualmente un cliente registrado.\n- La venta propuesta usa `Crédito` como forma de pago inicial. El flujo no solicita observaciones libres y solo muestra el tipo de cambio cuando la moneda elegida requiere conversión a soles.\n- La foto representa producción terminada antes de su registro en el sistema. Al confirmar se crea un pedido `DISPATCHED`, un Pick & Pack administrativo `DISPATCHED` y una venta `DRAFT` dentro de una sola transacción, sin reservar, validar ni descontar stock y sin crear movimientos de kardex.\n- El origen `IMAGE_ALREADY_PRODUCED`, la imagen original, la lectura de IA, los valores confirmados, el proveedor y la omisión intencional de inventario quedan trazados. Las adiciones seleccionadas quedan vinculadas",
     "priority": 3
   },
   {
-    "id": "dd780f83a12a72531b82",
+    "id": "efe2baf75b7178e41365",
     "source": "docs/ai/DOMAIN_RULES.md",
     "title": "Reglas vigentes del negocio",
     "heading": "Reglas vigentes del negocio > 10. Cotizaciones, Pedidos, Pick & Pack y despacho",
-    "content": "crean retroactivamente una orden de producción ni consumen materiales.\n- La factura o boleta no se emite automáticamente. La venta generada debe revisarse y emitirse manualmente desde Ventas.\n\nPick & Pack:\n\n```text\nPENDING → PICKING → PACKING → READY → DISPATCHED\n```\n\n- Registra cantidades solicitadas, recogidas y empacadas, ubicación, lote, incidencias y paquetes.\n- Un Pick & Pack puede crearse con el pedido confirmado, en producción o listo; después del despacho no se crea otro.\n- La producción nunca rebaja el estado de un pedido ya despachado.\n- No incluye responsables de pick/pack ni firmas en el formato.\n- El formato se descarga como PDF A5 apaisado generado por el servidor; no usa la página de impresión del navegador.\n- Despachar descuenta lo realmente empacado y libera reservas no utilizadas.\n- Un reintento no debe duplicar la salida del kardex.\n\nVenta:\n\n```text\nDRAFT → ISSUED → VOIDED, solo si no tiene pagos\n```\n\n- Se genera desde uno o varios pedidos `DISPATCHED` del mismo cliente y cada pedido solo puede pertenecer a una venta.\n- Usa la cantidad realmente empacada en Pick & Pack; la cantidad no se edita en Ventas.\n- Crear, emitir, pagar o anular una venta no mueve stock: el kardex ya se actualizó durante el despacho.\n- Registra código automático `VTA-AAAA-######`, tipo de documento, serie, número, moneda, tipo de cambio, descuento, IGV y vencimiento.\n- La emisión es interna y no representa facturación electrónica ni comunicación con SUNAT.\n- Una venta emitida admite pagos parciales sin superar el saldo; el estado de pago es Pendiente, Parcial o Pagada.\n- Una venta con pagos registrados no puede anularse en este MVP.",
+    "content": "a las líneas, pero no crean retroactivamente una orden de producción ni consumen materiales.\n- La factura o boleta no se emite automáticamente. La venta generada debe revisarse y emitirse manualmente desde Ventas.\n\nPick & Pack:\n\n```text\nPENDING → PICKING → PACKING → READY → DISPATCHED\n```\n\n- Registra cantidades solicitadas, recogidas y empacadas, ubicación, lote, incidencias y paquetes.\n- Un Pick & Pack puede crearse con el pedido confirmado, en producción o listo; después del despacho no se crea otro.\n- La producción nunca rebaja el estado de un pedido ya despachado.\n- No incluye responsables de pick/pack ni firmas en el formato.\n- El formato se descarga como PDF A5 apaisado generado por el servidor; no usa la página de impresión del navegador.\n- Despachar descuenta lo realmente empacado y libera reservas no utilizadas.\n- Un reintento no debe duplicar la salida del kardex.\n\nVenta:\n\n```text\nDRAFT → ISSUED → VOIDED, solo si no tiene pagos\n```",
+    "priority": 3
+  },
+  {
+    "id": "ec8bfca9823be7693a65",
+    "source": "docs/ai/DOMAIN_RULES.md",
+    "title": "Reglas vigentes del negocio",
+    "heading": "Reglas vigentes del negocio > 10. Cotizaciones, Pedidos, Pick & Pack y despacho",
+    "content": "- Se genera desde uno o varios pedidos `DISPATCHED` del mismo cliente y cada pedido solo puede pertenecer a una venta.\n- Usa la cantidad realmente empacada en Pick & Pack; la cantidad no se edita en Ventas.\n- Crear, emitir, pagar o anular una venta no mueve stock: el kardex ya se actualizó durante el despacho.\n- Registra código automático `VTA-AAAA-######`, tipo de documento, serie, número, moneda, tipo de cambio, descuento, IGV y vencimiento.\n- Emitir una factura o boleta envía el comprobante a la plataforma SUNAT. Las demás ventas se emiten internamente. Una solicitud de baja mantiene la venta emitida y bloquea pagos hasta resolverse. La aceptación anula la venta y el rechazo conserva la emisión.\n- Una venta emitida admite pagos parciales sin superar el saldo; el estado de pago es Pendiente, Parcial o Pagada.\n- Una venta con pagos registrados no puede anularse en este MVP.",
     "priority": 3
   },
   {
@@ -208,7 +224,15 @@
     "priority": 3
   },
   {
-    "id": "9f9b0432a7eb107c717e",
+    "id": "841bee6121bc9378de3c",
+    "source": "docs/implementation-status.md",
+    "title": "Estado de implementación",
+    "heading": "Estado de implementación > Completado",
+    "content": "- Tarifas comerciales por tipo de cliente implementadas en Productos, Catálogos, pedidos manuales y por foto, cotizaciones y Excel. El tipo predeterminado es semimayorista. Se requieren las migraciones `20261203120000_customer_tier_prices` y `20261203130000_default_customer_price_tier` antes de desplegar.\n- El alta rápida y Catálogos consultan el DNI o RUC al completar el número. La ubicación recibida se puede editar. Con un RUC incompleto se intenta recuperar la ubicación mediante la fuente de respaldo.",
+    "priority": 3
+  },
+  {
+    "id": "090859cad8948dd47c59",
     "source": "docs/implementation-status.md",
     "title": "Estado de implementación",
     "heading": "Estado de implementación > Completado",
@@ -216,7 +240,7 @@
     "priority": 3
   },
   {
-    "id": "664015bc493de8e19828",
+    "id": "c88f2a1afa0bd6e5e670",
     "source": "docs/implementation-status.md",
     "title": "Estado de implementación",
     "heading": "Estado de implementación > Completado",
@@ -224,7 +248,7 @@
     "priority": 3
   },
   {
-    "id": "cadc7a32ad6e567861b5",
+    "id": "ca0d34f28c58c3dcf755",
     "source": "docs/implementation-status.md",
     "title": "Estado de implementación",
     "heading": "Estado de implementación > Completado",
@@ -232,7 +256,7 @@
     "priority": 3
   },
   {
-    "id": "5458f8a14993fc26200b",
+    "id": "30fc0bb10cbf6248b5c9",
     "source": "docs/implementation-status.md",
     "title": "Estado de implementación",
     "heading": "Estado de implementación > Completado",
@@ -240,7 +264,7 @@
     "priority": 3
   },
   {
-    "id": "8a68e71679fbbb7b6043",
+    "id": "96cf22fdb79d19ffc99c",
     "source": "docs/implementation-status.md",
     "title": "Estado de implementación",
     "heading": "Estado de implementación > Completado",
@@ -248,7 +272,7 @@
     "priority": 3
   },
   {
-    "id": "8fbf952cfefedeeee63c",
+    "id": "8e70a6340bddcc84b7ba",
     "source": "docs/implementation-status.md",
     "title": "Estado de implementación",
     "heading": "Estado de implementación > Completado",
@@ -256,7 +280,7 @@
     "priority": 3
   },
   {
-    "id": "93b503dfa58e776de294",
+    "id": "2f43e128b82803a3bc83",
     "source": "docs/implementation-status.md",
     "title": "Estado de implementación",
     "heading": "Estado de implementación > Completado",
@@ -264,7 +288,7 @@
     "priority": 3
   },
   {
-    "id": "7b78959093d52fab6c8d",
+    "id": "35bc986fb48aac2d1368",
     "source": "docs/implementation-status.md",
     "title": "Estado de implementación",
     "heading": "Estado de implementación > Completado",
@@ -272,59 +296,59 @@
     "priority": 3
   },
   {
-    "id": "222959c4957c56f53e7a",
+    "id": "a8183447c5aa527a2044",
     "source": "docs/implementation-status.md",
     "title": "Estado de implementación",
     "heading": "Estado de implementación > Completado",
-    "content": "se informa en la revisión.\n- Módulo de Cotizaciones con correlativo COT, cliente, moneda y tipo de cambio, vigencia, descuento, IGV, condiciones comerciales, estados, PDF A4 y conversión única a Pedido en borrador sin afectar stock previamente.\n- Módulo de Ventas con correlativo VTA, consolidación de pedidos despachados del mismo cliente, cantidades reales de Pick & Pack, documento comercial interno, emisión, PDF A4, pagos parciales, saldo y anulación controlada sin duplicar movimientos de stock; integra emisión electrónica individual y masiva mediante la API SUNAT.\n- Centro de facturación electrónica con sincronización completa de comprobantes remotos, detalle estructurado, pagos y cobranzas, reintentos, bajas, reversiones, resúmenes de boletas, exportación ZIP de XML/PDF y descarga individual en A4, A5 o ticket de 80/58 mm.\n- Panel fiscal ampliado con evolución anual, ventas por sucursal y moneda, clientes, productos, documentos recientes, alertas, rechazos y cobranzas; incluye monitor automático del circuito SUNAT cada 60 segundos.\n- Centro de reportes fiscales conectado a la API SUNAT con filtros, vista previa y descargas PDF/Excel para ventas, notas, cobranzas, documentos internos, clientes y sucursales.\n- Bandeja operativa de pendientes y rechazados con prioridad, antigüedad, motivo, intentos, consulta de estado, detalle y reenvío controlado.\n- Validación oficial CPE desde el detalle de facturas, boletas, liquidaciones y notas, usando los datos del documento remoto y registrando la consulta en Auditoría.\n- La administración de series y sucursales está protegida en servidor y reservada a `SUPERADMIN`.\n- Catálogos SUNAT y ubigeo disponibles como selecciones editables; clientes remotos sincronizables con el catálogo local y consultas RUC/DNI resueltas primero por la",
+    "content": "se informa en la revisión.\n- Módulo de Cotizaciones con correlativo COT, cliente, moneda y tipo de cambio, vigencia, descuento, IGV, condiciones comerciales, estados, PDF A4 y conversión única a Pedido en borrador sin afectar stock previamente.\n- Módulo de Ventas con correlativo VTA, consolidación de pedidos despachados del mismo cliente, cantidades reales de Pick & Pack, documento comercial interno, emisión, PDF A4, pagos parciales, saldo y anulación controlada sin duplicar movimientos de stock; integra emisión electrónica individual y masiva mediante la API SUNAT.\n- La baja electrónica conserva la venta emitida hasta la aceptación fiscal. Ventas muestra las solicitudes en trámite y el motivo disponible de rechazo. El Excel de Almacén protege la clasificación y los atributos de las variantes terminadas al reimportar reportes.\n- Centro de facturación electrónica con sincronización completa de comprobantes remotos, detalle estructurado, pagos y cobranzas, reintentos, bajas, reversiones, resúmenes de boletas, exportación ZIP de XML/PDF y descarga individual en A4, A5 o ticket de 80/58 mm.\n- Panel fiscal ampliado con evolución anual, ventas por sucursal y moneda, clientes, productos, documentos recientes, alertas, rechazos y cobranzas; incluye monitor automático del circuito SUNAT cada 60 segundos.\n- Centro de reportes fiscales conectado a la API SUNAT con filtros, vista previa y descargas PDF/Excel para ventas, notas, cobranzas, documentos internos, clientes y sucursales.\n- Bandeja operativa de pendientes y rechazados con prioridad, antigüedad, motivo, intentos, consulta de estado, detalle y reenvío controlado.\n- Validación oficial CPE desde el detalle de facturas, boletas, liquidaciones y notas, usando los datos del documento remoto y registrando la consulta en",
     "priority": 3
   },
   {
-    "id": "e6a13c2b3a0088e89df6",
+    "id": "0f053e02e812ade15416",
     "source": "docs/implementation-status.md",
     "title": "Estado de implementación",
     "heading": "Estado de implementación > Completado",
-    "content": "API SUNAT, con el proveedor anterior como respaldo.\n- Confirmación transaccional de pedidos con reserva de producto terminado.\n- Módulo Pick & Pack con correlativo, prioridad, picking, packing, ubicaciones, lotes, incidencias, paquetes, transportista y documento de salida.\n- Flujo obligatorio `CONFIRMED → PICKING → PACKING → READY → DISPATCHED`; el despacho directo queda bloqueado.\n- Pick & Pack puede crearse con el pedido confirmado, en producción o listo, de modo que el flujo Pedido → Producción → Pick & Pack → Despacho queda habilitado.\n- Formato descargable en PDF A5 apaisado generado por el servidor, sin firmas, con cabecera, detalle de productos, verificación, incidencias, paquetes y observaciones.\n- Despacho valorizado de las cantidades realmente empacadas, liberación de diferencias reservadas, actualización del kardex, auditoría y notificaciones Pusher.\n- Calendario operativo integrado con pedidos, producción, Pick & Pack, mantenimientos y eventos manuales; incluye agenda móvil, tablero arrastrable de tareas, filtros, vencimientos y recordatorios Pusher.\n- Biblioteca de pizarras compartidas por empresa con nombre, creación, guardado y reapertura; incluye notas adhesivas, dibujo libre compatible con mouse, tacto y lápiz de tablet, borrador de trazos, imágenes sin marco cargadas, arrastradas o pegadas desde el portapapeles, movimiento, redimensionado, zoom, controles adaptados al tema, exportación PNG completa habilitada solo al detectar cambios, auditoría y control de revisión concurrente.\n- Maquinaria rediseñada con indicadores compactos, búsqueda, filtros por tipo/estado, vista de tarjetas o tabla, paginación, edición, historial de mantenimiento y fichas versionadas de parámetros por estación, canal y zona térmica, descargables en PDF A4.\n- Módulo operativo de",
+    "content": "Auditoría.\n- La administración de series y sucursales está protegida en servidor y reservada a `SUPERADMIN`.\n- Catálogos SUNAT y ubigeo disponibles como selecciones editables; clientes remotos sincronizables con el catálogo local y consultas RUC/DNI resueltas primero por la API SUNAT, con el proveedor anterior como respaldo.\n- Confirmación transaccional de pedidos con reserva de producto terminado.\n- Módulo Pick & Pack con correlativo, prioridad, picking, packing, ubicaciones, lotes, incidencias, paquetes, transportista y documento de salida.\n- Flujo obligatorio `CONFIRMED → PICKING → PACKING → READY → DISPATCHED`; el despacho directo queda bloqueado.\n- Pick & Pack puede crearse con el pedido confirmado, en producción o listo, de modo que el flujo Pedido → Producción → Pick & Pack → Despacho queda habilitado.\n- Formato descargable en PDF A5 apaisado generado por el servidor, sin firmas, con cabecera, detalle de productos, verificación, incidencias, paquetes y observaciones.\n- Despacho valorizado de las cantidades realmente empacadas, liberación de diferencias reservadas, actualización del kardex, auditoría y notificaciones Pusher.\n- Calendario operativo integrado con pedidos, producción, Pick & Pack, mantenimientos y eventos manuales; incluye agenda móvil, tablero arrastrable de tareas, filtros, vencimientos y recordatorios Pusher.\n- Biblioteca de pizarras compartidas por empresa con nombre, creación, guardado y reapertura; incluye notas adhesivas, dibujo libre compatible con mouse, tacto y lápiz de tablet, borrador de trazos, imágenes sin marco cargadas, arrastradas o pegadas desde el portapapeles, movimiento, redimensionado, zoom, controles adaptados al tema, exportación PNG completa habilitada solo al detectar cambios, auditoría y control de revisión concurrente.\n-",
     "priority": 3
   },
   {
-    "id": "a74e0e781d14ebabe643",
+    "id": "134544af788486000568",
     "source": "docs/implementation-status.md",
     "title": "Estado de implementación",
     "heading": "Estado de implementación > Completado",
-    "content": "Usuarios con alta, asignación de múltiples roles, contraseña temporal mínima de 6 caracteres y cambio obligatorio en el primer ingreso.\n- Activación y desactivación segura de usuarios; al desactivar una cuenta se revocan de inmediato todas sus sesiones y se registra la operación en auditoría.\n- Foto de perfil opcional por usuario en Cloudinary, gestionada con `users.update`, visible en el módulo Usuarios y en la barra superior; las respuestas de usuarios ya no exponen el hash de contraseña.\n- Módulo operativo de Roles y Permisos con creación de roles personalizados y selección de permisos atómicos agrupados por módulo.\n- Módulo de Auditoría reservado inicialmente a SUPERADMIN, con filtros por fechas, usuario, módulo y acción, detalle antes/después, IP y navegador cuando están disponibles, y exportación Excel con ocultamiento de secretos.\n- Registro de inicios/cierres de sesión, ingresos a módulos con deduplicación, operaciones de negocio ya auditadas, cargas masivas y descargas de plantillas, reportes y órdenes de producción.\n- Las operaciones administrativas de usuarios y roles están aisladas por empresa, protegidas en servidor y reservadas al `SUPERADMIN` según la matriz RBAC.\n- Centro operativo de Excel para Compras, Almacén, Recetas, Productos y Pedidos.\n- Plantillas y reportes se generan dinámicamente en `.xlsx` desde el servidor y comparten exactamente las mismas hojas y encabezados por módulo.\n- Plantillas Excel con campos obligatorios y opcionales diferenciados visualmente y enumerados por hoja en `Instrucciones`.\n- La hoja `Instrucciones` incluye un ejemplo de registro por cada campo de cada hoja.\n- Validación previa de claves duplicadas dentro del libro: filas idénticas se omiten con advertencia y una misma clave con contenido diferente bloquea la carga.\n-",
+    "content": "Maquinaria rediseñada con indicadores compactos, búsqueda, filtros por tipo/estado, vista de tarjetas o tabla, paginación, edición, historial de mantenimiento y fichas versionadas de parámetros por estación, canal y zona térmica, descargables en PDF A4.\n- Módulo operativo de Usuarios con alta, asignación de múltiples roles, contraseña temporal mínima de 6 caracteres y cambio obligatorio en el primer ingreso.\n- Activación y desactivación segura de usuarios; al desactivar una cuenta se revocan de inmediato todas sus sesiones y se registra la operación en auditoría.\n- Foto de perfil opcional por usuario en Cloudinary, gestionada con `users.update`, visible en el módulo Usuarios y en la barra superior; las respuestas de usuarios ya no exponen el hash de contraseña.\n- Módulo operativo de Roles y Permisos con creación de roles personalizados y selección de permisos atómicos agrupados por módulo.\n- Módulo de Auditoría reservado inicialmente a SUPERADMIN, con filtros por fechas, usuario, módulo y acción, detalle antes/después, IP y navegador cuando están disponibles, y exportación Excel con ocultamiento de secretos.\n- Registro de inicios/cierres de sesión, ingresos a módulos con deduplicación, operaciones de negocio ya auditadas, cargas masivas y descargas de plantillas, reportes y órdenes de producción.\n- Las operaciones administrativas de usuarios y roles están aisladas por empresa, protegidas en servidor y reservadas al `SUPERADMIN` según la matriz RBAC.\n- Centro operativo de Excel para Compras, Almacén, Recetas, Productos y Pedidos.\n- Plantillas y reportes se generan dinámicamente en `.xlsx` desde el servidor y comparten exactamente las mismas hojas y encabezados por módulo.\n- Plantillas Excel con campos obligatorios y opcionales diferenciados visualmente y enumerados por",
     "priority": 3
   },
   {
-    "id": "bae94d2f89d6f02ef65c",
+    "id": "df18d6917415e5f3b01e",
     "source": "docs/implementation-status.md",
     "title": "Estado de implementación",
     "heading": "Estado de implementación > Completado",
-    "content": "Descarga de reportes Excel por rango inclusivo de fechas, con periodo registrado en el nombre del archivo y en la hoja `Instrucciones`.\n- Los reportes se reimportan en modo `ONLY_NEW`: agregan únicamente registros nuevos, omiten existentes sin sobrescribirlos e informan ambos conteos.\n- Compras, Almacén, Recetas, Productos y Pedidos exponen plantilla, reporte por rango, validación y confirmación directamente en la vista del módulo.\n- Validación previa de cargas masivas con control de formato, tamaño máximo de 5 MB, hojas, encabezados, campos obligatorios, muestra de resultados e historial por empresa.\n- Cada validación crea un `ImportJob`, conserva hasta 200 errores detallados y registra la operación en auditoría sin modificar datos de negocio. La interfaz identifica hoja, fila, nombre amigable de la columna, valor recibido, motivo y sugerencia de corrección; los errores de referencia detectados al confirmar usan el mismo formato.\n- Confirmación transaccional e idempotente de Excel para Compras, Almacén, Recetas, Productos y Pedidos; cualquier error revierte el archivo completo.\n- La validación previa rechaza valores no numéricos en campos numéricos y trata `-`, `—` y `N/A` como celdas vacías.\n- Las rutas de validación y confirmación de importaciones responden siempre JSON; los errores no controlados se registran en el servidor y devuelven un mensaje estable en lugar de un 500 vacío.\n- La confirmación exige el mismo archivo validado mediante huella SHA-256, bloquea reintentos concurrentes y limita cada libro a 1,000 filas.\n- Compras y Pedidos importados quedan en borrador. En los módulos con código autogenerado, un código vacío crea un registro nuevo y un código informado identifica uno existente según el modo de importación; no existe columna `accion`.\n- `Resumen` fue",
+    "content": "hoja en `Instrucciones`.\n- La hoja `Instrucciones` incluye un ejemplo de registro por cada campo de cada hoja.\n- Validación previa de claves duplicadas dentro del libro: filas idénticas se omiten con advertencia y una misma clave con contenido diferente bloquea la carga.\n- Descarga de reportes Excel por rango inclusivo de fechas, con periodo registrado en el nombre del archivo y en la hoja `Instrucciones`.\n- Los reportes se reimportan en modo `ONLY_NEW`: agregan únicamente registros nuevos, omiten existentes sin sobrescribirlos e informan ambos conteos.\n- Compras, Almacén, Recetas, Productos y Pedidos exponen plantilla, reporte por rango, validación y confirmación directamente en la vista del módulo.\n- Validación previa de cargas masivas con control de formato, tamaño máximo de 5 MB, hojas, encabezados, campos obligatorios, muestra de resultados e historial por empresa.\n- Cada validación crea un `ImportJob`, conserva hasta 200 errores detallados y registra la operación en auditoría sin modificar datos de negocio. La interfaz identifica hoja, fila, nombre amigable de la columna, valor recibido, motivo y sugerencia de corrección; los errores de referencia detectados al confirmar usan el mismo formato.\n- Confirmación transaccional e idempotente de Excel para Compras, Almacén, Recetas, Productos y Pedidos; cualquier error revierte el archivo completo.\n- La validación previa rechaza valores no numéricos en campos numéricos y trata `-`, `—` y `N/A` como celdas vacías.\n- Las rutas de validación y confirmación de importaciones responden siempre JSON; los errores no controlados se registran en el servidor y devuelven un mensaje estable en lugar de un 500 vacío.\n- La confirmación exige el mismo archivo validado mediante huella SHA-256, bloquea reintentos concurrentes y limita",
     "priority": 3
   },
   {
-    "id": "a496bf86daa3b5d33b94",
+    "id": "6ce8f5743911b0e96c46",
     "source": "docs/implementation-status.md",
     "title": "Estado de implementación",
     "heading": "Estado de implementación > Completado",
-    "content": "reemplazado por `Analítica`, con KPIs, estados por módulo, inventario valorizado, alertas de stock, pedidos vencidos/próximos y productos más solicitados.\n- Analítica incorpora gráficos interactivos con Recharts: actividad diaria, estados por módulo, inventario valorizado por tipo y almacén, productos más pedidos y materiales más consumidos en producción, adaptados a modo claro/oscuro y móvil.\n- Etiquetas de formularios acortadas con tooltips explicativos para mantener alineados los controles en los modales.\n- Las tablas de los módulos muestran 8 registros por página por defecto, con selector de tamaño; el kardex conserva 30. En escritorio las cabeceras permanecen fijas bajo la barra superior al desplazarse.\n- Las tablas principales incluyen búsqueda por texto y los selectores de datos maestros permiten escribir para filtrar. El tipo de presentación de Compras y Almacén usa una lista estándar compartida (SACO, BOLSA, BOTELLA, CAJA, BIDÓN, CILINDRO, ROLLO, FARDO, LÁMINA, TAMBOR, PAQUETE).\n- La carga masiva permite elegir entre “Solo nuevos” y “Crear o actualizar” después de validar; en modo actualización se aplican los campos modificados de Almacén, Productos y Recetas, mientras Compras y Pedidos siguen sin sobrescribir registros existentes.\n- Las fotos de perfil permiten recorte cuadrado previo con arrastre, teclado y zoom; el archivo resultante se optimiza a 512 × 512 px antes de enviarse a Cloudinary.\n- Las materias primas y los componentes admiten una imagen de referencia en Cloudinary, administrable desde el modal de Almacén con el permiso `inventory.image_manage`.\n- El ítem registra su sector/almacén de referencia: obligatorio para materia prima y componente, visible en la tabla y en Excel, y preseleccionado al registrar el saldo inicial.\n- Las compras registradas",
+    "content": "cada libro a 1,000 filas.\n- Compras y Pedidos importados quedan en borrador. En los módulos con código autogenerado, un código vacío crea un registro nuevo y un código informado identifica uno existente según el modo de importación; no existe columna `accion`.\n- `Resumen` fue reemplazado por `Analítica`, con KPIs, estados por módulo, inventario valorizado, alertas de stock, pedidos vencidos/próximos y productos más solicitados.\n- Analítica incorpora gráficos interactivos con Recharts: actividad diaria, estados por módulo, inventario valorizado por tipo y almacén, productos más pedidos y materiales más consumidos en producción, adaptados a modo claro/oscuro y móvil.\n- Etiquetas de formularios acortadas con tooltips explicativos para mantener alineados los controles en los modales.\n- Las tablas de los módulos muestran 8 registros por página por defecto, con selector de tamaño; el kardex conserva 30. En escritorio las cabeceras permanecen fijas bajo la barra superior al desplazarse.\n- Las tablas principales incluyen búsqueda por texto y los selectores de datos maestros permiten escribir para filtrar. El tipo de presentación de Compras y Almacén usa una lista estándar compartida (SACO, BOLSA, BOTELLA, CAJA, BIDÓN, CILINDRO, ROLLO, FARDO, LÁMINA, TAMBOR, PAQUETE).\n- La carga masiva permite elegir entre “Solo nuevos” y “Crear o actualizar” después de validar; en modo actualización se aplican los campos modificados de Almacén, Productos y Recetas, mientras Compras y Pedidos siguen sin sobrescribir registros existentes.\n- Las fotos de perfil permiten recorte cuadrado previo con arrastre, teclado y zoom; el archivo resultante se optimiza a 512 × 512 px antes de enviarse a Cloudinary.\n- Las materias primas y los componentes admiten una imagen de referencia en Cloudinary,",
     "priority": 3
   },
   {
-    "id": "38fe4cc8863b93fef7a3",
+    "id": "b49c4b45486eb25539e0",
     "source": "docs/implementation-status.md",
     "title": "Estado de implementación",
     "heading": "Estado de implementación > Completado",
-    "content": "permiten enviar la solicitud al proveedor por WhatsApp con materiales, códigos, presentaciones, cantidades y la imagen del material cuando existe.\n- Acciones de cabecera reorganizadas y comportamiento móvil mejorado para botones, filtros, tablas y modales Excel.\n- Modo claro/oscuro disponible desde el login y tema personal persistente disponible desde el cambio de contraseña y el dashboard.\n- Procesador de outbox para Pusher con reclamo concurrente, hasta 5 intentos, backoff exponencial, registro del último error y payload deduplicable mediante `eventId`.\n- Centro de notificaciones persistente en el encabezado: contador de no leídas, marcado individual/masivo, avisos emergentes y refresco automático de consultas por dominio.\n- Publicación en canales privados por empresa y dominio, autorizados según permisos; procesamiento oportunista cada 15 segundos mientras el dashboard está activo y endpoint adicional protegido con `WORKER_SECRET` para ejecución programada.\n- Suite de integración ejecutada contra ramas Neon temporales: 5 escenarios para rollback de compra inválida, idempotencia de stock inicial, aprobación concurrente sin doble contabilización, autenticación/bloqueo/cambio de contraseña y flujo completo Producción-Pedidos.\n- Producción validada de extremo a extremo con reserva, consumo valorizado, liberación de reserva e ingreso de producto terminado; Pedidos validado con reserva, despacho y protección ante reintentos duplicados.\n- Producción admite consolidar varias órdenes de pedido mediante una relación normalizada; el A5 actualizado muestra fecha de emisión en cabecera, mayor espacio en componentes y las columnas `TOTAL` y `TOTAL ESPERADO`.\n- El A5 de producción (con datos, en blanco y continuación) usa letra mayor en las celdas de contenido sin agrandar",
+    "content": "administrable desde el modal de Almacén con el permiso `inventory.image_manage`.\n- El ítem registra su sector/almacén de referencia: obligatorio para materia prima y componente, visible en la tabla y en Excel, y preseleccionado al registrar el saldo inicial.\n- Las compras registradas permiten enviar la solicitud al proveedor por WhatsApp con materiales, códigos, presentaciones, cantidades y la imagen del material cuando existe.\n- Acciones de cabecera reorganizadas y comportamiento móvil mejorado para botones, filtros, tablas y modales Excel.\n- Modo claro/oscuro disponible desde el login y tema personal persistente disponible desde el cambio de contraseña y el dashboard.\n- Procesador de outbox para Pusher con reclamo concurrente, hasta 5 intentos, backoff exponencial, registro del último error y payload deduplicable mediante `eventId`.\n- Centro de notificaciones persistente en el encabezado: contador de no leídas, marcado individual/masivo, avisos emergentes y refresco automático de consultas por dominio.\n- Publicación en canales privados por empresa y dominio, autorizados según permisos; procesamiento oportunista cada 15 segundos mientras el dashboard está activo y endpoint adicional protegido con `WORKER_SECRET` para ejecución programada.\n- Suite de integración ejecutada contra ramas Neon temporales: 5 escenarios para rollback de compra inválida, idempotencia de stock inicial, aprobación concurrente sin doble contabilización, autenticación/bloqueo/cambio de contraseña y flujo completo Producción-Pedidos.\n- Producción validada de extremo a extremo con reserva, consumo valorizado, liberación de reserva e ingreso de producto terminado; Pedidos validado con reserva, despacho y protección ante reintentos duplicados.\n- Producción admite consolidar varias órdenes de pedido",
     "priority": 3
   },
   {
-    "id": "0ed7292b8ecd5231360a",
+    "id": "50f0f33fb818734ba3ac",
     "source": "docs/implementation-status.md",
     "title": "Estado de implementación",
     "heading": "Estado de implementación > Completado",
-    "content": "cabeceras, filas más amplias para escribir y observaciones de una sola línea; el Excel A5 aplica el mismo criterio.\n- Logos/marcas por cliente registrados en Catálogos (solo nombre) y seleccionables al crear la orden desde el cliente de los pedidos vinculados, con autocompletado editable del campo Logo / marca.\n- Una orden conserva su logo/marca aunque la marca se desactive después; la reactivación solo se exige al elegir una nueva.\n- La producción vinculada no rebaja el estado de un pedido ya despachado y la fecha programada, las fechas de pedido y los mantenimientos se muestran sin desfase de un día en PDF, Kanban y calendario.\n- Lógica comprobable de credenciales y cambio de contraseña separada de la sesión/cookies de Next.js, manteniendo sin cambios el contrato de las rutas web.\n- Compatibilidad corregida con el adaptador HTTP de Neon para bloqueos consultivos PostgreSQL y mapeo explícito de saldos sin campos calculados ajenos al modelo.\n- Verificación visual local aprobada para el login y la redirección de visitantes anónimos.\n- TypeScript, ESLint y build de producción aprobados.",
+    "content": "mediante una relación normalizada; el A5 actualizado muestra fecha de emisión en cabecera, mayor espacio en componentes y las columnas `TOTAL` y `TOTAL ESPERADO`.\n- El A5 de producción (con datos, en blanco y continuación) usa letra mayor en las celdas de contenido sin agrandar cabeceras, filas más amplias para escribir y observaciones de una sola línea; el Excel A5 aplica el mismo criterio.\n- Logos/marcas por cliente registrados en Catálogos (solo nombre) y seleccionables al crear la orden desde el cliente de los pedidos vinculados, con autocompletado editable del campo Logo / marca.\n- Una orden conserva su logo/marca aunque la marca se desactive después; la reactivación solo se exige al elegir una nueva.\n- La producción vinculada no rebaja el estado de un pedido ya despachado y la fecha programada, las fechas de pedido y los mantenimientos se muestran sin desfase de un día en PDF, Kanban y calendario.\n- Lógica comprobable de credenciales y cambio de contraseña separada de la sesión/cookies de Next.js, manteniendo sin cambios el contrato de las rutas web.\n- Compatibilidad corregida con el adaptador HTTP de Neon para bloqueos consultivos PostgreSQL y mapeo explícito de saldos sin campos calculados ajenos al modelo.\n- Verificación visual local aprobada para el login y la redirección de visitantes anónimos.\n- TypeScript, ESLint y build de producción aprobados.",
     "priority": 3
   },
   {
@@ -384,11 +408,11 @@
     "priority": 3
   },
   {
-    "id": "cd4ed52d5afefa4e9320",
+    "id": "e349da67e4e270e3af2f",
     "source": "docs/ELECTRONIC_BILLING.md",
     "title": "Facturación electrónica SUNAT",
     "heading": "Facturación electrónica SUNAT > 5. Operación",
-    "content": "1. En **Ventas**, crea una venta en borrador y elige `Factura` o `Boleta`.\n2. Revisa cliente, RUC/DNI, dirección, productos, moneda, precios y forma de pago.\n3. Presiona **Emitir**. La aplicación envía el comprobante directamente y guarda su identificador, numeración y estado.\n4. Usa **SUNAT** para actualizar el estado y los botones fiscales para descargar PDF, XML o CDR.\n5. Los demás documentos se gestionan en **Comprobantes SUNAT**.\n\nUna factura requiere que el cliente tenga RUC válido de 11 dígitos. La boleta admite DNI u otros documentos soportados. El precio enviado a la API incluye IGV; LKINNOVA lo calcula desde el precio neto y la tasa de la venta.\n\nUna factura/boleta solo puede solicitar anulación después de estar aceptada. Las facturas usan comunicación de baja; las boletas usan resumen diario de anulación.",
+    "content": "1. En **Ventas**, crea una venta en borrador y elige `Factura` o `Boleta`.\n2. Revisa cliente, RUC/DNI, dirección, productos, moneda, precios y forma de pago.\n3. Presiona **Emitir**. La aplicación envía el comprobante directamente y guarda su identificador, numeración y estado.\n4. Usa **SUNAT** para actualizar el estado y los botones fiscales para descargar PDF, XML o CDR.\n5. Los demás documentos se gestionan en **Comprobantes SUNAT**.\n\nUna factura requiere que el cliente tenga RUC válido de 11 dígitos. La boleta admite DNI u otros documentos soportados. El precio enviado a la API incluye IGV; LKINNOVA lo calcula desde el precio neto y la tasa de la venta.\n\nUna factura/boleta solo puede solicitar anulación después de estar aceptada. Las facturas usan comunicación de baja; las boletas usan resumen diario de anulación. Ventas muestra «Anulación en trámite» mientras se resuelve la solicitud y bloquea nuevos pagos. La aceptación confirma la anulación. Si SUNAT rechaza la solicitud, la venta queda emitida y Ventas muestra el motivo disponible. El botón «Consultar anulación» actualiza la solicitud vinculada.",
     "priority": 3
   },
   {
@@ -480,19 +504,19 @@
     "priority": 2
   },
   {
-    "id": "50ed1a68f27ce7d7b618",
+    "id": "47295458cc406ea44b14",
     "source": "docs/excel/campos-importacion-y-reportes.md",
     "title": "Campos de importación y reportes Excel",
     "heading": "Campos de importación y reportes Excel > Columnas informativas o calculadas",
-    "content": "- Compras: `tipo_documento`, `fecha_tipo_cambio`, `fuente_tipo_cambio`, `estado`, `observaciones`, `tipo_presentacion`, `unidad_contenido`, `precio_unitario_con_igv`, `subtotal_neto`, `igv` y `total_linea`.\n- Almacén: `tipo_item` acepta `MATERIA_PRIMA`, `COMPONENTE`, `INSUMO_ELABORADO`, `MERMA` y `PRODUCTO_TERMINADO`. `COMPONENTE` se usa para cercos, viras e insertos; `material_componente` es opcional y acepta `PVC`, `TR`, `PU` o `EVA` solo para ese tipo. `almacen_codigo` define el sector del ítem (obligatorio para materia prima y componente en la aplicación; si se deja vacío al importar se usa `PRINCIPAL`) y, cuando hay stock inicial, también el almacén del movimiento. `stock_inicial`, `costo_unitario_pen`, `lote` y `fecha_inicial` pueden quedar vacíos si no hay stock inicial. `codigo_producto_proveedor`, `precio_neto` y `tasa_igv` son datos de referencia; `costo_total` se recalcula y no determina la importación.\n- Recetas: `producto_codigo` se conserva por compatibilidad con archivos antiguos; `variante_sku`, `unidad_salida` y `estado` son informativos. La importación crea la receta o versión como borrador. `costo_manual` es opcional y sin IGV; el costo calculado (sin IGV) se obtiene siempre en el sistema a partir de los materiales y no se importa.\n- Productos: `material` es opcional y acepta `PVC`, `TR`, `PU` o `EVA`; se aplica a todas las variantes del producto terminado. `categoria` y `precio_venta` son informativas. El producto no contiene cliente, marca, cerco ni insertos.\n- En Productos, `talla` usa el código agrupado completo: `N21`–`N33`, `J34`–`J37`, `D34`–`D40` o `C38`–`C43`. El prefijo distingue hormas con el mismo número, por ejemplo D40 y C40.\n- Pedidos: `marca_cliente` es opcional y debe pertenecer al cliente. `cerco_codigo`, `inserto_punta_codigo` e",
+    "content": "- Compras: `tipo_documento`, `fecha_tipo_cambio`, `fuente_tipo_cambio`, `estado`, `observaciones`, `tipo_presentacion`, `unidad_contenido`, `precio_unitario_con_igv`, `subtotal_neto`, `igv` y `total_linea`.\n- Almacén: `tipo_item` acepta `MATERIA_PRIMA`, `COMPONENTE`, `INSUMO_ELABORADO`, `MERMA` y `PRODUCTO_TERMINADO`. `COMPONENTE` se usa para cercos, viras e insertos; `material_componente` es opcional y acepta `PVC`, `TR`, `PU` o `EVA` como campo editable para ese tipo. Al reimportar una variante terminada, el material exportado o una celda vacía conservan su material. El alta, la clasificación como terminado y los cambios de nombre, material, unidad y activación de la variante se gestionan desde Productos. `almacen_codigo` define el sector del ítem (obligatorio para materia prima y componente en la aplicación; si se deja vacío al importar se usa `PRINCIPAL`) y, cuando hay stock inicial, también el almacén del movimiento. `stock_inicial`, `costo_unitario_pen`, `lote` y `fecha_inicial` pueden quedar vacíos si no hay stock inicial. `codigo_producto_proveedor`, `precio_neto` y `tasa_igv` son datos de referencia; `costo_total` se recalcula y no determina la importación.\n- Recetas: `producto_codigo` se conserva por compatibilidad con archivos antiguos; `variante_sku`, `unidad_salida` y `estado` son informativos. La importación crea la receta o versión como borrador. `costo_manual` es opcional y sin IGV; el costo calculado (sin IGV) se obtiene siempre en el sistema a partir de los materiales y no se importa.\n- Productos: `material` es opcional y acepta `PVC`, `TR`, `PU` o `EVA`; se aplica a todas las variantes del producto terminado. `precio_mayorista`, `precio_semimayorista` y `precio_minorista` son tarifas netas opcionales en soles. Una celda vacía conserva el precio",
     "priority": 2
   },
   {
-    "id": "dcc6201da498269aa16c",
+    "id": "8de2309e0ace5e163f4d",
     "source": "docs/excel/campos-importacion-y-reportes.md",
     "title": "Campos de importación y reportes Excel",
     "heading": "Campos de importación y reportes Excel > Columnas informativas o calculadas",
-    "content": "`inserto_talon_codigo` son adiciones opcionales por línea y deben referenciar ítems activos de tipo `COMPONENTE` en Almacén. `moneda`, `tipo_cambio_pen`, `estado`, `tasa_igv`, `subtotal_neto`, `igv` y `total_linea` son informativas. El pedido importado queda en borrador.",
+    "content": "anterior y las variantes de un mismo producto deben coincidir en las tarifas informadas. Para quitar una tarifa, borra el precio desde Productos. `categoria` y `precio_venta` son informativas. El producto no contiene cliente, marca, cerco ni insertos.\n- En Productos, `talla` usa el código agrupado completo: `N21`–`N33`, `J34`–`J37`, `D34`–`D40` o `C38`–`C43`. El prefijo distingue hormas con el mismo número, por ejemplo D40 y C40.\n- Pedidos: `marca_cliente` es opcional y debe pertenecer al cliente. `cerco_codigo`, `inserto_punta_codigo` e `inserto_talon_codigo` son adiciones opcionales por línea y deben referenciar ítems activos de tipo `COMPONENTE` en Almacén. `moneda`, `tipo_cambio_pen`, `estado`, `tasa_igv`, `subtotal_neto`, `igv` y `total_linea` son informativas. El pedido importado queda en borrador.",
     "priority": 2
   },
   {
@@ -528,27 +552,27 @@
     "priority": 2
   },
   {
-    "id": "f501c1ae86fa366e63fc",
+    "id": "4b2efbfc7d99bf865658",
     "source": "docs/integrations/sunat-ruc.md",
     "title": "Integración de consultas SUNAT",
     "heading": "Consulta DNI y RUC para proveedores y clientes > Alcance",
-    "content": "En **Catálogos > Proveedores** y **Catálogos > Clientes**, el usuario selecciona el tipo de documento antes de consultar:\n\n- **DNI:** completa el nombre de la persona a partir de un número de 8 dígitos.\n- **RUC:** completa los datos fiscales a partir de un número de 11 dígitos.\n\nLa consulta RUC completa:\n\n- nombre o razón social;\n- estado del RUC;\n- condición del domicilio;\n- dirección fiscal;\n- ubigeo, departamento, provincia y distrito.\n\nLos datos permanecen editables antes de guardar. El correo y el teléfono se registran manualmente porque el padrón público reducido de SUNAT no los entrega.",
+    "content": "En **Catálogos** y en el alta rápida de clientes y proveedores, la consulta comienza al completar el número del documento seleccionado. El botón **Consultar** permite reintentar.\n\n- **DNI:** completa el nombre de la persona a partir de un número de 8 dígitos.\n- **RUC:** completa los datos fiscales a partir de un número de 11 dígitos.\n\nLa consulta RUC completa los campos que informa el proveedor.\n\n- nombre o razón social;\n- estado del RUC;\n- condición del domicilio;\n- dirección fiscal;\n- ubigeo, departamento, provincia y distrito.\n\nSi el DNI solo devuelve el nombre, o el RUC devuelve ubicación parcial, el usuario puede completar los campos pendientes. Una nueva consulta del mismo documento conserva los campos manuales cuando la fuente los omite. El correo y el teléfono se registran manualmente porque el padrón público reducido de SUNAT no los entrega.",
     "priority": 2
   },
   {
-    "id": "74a9b6841a7ed2f2c78f",
+    "id": "044582338c6a6298f837",
     "source": "docs/integrations/sunat-ruc.md",
     "title": "Integración de consultas SUNAT",
     "heading": "Consulta DNI y RUC para proveedores y clientes > Proveedor de consulta",
-    "content": "La aplicación usa los endpoints de consulta DNI y RUC documentados por [APIS.NET.PE](https://apis.net.pe/consultar-dni-ruc.html). El servicio ofrece acceso inicial gratuito con un token. La cuota y las condiciones del plan dependen del proveedor y pueden cambiar.\n\nSUNAT publica el [padrón reducido del RUC](https://www.sunat.gob.pe/descargaPRR/mrc137_padron_reducido.html), pero no ofrece allí un endpoint REST oficial listo para una consulta individual desde la webapp. Por eso la integración se mantiene aislada detrás de un adaptador y puede reemplazarse en el futuro sin cambiar los formularios.",
+    "content": "La aplicación consulta primero la plataforma de facturación. Si falla, usa Decolecta (antes APIS.NET.PE). Si el RUC primario tiene una ubicación parcial, consulta también el respaldo y completa los campos compatibles con la ubicación principal. [Documentación de Decolecta](https://decolecta.gitbook.io/docs/servicios/integrations).\n\nSUNAT publica el [padrón reducido del RUC](https://www.sunat.gob.pe/descargaPRR/mrc137_padron_reducido.html), pero no ofrece allí un endpoint REST oficial listo para una consulta individual desde la webapp. Por eso la integración se mantiene aislada detrás de un adaptador y puede reemplazarse en el futuro sin cambiar los formularios.",
     "priority": 2
   },
   {
-    "id": "c68ec8289bad3805453c",
+    "id": "698408102b6b78789fbd",
     "source": "docs/integrations/sunat-ruc.md",
     "title": "Integración de consultas SUNAT",
     "heading": "Consulta DNI y RUC para proveedores y clientes > Configuración",
-    "content": "1. Generar dos tokens de consulta en el proveedor.\n2. Agregar estas variables al entorno local y a Vercel:\n\n```env\nSUNAT_RUC_API_URL=\"https://api.apis.net.pe/v2/sunat/ruc\"\nSUNAT_DNI_API_URL=\"https://api.decolecta.com/v1/reniec/dni\"\nSUNAT_RUC_API_TOKEN_1=\"primer-token-generado-en-el-panel\"\nSUNAT_RUC_API_TOKEN_2=\"segundo-token-generado-en-el-panel\"\n```\n\n3. Reiniciar o volver a desplegar la aplicación.\n\nLos tokens son exclusivamente de servidor: no usan el prefijo `NEXT_PUBLIC_`, no se envían al navegador y no deben subirse a Git. En cada consulta se elige aleatoriamente cuál se intenta primero. Si esa clave está limitada, no autorizada o el proveedor falla, la solicitud intenta automáticamente la segunda. La variable anterior `SUNAT_RUC_API_TOKEN` se conserva únicamente como compatibilidad cuando no se configuraron las dos nuevas.",
+    "content": "1. Generar dos tokens de consulta en el proveedor.\n2. Agregar estas variables al entorno local y a Vercel:\n\n```env\nSUNAT_RUC_API_URL=\"https://api.decolecta.com/v1/sunat/ruc\"\nSUNAT_DNI_API_URL=\"https://api.decolecta.com/v1/reniec/dni\"\nSUNAT_RUC_API_TOKEN_1=\"primer-token-generado-en-el-panel\"\nSUNAT_RUC_API_TOKEN_2=\"segundo-token-generado-en-el-panel\"\n```\n\n3. Reiniciar o volver a desplegar la aplicación.\n\nLos tokens son exclusivamente de servidor: no usan el prefijo `NEXT_PUBLIC_`, no se envían al navegador y no deben subirse a Git. En cada consulta se elige aleatoriamente cuál se intenta primero. Si esa clave está limitada, no autorizada o el proveedor falla, la solicitud intenta automáticamente la segunda. La variable anterior `SUNAT_RUC_API_TOKEN` se conserva únicamente como compatibilidad cuando no se configuraron las dos nuevas.",
     "priority": 2
   },
   {

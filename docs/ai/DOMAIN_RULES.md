@@ -144,6 +144,8 @@ El kardex es inmutable. Correcciones contables deben realizarse mediante movimie
 
 ## 6. Productos y SKU
 
+- Cada cliente se registra como semimayorista por defecto y puede elegirse mayorista o minorista. Cada producto admite tres precios unitarios netos opcionales en PEN, compartidos por sus variantes. Pedidos, revisión de foto y Cotizaciones sugieren el precio según el cliente y permiten editarlo. En otra moneda se divide la tarifa por el tipo de cambio del documento. Sin tarifa se ingresa el precio manualmente. Los cambios de catálogo se aplican a selecciones nuevas y conservan los precios guardados.
+
 - Producto representa el modelo de suela.
 - `matrixCode` es el código interno de matriz conocido por la fábrica.
 - Una variante combina grupo de talla, número de talla, color principal C1 y color secundario C2 opcional. El mismo número no representa la misma horma entre grupos: D40 y C40 son tallas distintas.
@@ -271,7 +273,7 @@ DRAFT → CONFIRMED → IN_PRODUCTION/READY → DISPATCHED
 - Cerco/vira, inserto de punta e inserto de talón son adiciones opcionales de cada línea del pedido, nunca atributos del producto. Solo pueden seleccionarse ítems activos de Almacén que no sean productos terminados; la referencia histórica se conserva si el ítem se desactiva después.
 - La lectura de IA nunca crea documentos por sí sola: el usuario debe seleccionar cliente, revisar o corregir cada variante, completar precios y confirmar explícitamente.
 - El nombre leído se contrasta únicamente con clientes activos de la misma empresa. La comparación tolera mayúsculas, tildes, puntuación, razón social y errores menores; una coincidencia ambigua o débil nunca autoselecciona y exige elegir manualmente un cliente registrado.
-- La venta propuesta usa `Crédito` como forma de pago inicial. El flujo no solicita observaciones libres y solo muestra el tipo de cambio cuando la moneda elegida es USD.
+- La venta propuesta usa `Crédito` como forma de pago inicial. El flujo no solicita observaciones libres y solo muestra el tipo de cambio cuando la moneda elegida requiere conversión a soles.
 - La foto representa producción terminada antes de su registro en el sistema. Al confirmar se crea un pedido `DISPATCHED`, un Pick & Pack administrativo `DISPATCHED` y una venta `DRAFT` dentro de una sola transacción, sin reservar, validar ni descontar stock y sin crear movimientos de kardex.
 - El origen `IMAGE_ALREADY_PRODUCED`, la imagen original, la lectura de IA, los valores confirmados, el proveedor y la omisión intencional de inventario quedan trazados. Las adiciones seleccionadas quedan vinculadas a las líneas, pero no crean retroactivamente una orden de producción ni consumen materiales.
 - La factura o boleta no se emite automáticamente. La venta generada debe revisarse y emitirse manualmente desde Ventas.
@@ -300,7 +302,7 @@ DRAFT → ISSUED → VOIDED, solo si no tiene pagos
 - Usa la cantidad realmente empacada en Pick & Pack; la cantidad no se edita en Ventas.
 - Crear, emitir, pagar o anular una venta no mueve stock: el kardex ya se actualizó durante el despacho.
 - Registra código automático `VTA-AAAA-######`, tipo de documento, serie, número, moneda, tipo de cambio, descuento, IGV y vencimiento.
-- La emisión es interna y no representa facturación electrónica ni comunicación con SUNAT.
+- Emitir una factura o boleta envía el comprobante a la plataforma SUNAT. Las demás ventas se emiten internamente. Una solicitud de baja mantiene la venta emitida y bloquea pagos hasta resolverse. La aceptación anula la venta y el rechazo conserva la emisión.
 - Una venta emitida admite pagos parciales sin superar el saldo; el estado de pago es Pendiente, Parcial o Pagada.
 - Una venta con pagos registrados no puede anularse en este MVP.
 

@@ -1,7 +1,9 @@
 import { readServerEnv } from "@/lib/env/server";
 import { configuredSunatApiTokens, randomizedSunatApiTokens } from "./sunat-token-pool";
 
-export type DniLookupResult = {
+import { taxpayerLocation, type TaxpayerLocation } from "../domain/taxpayer-location";
+
+export type DniLookupResult = TaxpayerLocation & {
   dni: string;
   name: string;
   firstNames: string | null;
@@ -33,6 +35,7 @@ export function mapApisNetPeDni(payload: unknown, consultedAt = new Date().toISO
   const name = optionalText(data.full_name) ?? optionalText(data.nombre) ?? optionalText(data.nombre_completo);
   if (!dni || !name) throw new DniLookupError("DNI_PROVIDER_UNAVAILABLE", "El servicio de consulta DNI devolvió datos incompletos.", 502);
   return {
+    ...taxpayerLocation(data),
     dni,
     name,
     firstNames: optionalText(data.first_name) ?? optionalText(data.nombres),

@@ -10,11 +10,13 @@ import { toast } from "sonner";
 import { ResponsiveTable as Table } from "@/components/common/responsive-table";
 import { sizeGroupLabel, type ProductSizeGroup } from "@/modules/products/domain/size-groups";
 
+import { suggestedPrice, type ProductPrices, type CustomerTier } from "@/modules/products/domain/customer-pricing";
+
 type Provider = "openai" | "anthropic";
 type Option = { value: Provider; label: string };
-type Customer = { id: string; code: string; name: string; brands: { id: string; name: string; active: boolean }[] };
+type Customer = { priceTier?: CustomerTier | null; id: string; code: string; name: string; brands: { id: string; name: string; active: boolean }[] };
 type Currency = { id: string; code: string; name: string; symbol: string; isBase: boolean; exchangeRates: { rate: string; rateDate: string }[] };
-type Variant = { id: string; sku: string; product: { name: string; sizeGroup: ProductSizeGroup }; size: { name: string }; color: { name: string }; secondaryColor?: { name: string } | null };
+type Variant = { id: string; sku: string; product: ProductPrices & { name: string; sizeGroup: ProductSizeGroup }; size: { name: string }; color: { name: string }; secondaryColor?: { name: string } | null };
 type ComponentItem = { id: string; code: string; name: string; componentMaterial?: "PVC" | "TR" | "PU" | "EVA" | null; unit: { symbol: string } };
 type ReviewLine = {
   key: string;
@@ -32,7 +34,7 @@ type ReviewLine = {
   size: string;
   quantity: number;
   productVariantId: string | null;
-  unitPrice: number;
+  unitPrice: number | undefined;
   matchStatus: "MATCHED" | "AMBIGUOUS" | "NOT_FOUND";
 };
 type Analysis = {
@@ -52,7 +54,7 @@ type FormValue = { provider: Provider; customerId: string; customerBrandId?: str
 
 function currencyExchangeRate(currency?: Currency) {
   if (!currency || currency.isBase) return 1;
-  return Number(currency.exchangeRates[0]?.rate ?? 1);
+  return currency.exchangeRates[0] ? Number(currency.exchangeRates[0].rate) : undefined;
 }
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
@@ -118,6 +120,12 @@ export function OrderImageImportModal({
     setLines([]);
   };
 
+  const priceFor = (variantId: string | null, customerId = form.getFieldValue("customerId"), rate: number | null | undefined = form.getFieldValue("exchangeRate")) =>
+    suggestedPrice(customers.find((customer) => customer.id === customerId)?.priceTier,
+      variants.find((variant) => variant.id === variantId)?.product, rate);
+  const reprice = (customerId: string, rate: number | null | undefined) => {
+    setLines((current) => current.map((line) => ({ ...line, unitPrice: priceFor(line.productVariantId, customerId, rate) })));
+  };
   const analyze = useMutation({
     mutationFn: async () => {
       const provider = form.getFieldValue("provider");
@@ -130,7 +138,7 @@ export function OrderImageImportModal({
     },
     onSuccess: (value) => {
       setAnalysis(value);
-      setLines(value.lines.map((line) => ({ ...line, fenceItemId: null, toeInsertItemId: null, heelInsertItemId: null, unitPrice: 0 })));
+      setLines(value.lines.map((line) => ({ ...line, fenceItemId: null, toeInsertItemId: null, heelInsertItemId: null, unitPrice: priceFor(line.productVariantId, value.suggestedCustomerId ?? "") })));
       if (value.extracted.date) form.setFieldValue("requestedAt", dayjs(value.extracted.date));
       form.setFieldValue("customerId", value.suggestedCustomerId ?? undefined);
       form.setFieldValue("customerBrandId", undefined);
@@ -143,13 +151,13 @@ export function OrderImageImportModal({
     mutationFn: async () => {
       const values = await form.validateFields();
       if (!file || !analysis) throw new Error("Analiza la foto antes de confirmar.");
-      if (lines.some((line) => !line.productVariantId || line.quantity <= 0 || line.unitPrice < 0)) throw new Error("Confirma variante, cantidad y precio en todas las tallas.");
+      if (lines.some((line) => !line.productVariantId || line.quantity <= 0 || line.unitPrice == null || line.unitPrice < 0)) throw new Error("Confirma variante, cantidad y precio en todas las tallas.");
       const body = new FormData();
       const currency = currencies.find((item) => item.id === values.currencyId);
       body.append("file", file);
       body.append("payload", JSON.stringify({
         ...values,
-        exchangeRate: currency?.code === "USD" ? values.exchangeRate : currencyExchangeRate(currency),
+        exchangeRate: currency?.isBase ? 1 : values.exchangeRate,
         requestedAt: values.requestedAt.format("YYYY-MM-DD"),
         extractedData: analysis.extracted,
         lines: lines.map((line) => ({ productVariantId: line.productVariantId, fenceItemId: line.fenceItemId, toeInsertItemId: line.toeInsertItemId, heelInsertItemId: line.heelInsertItemId, quantity: line.quantity, unitPrice: line.unitPrice, sourceRowIndex: line.rowIndex, material: line.material, hasFence: line.hasFence, colorMode: line.colorMode })),
@@ -206,10 +214,10 @@ export function OrderImageImportModal({
   const columns: ColumnsType<ReviewLine> = [
     { title: "Datos leídos", width: 220, render: (_, line) => <Space direction="vertical" size={6} style={{ width: "100%" }}><Typography.Text strong>{line.internalProductCode ?? line.productCode ?? "Sin código"} · talla {line.size}</Typography.Text><Select allowClear aria-label="Tipo de color" value={line.colorMode ?? undefined} placeholder="Color no indicado" onChange={(value) => updateRowMetadata(line.rowIndex, { colorMode: value ?? null })} options={[{ value: "UNICOLOR", label: "Unicolor" }, { value: "BICOLOR", label: "Bicolor" }]} style={{ width: "100%" }} /><Select allowClear aria-label="Uso de cerco" value={line.hasFence === null ? undefined : line.hasFence} placeholder="Cerco no indicado" onChange={(value) => updateRowMetadata(line.rowIndex, { hasFence: value ?? null, ...(value === false ? { fenceItemId: null } : {}) })} options={[{ value: true, label: "Con cerco" }, { value: false, label: "Sin cerco" }]} style={{ width: "100%" }} /></Space> },
     { title: "Material", width: 220, render: (_, line) => <Input value={line.material ?? ""} placeholder="Ej. caucho negro" onChange={(event) => updateRowMetadata(line.rowIndex, { material: event.target.value || null })} /> },
-    { title: "Variante confirmada", width: 360, render: (_, line) => <Select status={!line.productVariantId ? "error" : undefined} showSearch optionFilterProp="label" value={line.productVariantId ?? undefined} placeholder="Selecciona la variante correcta" onChange={(value) => updateLine(line.key, { productVariantId: value, matchStatus: "MATCHED" })} options={variantOptions.map((item) => ({ value: item.id, label: item.label }))} style={{ width: "100%" }} /> },
+    { title: "Variante confirmada", width: 360, render: (_, line) => <Select status={!line.productVariantId ? "error" : undefined} showSearch optionFilterProp="label" value={line.productVariantId ?? undefined} placeholder="Selecciona la variante correcta" onChange={(value) => updateLine(line.key, { productVariantId: value, unitPrice: priceFor(value), matchStatus: "MATCHED" })} options={variantOptions.map((item) => ({ value: item.id, label: item.label }))} style={{ width: "100%" }} /> },
     { title: "Adiciones del pedido", width: 280, render: (_, line) => <Space direction="vertical" size={6} style={{ width: "100%" }}><Select allowClear disabled={line.hasFence === false} value={line.fenceItemId ?? undefined} placeholder={line.hasFence === false ? "Sin cerco / vira" : "Selecciona cerco / vira"} onChange={(value) => updateRowMetadata(line.rowIndex, { fenceItemId: value ?? null, ...(value ? { hasFence: true } : {}) })} options={componentItems.map((item) => ({ value: item.id, label: `${item.code} · ${item.name}${item.componentMaterial ? ` · ${item.componentMaterial}` : ""} · ${item.unit.symbol}` }))} /><Select allowClear value={line.toeInsertItemId ?? undefined} placeholder="Sin inserto de punta" onChange={(value) => updateRowMetadata(line.rowIndex, { toeInsertItemId: value ?? null })} options={componentItems.map((item) => ({ value: item.id, label: `${item.code} · ${item.name}${item.componentMaterial ? ` · ${item.componentMaterial}` : ""} · ${item.unit.symbol}` }))} /><Select allowClear value={line.heelInsertItemId ?? undefined} placeholder="Sin inserto de talón" onChange={(value) => updateRowMetadata(line.rowIndex, { heelInsertItemId: value ?? null })} options={componentItems.map((item) => ({ value: item.id, label: `${item.code} · ${item.name}${item.componentMaterial ? ` · ${item.componentMaterial}` : ""} · ${item.unit.symbol}` }))} /></Space> },
     { title: "Cantidad", width: 120, render: (_, line) => <InputNumber min={0.001} precision={3} value={line.quantity} onChange={(value) => updateLine(line.key, { quantity: Number(value ?? 0) })} style={{ width: "100%" }} /> },
-    { title: "Precio unit.", width: 140, render: (_, line) => <InputNumber min={0} precision={2} value={line.unitPrice} onChange={(value) => updateLine(line.key, { unitPrice: Number(value ?? 0) })} style={{ width: "100%" }} /> },
+    { title: "Precio unit.", width: 140, render: (_, line) => <InputNumber min={0} precision={2} value={line.unitPrice} onChange={(value) => updateLine(line.key, { unitPrice: value ?? undefined })} style={{ width: "100%" }} /> },
   ];
 
   const close = () => { if (!analyze.isPending && !confirm.isPending) { reset(); onCancel(); } };
@@ -229,11 +237,11 @@ export function OrderImageImportModal({
     <Form form={form} layout="vertical">
       <div className="purchase-form-grid">
         <Form.Item name="provider" label="IA para leer la foto" rules={[{ required: true }]}><Select options={providers} placeholder="Selecciona un proveedor" /></Form.Item>
-        <Form.Item name="customerId" label="Cliente" rules={[{ required: true }]}><Select showSearch optionFilterProp="label" onChange={() => form.setFieldValue("customerBrandId", undefined)} options={customers.map((item) => ({ value: item.id, label: `${item.code} · ${item.name}` }))} /></Form.Item>
+        <Form.Item name="customerId" label="Cliente" rules={[{ required: true }]}><Select showSearch optionFilterProp="label" onChange={(id) => { form.setFieldValue("customerBrandId", undefined); reprice(id, form.getFieldValue("exchangeRate")); }} options={customers.map((item) => ({ value: item.id, label: `${item.code} · ${item.name}` }))} /></Form.Item>
         <Form.Item name="customerBrandId" label="Marca del cliente"><Select allowClear disabled={!selectedCustomerId} showSearch optionFilterProp="label" placeholder={selectedCustomerId ? "Sin marca" : "Selecciona primero el cliente"} options={customerBrands.map((brand) => ({ value: brand.id, label: brand.name }))} /></Form.Item>
         <Form.Item name="requestedAt" label="Fecha" rules={[{ required: true }]}><DatePicker style={{ width: "100%" }} /></Form.Item>
-        <Form.Item name="currencyId" label="Moneda" rules={[{ required: true }]}><Select onChange={(currencyId) => { const currency = currencies.find((item) => item.id === currencyId); form.setFieldValue("exchangeRate", currencyExchangeRate(currency)); }} options={currencies.map((item) => ({ value: item.id, label: `${item.code} · ${item.name}` }))} /></Form.Item>
-        {selectedCurrency?.code === "USD" ? <Form.Item name="exchangeRate" label="Tipo de cambio" rules={[{ required: true, message: "Ingresa el tipo de cambio." }, { type: "number", min: 0.000001, message: "El tipo de cambio debe ser mayor que cero." }]}><InputNumber min={0.000001} precision={6} style={{ width: "100%" }} /></Form.Item> : null}
+        <Form.Item name="currencyId" label="Moneda" rules={[{ required: true }]}><Select onChange={(currencyId) => { const currency = currencies.find((item) => item.id === currencyId); form.setFieldValue("exchangeRate", currencyExchangeRate(currency)); reprice(form.getFieldValue("customerId"), currencyExchangeRate(currency)); }} options={currencies.map((item) => ({ value: item.id, label: `${item.code} · ${item.name}` }))} /></Form.Item>
+        {selectedCurrency && !selectedCurrency.isBase ? <Form.Item name="exchangeRate" label="Tipo de cambio" rules={[{ required: true, message: "Ingresa el tipo de cambio." }, { type: "number", min: 0.000001, message: "El tipo de cambio debe ser mayor que cero." }]}><InputNumber onChange={(rate) => reprice(form.getFieldValue("customerId"), rate)} min={0.000001} precision={6} style={{ width: "100%" }} /></Form.Item> : null}
         <Form.Item name="documentType" label="Comprobante previsto" rules={[{ required: true }]}><Select options={[{ value: "INVOICE", label: "Factura" }, { value: "RECEIPT", label: "Boleta" }]} /></Form.Item>
         <Form.Item name="paymentMethod" label="Forma de pago" rules={[{ required: true }]}><Select options={[{ value: "CASH", label: "Efectivo" }, { value: "TRANSFER", label: "Transferencia" }, { value: "CARD", label: "Tarjeta" }, { value: "CREDIT", label: "Crédito" }, { value: "OTHER", label: "Otro" }]} /></Form.Item>
       </div>

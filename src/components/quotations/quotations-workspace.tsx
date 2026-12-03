@@ -15,9 +15,11 @@ import { formatPercentage, formatQuantity, UNIT_COST_PRECISION } from "@/lib/for
 import { quotationTotals } from "@/modules/quotations/domain/quotation-calculations";
 import { AdvancedFilterField, AdvancedFiltersDrawer } from "@/components/common/advanced-filters-drawer";
 
-type Variant = { id: string; sku: string; product: { code: string; name: string }; size: { name: string }; color: { name: string }; secondaryColor?: { name: string }; inventoryItem: { unit: { symbol: string } } };
+import { suggestedPrice, type ProductPrices, type CustomerTier } from "@/modules/products/domain/customer-pricing";
+
+type Variant = { id: string; sku: string; product: ProductPrices & { code: string; name: string }; size: { name: string }; color: { name: string }; secondaryColor?: { name: string }; inventoryItem: { unit: { symbol: string } } };
 type Currency = { id: string; code: string; name: string; symbol: string; isBase: boolean; exchangeRates: { rate: string; rateDate: string }[] };
-type Options = { igvRate: string; customers: { id: string; code: string; name: string; taxId?: string }[]; currencies: Currency[]; variants: Variant[] };
+type Options = { igvRate: string; customers: { priceTier?: CustomerTier | null; id: string; code: string; name: string; taxId?: string }[]; currencies: Currency[]; variants: Variant[] };
 type QuotationLine = { id: string; quantity: string; unitPrice: string; productVariant: Omit<Variant, "inventoryItem"> };
 type Quotation = { id: string; number: string; status: string; issueDate: string; validUntil: string; promisedAt?: string; exchangeRate: string; discountRate: string; taxRate: string; paymentTerms?: string; deliveryTerms?: string; notes?: string; customer: { id: string; code: string; name: string }; currency: Omit<Currency, "exchangeRates">; salesOrder?: { id: string; number: string }; lines: QuotationLine[] };
 type QuotationForm = { customerId: string; currencyId: string; issueDate: Dayjs; validUntil: Dayjs; promisedAt?: Dayjs; exchangeRate: number; discountRate: number; paymentTerms?: string; deliveryTerms?: string; notes?: string; lines: { productVariantId: string; quantity: number; unitPrice: number }[] };
@@ -76,7 +78,7 @@ export function QuotationsWorkspace({ permissions }: { permissions: string[] }) 
     const baseCurrency = options.data?.currencies.find((currency) => currency.isBase) ?? options.data?.currencies[0];
     setEditing(undefined);
     form.resetFields();
-    form.setFieldsValue({ issueDate: dayjs(), validUntil: dayjs().add(15, "day"), currencyId: baseCurrency?.id, exchangeRate: baseCurrency?.isBase ? 1 : Number(baseCurrency?.exchangeRates[0]?.rate ?? 1), discountRate: 0, lines: [{ quantity: 1, unitPrice: 0 }] });
+    form.setFieldsValue({ issueDate: dayjs(), validUntil: dayjs().add(15, "day"), currencyId: baseCurrency?.id, exchangeRate: baseCurrency?.isBase ? 1 : Number(baseCurrency?.exchangeRates[0]?.rate ?? 0) || undefined, discountRate: 0, lines: [{ quantity: 1, unitPrice: 0 }] });
     setOpen(true);
   };
   const openEdit = (quotation: Quotation) => {
@@ -84,9 +86,19 @@ export function QuotationsWorkspace({ permissions }: { permissions: string[] }) 
     form.setFieldsValue({ customerId: quotation.customer.id, currencyId: quotation.currency.id, issueDate: dayjs(quotation.issueDate), validUntil: dayjs(quotation.validUntil), promisedAt: quotation.promisedAt ? dayjs(quotation.promisedAt) : undefined, exchangeRate: Number(quotation.exchangeRate), discountRate: Number(quotation.discountRate), paymentTerms: quotation.paymentTerms, deliveryTerms: quotation.deliveryTerms, notes: quotation.notes, lines: quotation.lines.map((line) => ({ productVariantId: line.productVariant.id, quantity: Number(line.quantity), unitPrice: Number(line.unitPrice) })) });
     setOpen(true);
   };
+  const priceFor = (variantId: string, customerId = form.getFieldValue("customerId"), rate = form.getFieldValue("exchangeRate")) =>
+    suggestedPrice(options.data?.customers.find((item) => item.id === customerId)?.priceTier,
+      options.data?.variants.find((item) => item.id === variantId)?.product, rate);
+  const reprice = (customerId: string, rate: number | null) => {
+    (form.getFieldValue("lines") ?? []).forEach((line: QuotationForm["lines"][number], index: number) => {
+      if (line?.productVariantId) form.setFieldValue(["lines", index, "unitPrice"], priceFor(line.productVariantId, customerId, rate));
+    });
+  };
   const changeCurrency = (id: string) => {
     const currency = options.data?.currencies.find((item) => item.id === id);
-    form.setFieldValue("exchangeRate", currency?.isBase ? 1 : Number(currency?.exchangeRates[0]?.rate ?? 1));
+    const rate = currency?.isBase ? 1 : Number(currency?.exchangeRates[0]?.rate ?? 0) || null;
+    form.setFieldValue("exchangeRate", rate);
+    reprice(form.getFieldValue("customerId"), rate);
   };
 
   const lineColumns: ColumnsType<QuotationLine> = [
@@ -124,17 +136,17 @@ export function QuotationsWorkspace({ permissions }: { permissions: string[] }) 
       <Form form={form} layout="vertical" onFinish={(values) => save.mutate(values)}>
         <div className="purchase-form-grid">
           {editing ? <Form.Item label="Código"><Input disabled value={editing.number} /></Form.Item> : null}
-          <Form.Item name="customerId" label="Cliente" rules={[{ required: true }]}><Select showSearch optionFilterProp="label" options={options.data?.customers.map((customer) => ({ value: customer.id, label: `${customer.code} · ${customer.name}` }))} /></Form.Item>
+          <Form.Item name="customerId" label="Cliente" rules={[{ required: true }]}><Select onChange={(id) => reprice(id, form.getFieldValue("exchangeRate"))} showSearch optionFilterProp="label" options={options.data?.customers.map((customer) => ({ value: customer.id, label: `${customer.code} · ${customer.name}` }))} /></Form.Item>
           <Form.Item name="issueDate" label="Fecha de emisión" rules={[{ required: true }]}><DatePicker style={{ width: "100%" }} /></Form.Item>
           <Form.Item name="validUntil" label="Válida hasta" rules={[{ required: true }]}><DatePicker style={{ width: "100%" }} /></Form.Item>
           <Form.Item name="promisedAt" label="Fecha de entrega"><DatePicker style={{ width: "100%" }} /></Form.Item>
           <Form.Item name="currencyId" label="Moneda" rules={[{ required: true }]}><Select onChange={changeCurrency} options={options.data?.currencies.map((currency) => ({ value: currency.id, label: `${currency.code} · ${currency.name}` }))} /></Form.Item>
-          <Form.Item name="exchangeRate" label="Tipo de cambio" rules={[{ required: true }]}><InputNumber min={0.001} precision={UNIT_COST_PRECISION} disabled={selectedCurrency?.isBase} style={{ width: "100%" }} /></Form.Item>
+          <Form.Item name="exchangeRate" label="Tipo de cambio" rules={[{ required: true }]}><InputNumber onChange={(rate) => reprice(form.getFieldValue("customerId"), rate)} min={0.001} precision={UNIT_COST_PRECISION} disabled={selectedCurrency?.isBase} style={{ width: "100%" }} /></Form.Item>
           <Form.Item name="discountRate" label="Descuento (%)" rules={[{ required: true }]}><InputNumber min={0} max={100} precision={2} style={{ width: "100%" }} /></Form.Item>
         </div>
         <div className="purchase-form-grid"><Form.Item name="paymentTerms" label="Condiciones de pago"><Input.TextArea rows={2} /></Form.Item><Form.Item name="deliveryTerms" label="Condiciones de entrega"><Input.TextArea rows={2} /></Form.Item></div>
         <Form.Item name="notes" label="Observaciones"><Input.TextArea rows={2} /></Form.Item>
-        <Form.List name="lines">{(fields, { add, remove }) => <Space direction="vertical" style={{ width: "100%" }}><Typography.Title level={5}>Productos cotizados</Typography.Title>{fields.map((field, index) => <Card size="small" key={field.key} title={`Línea ${index + 1}`} extra={fields.length > 1 ? <Button type="link" danger onClick={() => remove(field.name)}>Quitar</Button> : null}><div className="purchase-form-grid"><Form.Item name={[field.name, "productVariantId"]} label="Variante" rules={[{ required: true }]}><Select showSearch optionFilterProp="label" options={options.data?.variants.map((variant) => ({ value: variant.id, label: `${variant.sku} · ${variant.product.name} · Talla ${variant.size.name} · ${[variant.color.name, variant.secondaryColor?.name].filter(Boolean).join(" / ")}` }))} /></Form.Item><Form.Item name={[field.name, "quantity"]} label="Cantidad" rules={[{ required: true }]}><InputNumber min={0.001} precision={3} style={{ width: "100%" }} /></Form.Item><Form.Item name={[field.name, "unitPrice"]} label={`Precio unitario ${selectedCurrency?.code ?? ""}`} rules={[{ required: true }]}><InputNumber min={0} precision={2} style={{ width: "100%" }} /></Form.Item></div></Card>)}<Button block icon={<PlusOutlined />} onClick={() => add({ quantity: 1, unitPrice: 0 })}>Agregar producto</Button></Space>}</Form.List>
+        <Form.List name="lines">{(fields, { add, remove }) => <Space direction="vertical" style={{ width: "100%" }}><Typography.Title level={5}>Productos cotizados</Typography.Title>{fields.map((field, index) => <Card size="small" key={field.key} title={`Línea ${index + 1}`} extra={fields.length > 1 ? <Button type="link" danger onClick={() => remove(field.name)}>Quitar</Button> : null}><div className="purchase-form-grid"><Form.Item name={[field.name, "productVariantId"]} label="Variante" rules={[{ required: true }]}><Select onChange={(id) => form.setFieldValue(["lines", field.name, "unitPrice"], priceFor(id))} showSearch optionFilterProp="label" options={options.data?.variants.map((variant) => ({ value: variant.id, label: `${variant.sku} · ${variant.product.name} · Talla ${variant.size.name} · ${[variant.color.name, variant.secondaryColor?.name].filter(Boolean).join(" / ")}` }))} /></Form.Item><Form.Item name={[field.name, "quantity"]} label="Cantidad" rules={[{ required: true }]}><InputNumber min={0.001} precision={3} style={{ width: "100%" }} /></Form.Item><Form.Item name={[field.name, "unitPrice"]} label={`Precio unitario ${selectedCurrency?.code ?? ""}`} rules={[{ required: true }]}><InputNumber min={0} precision={2} style={{ width: "100%" }} /></Form.Item></div></Card>)}<Button block icon={<PlusOutlined />} onClick={() => add({ quantity: 1, unitPrice: 0 })}>Agregar producto</Button></Space>}</Form.List>
         <Descriptions bordered size="small" column={{ xs: 1, sm: 2, md: 3 }} style={{ marginTop: 18 }} items={[
           { key: "subtotal", label: "Subtotal", children: `${selectedCurrency?.symbol ?? ""} ${preview.subtotal.toFixed(2)}` },
           { key: "igv", label: `IGV (${formatPercentage(options.data?.igvRate ?? 18)} %)`, children: `${selectedCurrency?.symbol ?? ""} ${preview.tax.toFixed(2)}` },
