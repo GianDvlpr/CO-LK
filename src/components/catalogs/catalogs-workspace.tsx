@@ -3,7 +3,7 @@
 import { CheckCircleOutlined, CloudSyncOutlined, DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined, StopOutlined, TagsOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, Checkbox, Empty, Form, Input, InputNumber, Modal, Select, Space, Tabs, Tag, Tooltip } from "antd";
-import type { ColumnsType } from "antd/es/table";
+import type { ColumnsType, ColumnType } from "antd/es/table";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ModuleHeadingIntro } from "@/components/common/module-heading-intro";
@@ -82,14 +82,27 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   return payload.data;
 }
 
-const commonColumns: ColumnsType<Common> = [
-  { title: "Código", dataIndex: "code", width: 130, render: (value) => <strong>{value}</strong> },
-  { title: "Nombre", dataIndex: "name", width: 260 },
-];
-const contactColumns: ColumnsType<Common> = [
-  ...commonColumns,
-  { title: "Documento", dataIndex: "taxId", width: 190, render: (value, row) => value ? <Space size={4}><Tag>{row.documentType ?? (value.length === 8 ? "DNI" : "RUC")}</Tag><span>{value}</span></Space> : "—" },
-  { title: "Estado", dataIndex: "active", width: 100, render: (value) => value === false ? <Tag>Inactivo</Tag> : <Tag color="green">Activo</Tag> },
+const codeColumn: ColumnType<Common> = { title: "Código", dataIndex: "code", width: 130, render: (value) => <strong>{value}</strong> };
+const nameColumn: ColumnType<Common> = { title: "Nombre", dataIndex: "name", width: 260 };
+const documentColumn: ColumnType<Common> = {
+  title: "Documento", dataIndex: "taxId", width: 190,
+  render: (value, row) => value ? <Space size={4}><Tag>{row.documentType ?? (value.length === 8 ? "DNI" : "RUC")}</Tag><span>{value}</span></Space> : "—",
+};
+const statusColumn: ColumnType<Common> = {
+  title: "Estado", dataIndex: "active", width: 100,
+  render: (value) => value === false ? <Tag>Inactivo</Tag> : <Tag color="green">Activo</Tag>,
+};
+
+const commonColumns: ColumnsType<Common> = [codeColumn, nameColumn];
+const contactColumns: ColumnsType<Common> = [...commonColumns, documentColumn, statusColumn];
+const customerActionsWidth = 330;
+const customerColumns: ColumnsType<Common> = [
+  { ...codeColumn, width: 115 },
+  // El nombre ocupa el espacio restante y puede envolver razones sociales largas.
+  { ...nameColumn, width: undefined, onCell: () => ({ style: { overflowWrap: "anywhere" } }) },
+  { ...documentColumn, width: 165 },
+  { title: "Tipo de cliente", dataIndex: "priceTier", width: 145, render: (tier: CustomerTier | null) => tierLabels[tier ?? defaultCustomerTier] },
+  { ...statusColumn, width: 95 },
 ];
 
 export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
@@ -209,10 +222,12 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
   };
 
   const table = (type: CatalogType, data: Common[], columns: ColumnsType<Common> = commonColumns) => {
+    const isCustomer = type === "CUSTOMER";
+    const scrollWidth = isCustomer ? 710 + (canManage ? customerActionsWidth : 0) : type === "SUPPLIER" ? 900 : 720;
     const actionColumns: ColumnsType<Common> = canManage ? [{
       title: "Acciones",
-      width: type === "CUSTOMER" ? 360 : type === "SUPPLIER" ? 230 : type === "WAREHOUSE" ? 340 : 100,
-      render: (_: unknown, row: Common) => <Space wrap>
+      width: isCustomer ? customerActionsWidth : type === "SUPPLIER" ? 230 : type === "WAREHOUSE" ? 340 : 100,
+      render: (_: unknown, row: Common) => <Space wrap size={isCustomer ? 4 : "small"}>
         <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(row)}>Editar</Button>
         {type === "CUSTOMER" ? <Button size="small" icon={<TagsOutlined />} onClick={() => { setBrandCustomer(row as Contact); setNewBrand(""); setEditingBrand(undefined); }}>Logos / marcas</Button> : null}
         {type === "SUPPLIER" || type === "CUSTOMER" || type === "WAREHOUSE" ? <Button
@@ -250,14 +265,15 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
           && (!(type === "SUPPLIER" || type === "CUSTOMER") || !documentFilter || row.documentType === documentFilter);
       })}
       columns={[...columns, ...actionColumns]}
-      scroll={{ x: type === "SUPPLIER" || type === "CUSTOMER" ? 900 : 720 }}
+      tableLayout={isCustomer ? "fixed" : undefined}
+      scroll={{ x: scrollWidth }}
       pagination={{ pageSize: 8, pageSizeOptions: [8, 16, 32] }}
       locale={{ emptyText: <Empty description={`No hay ${labels[type].plural.toLowerCase()}`} /> }}
     />;
   };
   const tabs = [
     { key: "SUPPLIER", label: "Proveedores", children: table("SUPPLIER", catalogs.data?.suppliers ?? [], contactColumns) },
-    { key: "CUSTOMER", label: "Clientes", children: table("CUSTOMER", catalogs.data?.customers ?? [], [...contactColumns, { title: "Tipo de cliente", dataIndex: "priceTier", render: (tier: CustomerTier | null) => tierLabels[tier ?? defaultCustomerTier] }]) },
+    { key: "CUSTOMER", label: "Clientes", children: table("CUSTOMER", catalogs.data?.customers ?? [], customerColumns) },
     { key: "WAREHOUSE", label: "Almacenes", children: table("WAREHOUSE", catalogs.data?.warehouses ?? [], [...commonColumns, { title: "Estado", dataIndex: "active", width: 110, render: (value) => value ? <Tag color="green">Activo</Tag> : <Tag>Inactivo</Tag> }]) },
     { key: "UNIT", label: "Unidades", children: table("UNIT", catalogs.data?.units ?? [], [...commonColumns, { title: "Símbolo", dataIndex: "symbol", width: 120 }, { title: "Decimales", dataIndex: "decimalPlaces", width: 120 }]) },
     { key: "CURRENCY", label: "Monedas", children: table("CURRENCY", catalogs.data?.currencies ?? [], [...commonColumns, { title: "Símbolo", dataIndex: "symbol", width: 120 }, { title: "Tipo", dataIndex: "isBase", width: 130, render: (value) => value ? <Tag color="gold">Moneda base</Tag> : "Alterna" }]) },
