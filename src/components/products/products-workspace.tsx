@@ -1,6 +1,7 @@
 "use client";
 
 import { TableAction } from "@/components/common/table-action";
+import { apiJson as api } from "@/components/common/quick-create/api";
 import { productMaterialOptions, type ProductMaterial } from "@/modules/products/domain/product-material";
 import { DeleteOutlined, EditOutlined, PictureOutlined, PlusOutlined, PoweroffOutlined, ReloadOutlined, SettingOutlined, UploadOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -16,7 +17,7 @@ import { toast } from "sonner";
 import { AdvancedFilterField, AdvancedFiltersDrawer } from "@/components/common/advanced-filters-drawer";
 import { ProductPriceFields } from "./product-price-fields";
 import { customerTiers, priceFields, tierLabels, type ProductPrices } from "@/modules/products/domain/customer-pricing";
-import { sizeGroupLabel, sizeGroupOptions, type FootwearSizeGroup, type ProductSizeGroup } from "@/modules/products/domain/size-groups";
+import { sizeGroupDefinitions, sizeGroupLabel, sizeGroupOptions, type FootwearSizeGroup, type ProductSizeGroup } from "@/modules/products/domain/size-groups";
 
 type Size = { id: string; code: string; name: string; group: ProductSizeGroup; numericValue?: number; sortOrder: number };
 type Color = { id: string; code: string; name: string; hex?: string };
@@ -30,8 +31,6 @@ type ProductPayload = Omit<ProductForm, "sizeIds" | "colorIds" | "secondaryColor
 type OptionForm = { group?: FootwearSizeGroup; numericValue?: number; code?: string; name?: string; hex?: string };
 type EditProductForm = ProductPrices & { matrixCode: string; name: string; description?: string; material?: ProductMaterial | null; sizeGroup: ProductSizeGroup; active: boolean };
 type DeleteResult = { id: string; outcome: "DELETED" };
-
-async function api<T>(url: string, init?: RequestInit): Promise<T> { const response = await fetch(url, init); const payload = await response.json(); if (!response.ok) throw new Error(payload.error?.message ?? "No se pudo completar la operación."); return payload.data; }
 
 export function ProductsWorkspace({ permissions, canCreate, canManageImages, cloudinaryConfigured }: { permissions: string[]; canCreate: boolean; canManageImages: boolean; cloudinaryConfigured: boolean }) {
   const queryClient = useQueryClient();
@@ -48,6 +47,8 @@ export function ProductsWorkspace({ permissions, canCreate, canManageImages, clo
   const [optionForm] = Form.useForm<OptionForm>();
   const [editForm] = Form.useForm<EditProductForm>();
   const selectedSizeGroup = Form.useWatch("sizeGroup", form);
+  const optionGroup = Form.useWatch("group", optionForm);
+  const optionSizeRange = optionGroup ? sizeGroupDefinitions[optionGroup] : undefined;
   const selectedSizeIds = Form.useWatch("sizeIds", form) ?? [];
   const selectedColorIds = Form.useWatch("colorIds", form) ?? [];
   const selectedSecondaryColorId = Form.useWatch("secondaryColorId", form);
@@ -124,7 +125,7 @@ export function ProductsWorkspace({ permissions, canCreate, canManageImages, clo
       </Form>
     </Modal>
     <Modal title={optionType === "SIZE" ? "Nueva talla" : "Nuevo color"} open={Boolean(optionType)} onCancel={() => setOptionType(undefined)} onOk={() => optionForm.submit()} okText="Crear" confirmLoading={createOption.isPending} width={640} destroyOnHidden>
-      <Form form={optionForm} layout="vertical" onFinish={(values) => createOption.mutate(values)}><div className="modal-form-grid modal-form-grid-2">{optionType === "SIZE" ? <><Form.Item name="group" label="Grupo" rules={[{ required: true }]}><Select options={sizeGroupOptions} /></Form.Item><Form.Item name="numericValue" label="Número de talla" rules={[{ required: true }]} extra="El código se genera automáticamente, por ejemplo D39 o C40."><InputNumber min={21} max={43} precision={0} style={{ width: "100%" }} /></Form.Item></> : <><Form.Item name="code" label="Código" rules={[{ required: true }]}><Input placeholder="NEG" /></Form.Item><Form.Item name="name" label="Nombre" rules={[{ required: true }]}><Input placeholder="Negro" /></Form.Item><Form.Item name="hex" label="Hexadecimal (opcional)" rules={[{ pattern: /^#[0-9A-Fa-f]{6}$/, message: "Usa el formato #RRGGBB" }]}><Input placeholder="#000000" /></Form.Item></>}</div></Form>
+      <Form form={optionForm} layout="vertical" onFinish={(values) => createOption.mutate(values)}><div className="modal-form-grid modal-form-grid-2">{optionType === "SIZE" ? <><Form.Item name="group" label="Grupo" rules={[{ required: true }]}><Select options={sizeGroupOptions} onChange={() => optionForm.setFieldValue("numericValue", undefined)} /></Form.Item><Form.Item name="numericValue" label="Número de talla" rules={[{ required: true }]} extra="El código se genera automáticamente, por ejemplo D39 o C40."><InputNumber min={optionSizeRange?.minimum} max={optionSizeRange?.maximum} disabled={!optionSizeRange} precision={0} style={{ width: "100%" }} /></Form.Item></> : <><Form.Item name="code" label="Código" rules={[{ required: true }]}><Input placeholder="NEG" /></Form.Item><Form.Item name="name" label="Nombre" rules={[{ required: true }]}><Input placeholder="Negro" /></Form.Item><Form.Item name="hex" label="Hexadecimal (opcional)" rules={[{ pattern: /^#[0-9A-Fa-f]{6}$/, message: "Usa el formato #RRGGBB" }]}><Input placeholder="#000000" /></Form.Item></>}</div></Form>
     </Modal>
     <Modal className="compact-form-modal" title={`Editar ${editingProduct?.code ?? "producto"}`} open={Boolean(editingProduct)} onCancel={() => setEditingProduct(undefined)} onOk={() => editForm.submit()} okText="Guardar cambios" confirmLoading={updateProduct.isPending} width={720} destroyOnHidden>
       <Form form={editForm} layout="vertical" onFinish={(values) => updateProduct.mutate(values)}><div className="modal-form-grid modal-form-grid-2"><Form.Item name="matrixCode" label="Código de matriz" rules={[{ required: true }]} extra="Al cambiarlo se regenerarán los SKU de todas las variantes."><Input /></Form.Item><Form.Item name="name" label="Nombre" rules={[{ required: true }]}><Input /></Form.Item><ProductPriceFields /><Form.Item name="material" label="Material" tooltip="Opcional. El cambio se aplicará a todas las variantes."><Select allowClear placeholder="Sin especificar" options={productMaterialOptions} /></Form.Item><Form.Item name="sizeGroup" label="Grupo de tallas" rules={[{ required: true }]} extra="Al reclasificar, las variantes conservarán su número y pasarán a códigos como D39 o C40."><Select options={[...(editingProduct?.sizeGroup === "STANDARD" ? [{ value: "STANDARD", label: "Estándar / pendiente de clasificar" }] : []), ...sizeGroupOptions]} /></Form.Item><Form.Item className="form-span-all" name="description" label="Descripción"><Input.TextArea rows={2} /></Form.Item><Form.Item name="active" valuePropName="checked"><Checkbox>Producto activo</Checkbox></Form.Item></div></Form>

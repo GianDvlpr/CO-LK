@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { ProductPriceFields } from "@/components/products/product-price-fields";
 import type { ProductPrices } from "@/modules/products/domain/customer-pricing";
 import { apiJson } from "./api";
-import { sizeGroupLabel, sizeGroupOptions, type FootwearSizeGroup, type ProductSizeGroup } from "@/modules/products/domain/size-groups";
+import { sizeGroupDefinitions, sizeGroupLabel, sizeGroupOptions, type FootwearSizeGroup, type ProductSizeGroup } from "@/modules/products/domain/size-groups";
 
 type Size = { id: string; code: string; name: string; group: ProductSizeGroup; numericValue?: number; sortOrder: number };
 type Color = { id: string; code: string; name: string; hex?: string };
@@ -25,6 +25,8 @@ export function ProductCreateModal({ open, onCancel, onCreated }: { open: boolea
   const [form] = Form.useForm<ProductForm>();
   const [optionForm] = Form.useForm<OptionForm>();
   const selectedSizeGroup = Form.useWatch("sizeGroup", form);
+  const optionGroup = Form.useWatch("group", optionForm);
+  const optionSizeRange = optionGroup ? sizeGroupDefinitions[optionGroup] : undefined;
   const options = useQuery({ queryKey: ["product-options"], queryFn: () => apiJson<Options>("/api/v1/products/options"), enabled: open });
   const create = useMutation({
     mutationFn: (values: ProductForm) => apiJson<QuickCreatedProduct>("/api/v1/products", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(values) }),
@@ -85,7 +87,7 @@ export function ProductCreateModal({ open, onCancel, onCreated }: { open: boolea
     <Modal title={optionType === "SIZE" ? "Nueva talla" : "Nuevo color"} open={Boolean(optionType)} onCancel={() => setOptionType(undefined)} onOk={() => optionForm.submit()} okText="Crear" confirmLoading={createOption.isPending} width={640} destroyOnHidden>
       <Form form={optionForm} layout="vertical" onFinish={(values) => createOption.mutate(values)}>
         <div className="modal-form-grid modal-form-grid-2">
-          {optionType === "SIZE" ? <><Form.Item name="group" label="Grupo" rules={[{ required: true }]}><Select options={sizeGroupOptions} /></Form.Item><Form.Item name="numericValue" label="Número de talla" rules={[{ required: true }]} extra="El código se genera automáticamente, por ejemplo D39 o C40."><InputNumber min={21} max={43} precision={0} style={{ width: "100%" }} /></Form.Item></> : <><Form.Item name="code" label="Código" rules={[{ required: true }]}><Input placeholder="NEG" /></Form.Item><Form.Item name="name" label="Nombre" rules={[{ required: true }]}><Input placeholder="Negro" /></Form.Item><Form.Item name="hex" label="Hexadecimal (opcional)" rules={[{ pattern: /^#[0-9A-Fa-f]{6}$/, message: "Usa el formato #RRGGBB" }]}><Input placeholder="#000000" /></Form.Item></>}
+          {optionType === "SIZE" ? <><Form.Item name="group" label="Grupo" rules={[{ required: true }]}><Select options={sizeGroupOptions} onChange={() => optionForm.setFieldValue("numericValue", undefined)} /></Form.Item><Form.Item name="numericValue" label="Número de talla" rules={[{ required: true }]} extra="El código se genera automáticamente, por ejemplo D39 o C40."><InputNumber min={optionSizeRange?.minimum} max={optionSizeRange?.maximum} disabled={!optionSizeRange} precision={0} style={{ width: "100%" }} /></Form.Item></> : <><Form.Item name="code" label="Código" rules={[{ required: true }]}><Input placeholder="NEG" /></Form.Item><Form.Item name="name" label="Nombre" rules={[{ required: true }]}><Input placeholder="Negro" /></Form.Item><Form.Item name="hex" label="Hexadecimal (opcional)" rules={[{ pattern: /^#[0-9A-Fa-f]{6}$/, message: "Usa el formato #RRGGBB" }]}><Input placeholder="#000000" /></Form.Item></>}
         </div>
       </Form>
     </Modal>

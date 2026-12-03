@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { productPriceFields } from "@/modules/products/application/price-schema";
+import { productWriteError } from "@/modules/products/application/product-write-error";
 import { productMaterials } from "@/modules/products/domain/product-material";
 import { z } from "zod";
 import { prisma } from "@/lib/database/prisma";
@@ -70,6 +71,6 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof Error && error.message === "PRODUCT_INVALID_REFERENCE") return apiError("PRODUCT_INVALID_REFERENCE", "La unidad, talla o color no pertenece a la empresa o no está disponible.", 422);
     if (error instanceof Error && error.message === "PRODUCT_INVALID_MATRIX") return apiError("PRODUCT_INVALID_MATRIX", "El código de matriz no es válido.", 422);
-    const response = knownError(error); if (response) return response; throw error;
+    return knownError(error) ?? productWriteError(error, "create");
   }
 }

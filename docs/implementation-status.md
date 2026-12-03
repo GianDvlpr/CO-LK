@@ -16,7 +16,7 @@ Actualizado: 03/12/2026.
 - Temas persistentes por usuario con modo claro/oscuro y paletas verde, morado, rosado o violeta; la selección adapta navegación, superficies, controles y gráficos, y se conserva entre dispositivos.
 - Plantillas Excel de Compras, Almacén, Recetas, Pedidos y Productos.
 - Proyecto Neon vinculado a la rama `production`, variables locales descargadas y MCP configurado.
-- Neon `production` actualizado hasta `20261202160000_finished_product_material`; no hay migraciones pendientes al 02/12/2026.
+- Neon `production` actualizado hasta `20261203150000_mens_size_44`. Las migraciones de `RB` y `C44` quedaron aplicadas el 03/12/2026 y no hay migraciones pendientes.
 - Clientes Pusher de navegador y servidor; clave pública y cluster configurados.
 - Esquema Prisma inicial validado con compras, inventario/kardex, productos, recetas, producción, pedidos, usuarios, RBAC, importaciones, auditoría, notificaciones y outbox.
 - Migración SQL inicial generada por el motor de Prisma.
@@ -58,7 +58,8 @@ Actualizado: 03/12/2026.
 - Al aprobar una compra en la misma moneda de referencia del ítem, el ítem actualiza su precio neto y tasa de IGV con auditoría; si la moneda difiere, conserva la referencia anterior.
 - Catálogos maestros conectados a Neon para proveedores, clientes, almacenes, unidades y monedas, con alta transaccional, auditoría y outbox.
 - Permiso `catalogs.manage` separado de la lectura y asignado a los roles administrativos iniciales.
-- Módulo operativo de Productos con modelos de calzado, grupos de talla, colores y variantes SKU. Niño usa N21–N33, Juvenil J34–J37, Dama D34–D40 y Caballero C38–C43; códigos como D40 y C40 son registros distintos aunque compartan número.
+- Módulo operativo de Productos con modelos de calzado, grupos de talla, colores y variantes SKU. Niño usa N21–N33, Juvenil J34–J37, Dama D34–D40 y Caballero C38–C44; códigos como D40 y C40 son registros distintos aunque compartan número.
+- La migración `20261203150000_mens_size_44` agrega C44 a los catálogos existentes. El formulario de tallas usa el rango vigente del grupo seleccionado.
 - El producto no almacena cliente, marca, cerco, vira ni insertos: esos datos dependen del pedido.
 - Los productos nuevos solo admiten tallas de su grupo. Los registros históricos permanecen como Estándar hasta su clasificación manual; al clasificarlos, el sistema conserva el número y regenera de forma transaccional las referencias, SKU y códigos de inventario.
 - Cada variante de producto crea y enlaza transaccionalmente su ítem terminado de Almacén; el catálogo muestra stock consolidado y cantidad de recetas vinculadas.

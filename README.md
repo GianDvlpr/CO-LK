@@ -23,7 +23,7 @@ El repositorio contiene un MVP funcional conectado a Neon:
 - Maquinaria, mantenimientos, calendario, Kanban, notificaciones y analítica.
 - Plantillas, importaciones y reportes Excel dinámicos para los módulos definidos en el MVP.
 
-El gate funcional fue aprobado el 13/10/2026. El historial de `prisma/migrations/` está aplicado en la rama Neon `production` hasta `20261202160000_finished_product_material`; al 02/12/2026 no hay migraciones pendientes.
+El gate funcional fue aprobado el 13/10/2026. Al 03/12/2026, el historial de `prisma/migrations/` está aplicado en la rama Neon `production` hasta `20261203150000_mens_size_44` y no hay migraciones pendientes.
 
 El paquete histórico de revisión está en `docs/phase-0` e incluye propuesta de decisiones,
 procesos, RBAC, contrato API, modelo preliminar y backlog. Las plantillas vigentes se

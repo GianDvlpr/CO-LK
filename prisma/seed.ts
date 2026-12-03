@@ -45,7 +45,7 @@ async function main() {
     { group: "CHILD" as const, prefix: "N", minimum: 21, maximum: 33, sortBase: 1000 },
     { group: "YOUTH" as const, prefix: "J", minimum: 34, maximum: 37, sortBase: 2000 },
     { group: "WOMEN" as const, prefix: "D", minimum: 34, maximum: 40, sortBase: 3000 },
-    { group: "MEN" as const, prefix: "C", minimum: 38, maximum: 43, sortBase: 4000 },
+    { group: "MEN" as const, prefix: "C", minimum: 38, maximum: 44, sortBase: 4000 },
   ].flatMap((definition) => Array.from(
     { length: definition.maximum - definition.minimum + 1 },
     (_, index) => ({ ...definition, numericValue: definition.minimum + index }),

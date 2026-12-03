@@ -11,7 +11,7 @@ export const sizeGroupDefinitions: Record<FootwearSizeGroup, {
   CHILD: { label: "Niño", prefix: "N", minimum: 21, maximum: 33 },
   YOUTH: { label: "Juvenil", prefix: "J", minimum: 34, maximum: 37 },
   WOMEN: { label: "Dama", prefix: "D", minimum: 34, maximum: 40 },
-  MEN: { label: "Caballero", prefix: "C", minimum: 38, maximum: 43 },
+  MEN: { label: "Caballero", prefix: "C", minimum: 38, maximum: 44 },
 };
 
 export const sizeGroupOptions = footwearSizeGroups.map((value) => ({

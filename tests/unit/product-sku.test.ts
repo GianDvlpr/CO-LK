@@ -25,6 +25,14 @@ describe("SKU de productos", () => {
   it("rechaza números fuera del rango del grupo", () => {
     expect(() => buildGroupedSizeCode("YOUTH", 40)).toThrow("SIZE_OUT_OF_GROUP_RANGE");
     expect(parseGroupedSizeCode("D41")).toBeNull();
+    expect(parseGroupedSizeCode("C45")).toBeNull();
   });
 
+  it("admite la talla C44 y conserva su código en el SKU", () => {
+    const sizeCode = buildGroupedSizeCode("MEN", 44);
+    expect(sizeCode).toBe("C44");
+    expect(parseGroupedSizeCode(sizeCode)).toEqual({ group: "MEN", numericValue: 44 });
+    expect(buildProductSku({ matrixCode: "L0034RB", primaryColorCode: "MARCL", sizeCode }))
+      .toBe("L0034RB-MARCL-C44");
+  });
 });

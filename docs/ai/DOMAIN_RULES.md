@@ -149,7 +149,7 @@ El kardex es inmutable. Correcciones contables deben realizarse mediante movimie
 - Producto representa el modelo de suela.
 - `matrixCode` es el código interno de matriz conocido por la fábrica.
 - Una variante combina grupo de talla, número de talla, color principal C1 y color secundario C2 opcional. El mismo número no representa la misma horma entre grupos: D40 y C40 son tallas distintas.
-- Grupos y códigos vigentes: Niño `N21`–`N33`, Juvenil `J34`–`J37`, Dama `D34`–`D40` y Caballero `C38`–`C43`. El prefijo forma parte del código persistido de la talla.
+- Grupos y códigos vigentes: Niño `N21`–`N33`, Juvenil `J34`–`J37`, Dama `D34`–`D40` y Caballero `C38`–`C44`. El prefijo forma parte del código persistido de la talla.
 - Todo producto nuevo elige un solo grupo y sus variantes deben usar tallas de ese grupo. Los productos históricos quedan como `STANDARD` hasta que un usuario los clasifique; la reclasificación conserva el número, cambia la referencia de talla y regenera SKU e ítem terminado dentro de una transacción.
 - Producto solo representa el modelo y sus variantes. No depende de cliente, marca, cerco, vira ni insertos.
 - Máximo dos colores. C2 indica una suela bicolor, no una cantidad adicional de pares.

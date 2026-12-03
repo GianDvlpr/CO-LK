@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { productPriceFields } from "@/modules/products/application/price-schema";
+import { productWriteError } from "@/modules/products/application/product-write-error";
 import { productMaterials } from "@/modules/products/domain/product-material";
 import { z } from "zod";
 import { destroyInventoryImage, destroyProductImage } from "@/lib/cloudinary/server";
@@ -78,7 +79,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     if (error instanceof Error && error.message === "PRODUCT_SIZE_GROUP_REQUIRES_NUMERIC_SIZES") return apiError("PRODUCT_SIZE_GROUP_REQUIRES_NUMERIC_SIZES", "Este producto contiene una talla sin número y no puede reclasificarse automáticamente.", 422);
     if (error instanceof Error && error.message === "PRODUCT_SIZE_GROUP_INCOMPLETE") return apiError("PRODUCT_SIZE_GROUP_INCOMPLETE", "El grupo elegido no contiene todas las tallas numéricas actuales del producto.", 422);
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return apiError("PRODUCT_DUPLICATE", "El código de matriz o uno de los SKU generados ya existe.", 409);
-    throw error;
+    return productWriteError(error, "update");
   }
 }
 
