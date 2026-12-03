@@ -1,6 +1,6 @@
 # Estado de implementación
 
-Actualizado: 30/11/2026.
+Actualizado: 02/12/2026.
 
 ## Completado
 
@@ -13,6 +13,7 @@ Actualizado: 30/11/2026.
 - Temas persistentes por usuario con modo claro/oscuro y paletas verde, morado, rosado o violeta; la selección adapta navegación, superficies, controles y gráficos, y se conserva entre dispositivos.
 - Plantillas Excel de Compras, Almacén, Recetas, Pedidos y Productos.
 - Proyecto Neon vinculado a la rama `production`, variables locales descargadas y MCP configurado.
+- Neon `production` actualizado hasta `20261202160000_finished_product_material`; no hay migraciones pendientes al 02/12/2026.
 - Clientes Pusher de navegador y servidor; clave pública y cluster configurados.
 - Esquema Prisma inicial validado con compras, inventario/kardex, productos, recetas, producción, pedidos, usuarios, RBAC, importaciones, auditoría, notificaciones y outbox.
 - Migración SQL inicial generada por el motor de Prisma.
@@ -156,6 +157,5 @@ Actualizado: 30/11/2026.
 3. Configurar `WORKER_SECRET` y un programador externo para procesar alertas aun cuando no haya usuarios conectados.
 4. Ejecutar Playwright en un entorno que permita crear procesos; este sandbox bloquea sus workers con `spawn EPERM`.
 5. Preparar datos UAT y ejecutar una ronda funcional con usuarios de negocio para Compras, Almacén, Recetas, Producción, Productos, Pedidos y Pick & Pack.
-6. Aplicar la migración `20261020235000_customer_brands` en Neon antes de desplegar los logos/marcas por cliente.
 
 Nunca versionar `.env.local`, credenciales de Neon ni secretos de Pusher.

@@ -1,6 +1,6 @@
 # Reglas vigentes del negocio
 
-Actualizado: 30/11/2026.
+Actualizado: 02/12/2026.
 
 Este documento resume el comportamiento que no debe cambiarse accidentalmente. Ante duda, confirmar la implementación en el esquema, los servicios y las pruebas.
 

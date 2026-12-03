@@ -14,18 +14,21 @@ El repositorio contiene un MVP funcional conectado a Neon:
 - Registro de decisiones y gate de fase 0.
 - Proyecto Neon `weathered-frost-40313859` vinculado al branch `production`.
 - Neon y Pusher configurados localmente mediante variables ignoradas por Git.
-- Consulta de RUC para proveedores y clientes mediante APIS.NET.PE, con datos del padrón reducido de SUNAT.
+- Consulta DNI/RUC mediante la API SUNAT integrada, con el proveedor anterior como respaldo cuando corresponde.
 - Roles iniciales `SUPERADMIN` y `ADMIN`, acceso exclusivamente por nombre de usuario, sesiones administrables y cambio obligatorio de contraseña temporal.
-- Flujo operativo de Compras, Almacén, Productos, Recetas, Producción, Pedidos y Pick & Pack con kardex valorizado.
+- Flujo operativo de Compras, Almacén, Productos, Recetas, Producción, Pedidos, ventas y Pick & Pack con kardex valorizado.
+- Componentes y productos terminados con material opcional `PVC`, `TR`, `PU` o `EVA`; productos con tallas agrupadas y stock en pares.
+- Pedidos desde foto manuscrita de producción ya fabricada, con revisión humana antes de crear pedido, despacho administrativo y venta en borrador.
+- Asistente IA flotante para consultas comerciales y documentación funcional con fuentes.
 - Maquinaria, mantenimientos, calendario, Kanban, notificaciones y analítica.
 - Plantillas, importaciones y reportes Excel dinámicos para los módulos definidos en el MVP.
 
-El gate funcional fue aprobado el 13/10/2026. El historial de `prisma/migrations/` está aplicado en la rama Neon `production` hasta `20261019160000_inventory_supplier_currency`, que incorpora proveedor y moneda de referencia en Almacén.
+El gate funcional fue aprobado el 13/10/2026. El historial de `prisma/migrations/` está aplicado en la rama Neon `production` hasta `20261202160000_finished_product_material`; al 02/12/2026 no hay migraciones pendientes.
 
-El paquete de revisión está en `docs/phase-0` e incluye propuesta de decisiones,
-procesos, RBAC, contrato API, modelo preliminar y backlog. Las cinco plantillas Excel
-están en `docs/phase-0/excel-templates` y también pueden descargarse desde
-`/dashboard/imports` mientras la aplicación está en ejecución.
+El paquete histórico de revisión está en `docs/phase-0` e incluye propuesta de decisiones,
+procesos, RBAC, contrato API, modelo preliminar y backlog. Las plantillas vigentes se
+generan dinámicamente y pueden descargarse desde `/dashboard/imports`; los binarios de
+fase 0 son solo referencia histórica.
 
 ## Requisitos
 
@@ -51,7 +54,7 @@ Abrir `http://localhost:3000`. Neon, Pusher y Cloudinary están configurados en 
 | `npm run build` | Build de producción |
 | `npm run lint` | Reglas ESLint/Next.js |
 | `npm run typecheck` | Validación TypeScript |
-| `npm test` | Pruebas unitarias |
+| `npm run test:sandbox` | Pruebas unitarias en el entorno Windows restringido |
 | `npm run test:integration:sandbox` | Integración, rollback y concurrencia contra una rama Neon temporal |
 | `npm run test:e2e` | Flujos Playwright |
 | `npm run db:generate` | Generar Prisma Client |

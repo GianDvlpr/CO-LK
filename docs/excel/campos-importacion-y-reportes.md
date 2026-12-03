@@ -1,6 +1,6 @@
 # Campos de importación y reportes Excel
 
-Actualizado: 24/10/2026.
+Actualizado: 02/12/2026.
 
 ## Regla general
 
@@ -15,9 +15,9 @@ La misma hoja también incluye un ejemplo concreto por cada campo (códigos, fec
 | Módulo | Hoja | Campos obligatorios |
 | --- | --- | --- |
 | Compras | Compras | `fecha_recepcion`, `proveedor_codigo`, `numero_documento`, `moneda`, `estado`, `linea_numero`, `material_codigo`, `cantidad_presentaciones`, `tipo_presentacion`, `contenido_por_presentacion`, `unidad_contenido`, `precio_neto_unidad_base` |
-| Almacén | Almacén | `nombre`, `tipo_item`, `proveedor_nombre`, `moneda`, `unidad_base` |
-| Recetas | Recetas | `referencia_carga`, `tipo_resultado`, `resultado_codigo`, `version`, `rendimiento`, `material_codigo`, `cantidad`, `costo_manual` |
-| Productos | Productos | `referencia_carga`, `nombre` |
+| Almacén | Almacén | `nombre`, `tipo_item`, `unidad_base` |
+| Recetas | Recetas | `referencia_carga`, `tipo_resultado`, `resultado_codigo`, `version`, `rendimiento`, `material_codigo`, `cantidad` |
+| Productos | Productos | `referencia_carga`, `codigo_matriz`, `nombre`, `talla`, `color`, `unidad` |
 | Pedidos | Pedidos | `referencia_carga`, `cliente_codigo`, `fecha`, `linea_numero`, `sku`, `cantidad`, `precio_neto_unitario` |
 
 Los demás campos pueden quedar vacíos. Algunos reciben valores predeterminados: IGV configurable por empresa (18 % por defecto), tipo de cambio 1, stock mínimo 0, activo `SI`, modo de lote `NONE` y secuencias automáticas cuando corresponde. En Recetas, `tipo_resultado` admite `PRODUCCION` o `ALMACEN`; `resultado_codigo` contiene el código del producto final o del insumo elaborado. Se usa una fila por ingrediente. La merma real se registra al ejecutar la receta, no al definirla en Excel.

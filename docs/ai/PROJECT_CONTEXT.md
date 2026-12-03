@@ -1,6 +1,6 @@
 # Contexto técnico para continuar LK INNOVACION
 
-Actualizado: 30/11/2026.
+Actualizado: 02/12/2026.
 
 ## 1. Qué es el sistema
 
@@ -208,14 +208,14 @@ El sistema ya implementa:
 - auditoría filtrable de accesos, operaciones, importaciones y exportaciones con reporte Excel;
 - catálogos editables, activación/inactivación y consulta DNI/RUC;
 - compras con presentación, IGV, aprobación e ingreso valorizado;
-- almacén, stock inicial controlado, kardex, lotes y mínimos;
-- productos con matriz, tallas, hasta dos colores, SKU e imágenes;
+- almacén, stock inicial controlado, kardex, lotes, mínimos, componentes y proveedor predeterminado opcional; los componentes admiten material descriptivo `PVC`, `TR`, `PU` o `EVA`;
+- productos con matriz, grupos de talla Niño/Juvenil/Dama/Caballero, hasta dos colores, material opcional `PVC`/`TR`/`PU`/`EVA`, SKU, stock por variante e imágenes;
 - recetas versionadas con rendimiento manual y cantidades estándar;
 - estructura de costos por receta con materiales, tarifas directas y costo unitario;
 - producción por pedido, talla, color, formulaciones C1/C2, máquina, turnos, componentes, reserva, consumo, merma real al cierre y entrada terminada;
 - Excel y PDF de la orden de producción;
-- cotizaciones con PDF, aprobación y conversión a pedido; pedidos, Pick & Pack, despacho y ventas con pagos parciales;
-- facturación electrónica SUNAT y asistente IA flotante de solo lectura para datos comerciales y documentación funcional citada;
+- cotizaciones con PDF, aprobación y conversión a pedido; pedidos manuales o desde foto de producción ya fabricada, Pick & Pack, despacho y ventas con pagos parciales;
+- facturación electrónica SUNAT y asistente IA flotante para consultar, sin modificar, datos comerciales y documentación funcional citada;
 - maquinaria y mantenimientos;
 - analítica, calendario, Kanban, biblioteca de pizarras compartidas y notificaciones;
 - plantillas, reportes e importaciones Excel para Compras, Almacén, Recetas, Productos y Pedidos.
