@@ -17,12 +17,22 @@
 ## Autorización
 
 - `companyId` y `userId` provienen exclusivamente de la sesión, nunca del cuerpo de una solicitud.
-- Cada endpoint comprueba un permiso atómico de `docs/phase-0/rbac-matrix.md`.
+- Los endpoints comprueban permisos atómicos en el servidor. Consulta los Route Handlers y los permisos sembrados en [prisma/seed.ts](../../prisma/seed.ts). La matriz de fase 0 conserva las decisiones históricas.
 - Ocultar un módulo del menú mejora la experiencia, pero la autorización efectiva siempre ocurre en el servidor.
 - Pusher solo autoriza el canal `private-company-{companyId}` correspondiente a la sesión.
 - `users.read`, `users.create` y `users.deactivate` protegen la administración de cuentas; `roles.read` y `roles.manage` protegen la matriz de acceso.
 - Los roles personalizados solo pueden recibir permisos pertenecientes a la misma empresa del administrador autenticado.
 - Un usuario no puede desactivar su propia cuenta desde la administración.
+
+### Tallas, colores y variantes de Productos
+
+| Acción | Permiso |
+| --- | --- |
+| Consultar tallas y colores en **Datos maestros → Catálogos** | `catalogs.read` |
+| Registrar tallas o colores y retirar tallas sin uso desde **Catálogos** | `catalogs.manage` |
+| Consultar las opciones de talla, color y unidad desde **Productos** | `products.read` |
+| Usar **Nueva talla** o **Nuevo color** en el formulario de **Productos** | `products.create` |
+| Agregar variantes a un producto terminado existente | `products.update` |
 
 ## Puesta en marcha
 

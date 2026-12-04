@@ -1,6 +1,6 @@
 # Campos de importación y reportes Excel
 
-Actualizado: 02/12/2026.
+Actualizado el 04/12/2026.
 
 ## Regla general
 
@@ -41,6 +41,7 @@ Los códigos oficiales no se escriben al crear registros desde la aplicación. S
 | Compra | `CMP-AÑO-######` | `CMP-2026-000001` |
 | Materia prima | `MP-######` | `MP-000001` |
 | Producto terminado de almacén | `PT-######` | `PT-000001` |
+| Producto (modelo) | `PROD-AÑO-######` | `PROD-2026-000001` |
 | Receta | `REC-######` | `REC-000001` |
 | Orden de producción | `OP-AÑO-######` | `OP-2026-000001` |
 | Maquinaria | `MAQ-######` | `MAQ-000001` |
@@ -58,8 +59,8 @@ Esta sección aclara qué columnas son solo informativas y cuáles tienen un tra
 - Compras: `tipo_documento`, `fecha_tipo_cambio`, `fuente_tipo_cambio`, `estado`, `observaciones`, `tipo_presentacion`, `unidad_contenido`, `precio_unitario_con_igv`, `subtotal_neto`, `igv` y `total_linea`.
 - Almacén: `tipo_item` acepta `MATERIA_PRIMA`, `COMPONENTE`, `INSUMO_ELABORADO`, `MERMA` y `PRODUCTO_TERMINADO`. `COMPONENTE` se usa para cercos, viras e insertos; `material_componente` es opcional y acepta `PVC`, `TR`, `PU` o `EVA` como campo editable para ese tipo. Al reimportar una variante terminada, el material exportado o una celda vacía conservan su material. El alta, la clasificación como terminado y los cambios de nombre, material, unidad y activación de la variante se gestionan desde Productos. `almacen_codigo` define el sector del ítem (obligatorio para materia prima y componente en la aplicación; si se deja vacío al importar se usa `PRINCIPAL`) y, cuando hay stock inicial, también el almacén del movimiento. `stock_inicial`, `costo_unitario_pen`, `lote` y `fecha_inicial` pueden quedar vacíos si no hay stock inicial. `codigo_producto_proveedor`, `precio_neto` y `tasa_igv` son datos de referencia; `costo_total` se recalcula y no determina la importación.
 - Recetas: `producto_codigo` se conserva por compatibilidad con archivos antiguos; `variante_sku`, `unidad_salida` y `estado` son informativos. La importación crea la receta o versión como borrador. `costo_manual` es opcional y sin IGV; el costo calculado (sin IGV) se obtiene siempre en el sistema a partir de los materiales y no se importa.
-- Productos: `material` es opcional y acepta `PVC`, `TR`, `PU`, `EVA` o caucho `RB`. Se aplica a todas las variantes del producto terminado. `precio_mayorista`, `precio_semimayorista` y `precio_minorista` son tarifas netas opcionales en soles. Una celda vacía conserva el precio anterior y las variantes de un mismo producto deben coincidir en las tarifas informadas. Para quitar una tarifa, borra el precio desde Productos. `categoria` y `precio_venta` son informativas. El producto no contiene cliente, marca, cerco ni insertos.
-- En Productos, `talla` usa el código completo registrado en **Datos maestros → Catálogos → Tallas**. El prefijo distingue hormas con el mismo número, como N33 y J33. Las filas del mismo producto pueden usar varios grupos.
+- En Productos, `material` es opcional y acepta `PVC`, `TR`, `PU`, `EVA` o caucho `RB`. Se aplica a todas las variantes del producto terminado. `precio_mayorista`, `precio_semimayorista` y `precio_minorista` son tarifas netas opcionales en soles y siguen disponibles en la plantilla y el reporte. Una celda vacía conserva el precio anterior y las variantes de un mismo producto deben coincidir en las tarifas informadas. Para quitar una tarifa, borra el importe en **Productos → Editar → Precios unitarios sin IGV (S/)**. `categoria` y `precio_venta` son informativas. El producto no contiene cliente, marca, cerco ni insertos.
+- En Productos, `talla` usa el código completo registrado en **Datos maestros → Catálogos → Tallas**. El prefijo distingue hormas con el mismo número, como `N33` y `J33`. `color` (C1) y `color_secundario` (C2 opcional) usan códigos distintos del catálogo **Colores** cuando se completan ambos.
 - Pedidos: `marca_cliente` es opcional y debe pertenecer al cliente. `cerco_codigo`, `inserto_punta_codigo` e `inserto_talon_codigo` son adiciones opcionales por línea y deben referenciar ítems activos de tipo `COMPONENTE` en Almacén. `moneda`, `tipo_cambio_pen`, `estado`, `tasa_igv`, `subtotal_neto`, `igv` y `total_linea` son informativas. El pedido importado queda en borrador.
 
 ## Prevención de duplicados y modo “Solo nuevos”
@@ -75,7 +76,8 @@ Esta sección aclara qué columnas son solo informativas y cuáles tienen un tra
 - En una plantilla de carga manual, el sistema infiere la operación: sin código crea; con código busca el registro existente.
 - Compras y Pedidos no sobrescriben un código o número ya registrado.
 - Almacén y Productos actualizan el registro cuando reciben un código existente.
-- En variantes, el sistema reconoce registros existentes usando el SKU.
+- En Productos, usa una fila por combinación de talla y color. Las filas de un modelo nuevo comparten la misma `referencia_carga` y pueden usar varios grupos. El sistema genera cada SKU con el formato `MATRIZ-C1[-C2]-TALLA`.
+- Para añadir variantes a un modelo existente desde Excel, informa su `producto_codigo` y confirma en **Crear o actualizar**. **Solo nuevos** omite el producto existente completo. En una fila nueva, deja el SKU vacío para que el sistema lo genere. Conserva el SKU de las filas exportadas que quieras actualizar.
 - En Recetas, un código existente crea una nueva versión; no duplica la cabecera de receta.
 - El stock inicial se rechaza cuando el ítem ya tiene movimientos.
 - La confirmación es transaccional: si una fila presenta conflicto, se revierte el archivo completo.

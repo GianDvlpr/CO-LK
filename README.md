@@ -8,7 +8,7 @@ El repositorio contiene un MVP funcional conectado a Neon:
 
 - Next.js 16 + React 19 + TypeScript estricto.
 - Ant Design, TanStack Query y Zustand.
-- Prisma con el modelo inicial de negocio validado y migración SQL reproducible.
+- Prisma con el esquema de negocio vigente y migraciones SQL versionadas.
 - Estructura modular, API v1, health check, modo oscuro y shell responsive.
 - Vitest, Playwright, ESLint y pipeline CI.
 - Registro de decisiones y gate de fase 0.
@@ -17,7 +17,8 @@ El repositorio contiene un MVP funcional conectado a Neon:
 - Consulta DNI/RUC mediante la API SUNAT integrada, con el proveedor anterior como respaldo cuando corresponde.
 - Roles iniciales `SUPERADMIN` y `ADMIN`, acceso exclusivamente por nombre de usuario, sesiones administrables y cambio obligatorio de contraseña temporal.
 - Flujo operativo de Compras, Almacén, Productos, Recetas, Producción, Pedidos, ventas y Pick & Pack con kardex valorizado.
-- Componentes y productos terminados con material opcional `PVC`, `TR`, `PU` o `EVA`. Los productos terminados también admiten caucho (`RB)), tallas agrupadas y stock en pares.
+- Componentes y productos terminados con material opcional `PVC`, `TR`, `PU` o `EVA`. Los productos terminados también admiten caucho (`RB`).
+- Tallas y colores compartidos por empresa en **Datos maestros → Catálogos**. En **Productos** puedes seleccionar varios grupos y rangos por modelo y usar **Agregar variantes** para generar las combinaciones faltantes. Los precios unitarios sin IGV se administran desde el formulario del producto.
 - Pedidos desde foto manuscrita de producción ya fabricada, con revisión humana antes de crear pedido, despacho administrativo y venta en borrador.
 - Asistente IA flotante para consultas comerciales y documentación funcional con fuentes.
 - Maquinaria, mantenimientos, calendario, Kanban, notificaciones y analítica.
@@ -91,6 +92,8 @@ request → sesión → permiso → Zod → servicio de aplicación
 - `docs/ai/PROJECT_CONTEXT.md`: contexto técnico completo y mapa del sistema.
 - `docs/ai/DOMAIN_RULES.md`: reglas vigentes del negocio y flujos operativos.
 - `docs/ai/DEVELOPMENT_WORKFLOW.md`: procedimiento seguro para cambios, migraciones y pruebas.
+- `docs/implementation-status.md` resume las funciones implementadas.
+- `docs/excel/campos-importacion-y-reportes.md` explica el formato vigente de las plantillas y los reportes.
 - `Plan_de_trabajo_LK_INNOVACION.md`: alcance, reglas y cronograma.
 - `docs/phase-0/decision-log.md`: gate que habilita el modelo de datos.
 - `docs/phase-0/decision-proposal.md`: valores recomendados para revisión funcional.

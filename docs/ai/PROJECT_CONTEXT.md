@@ -1,6 +1,6 @@
 # Contexto técnico para continuar LK INNOVACION
 
-Actualizado: 02/12/2026.
+Actualizado el 04/12/2026.
 
 ## 1. Qué es el sistema
 
@@ -82,7 +82,7 @@ La separación modular todavía es pragmática: varios módulos tienen Route Han
 | Pick & Pack | `/dashboard/pick-pack` | `/api/v1/pick-pack` |
 | Calendario | `/dashboard/calendar` | `/api/v1/calendar` |
 | Pizarra | `/dashboard/whiteboard` | `/api/v1/whiteboard` |
-| Catálogos | `/dashboard/catalogs` | `/api/v1/catalogs` |
+| Datos maestros → Catálogos | `/dashboard/catalogs` | `/api/v1/catalogs`, `/api/v1/catalogs/product-options` |
 | Usuarios | `/dashboard/users` | `/api/v1/users` |
 | Roles | `/dashboard/roles` | `/api/v1/roles` |
 | Sesiones | `/dashboard/sessions` | `/api/v1/sessions` |
@@ -206,10 +206,10 @@ El sistema ya implementa:
 
 - autenticación, cambio y restablecimiento seguro de contraseña, RBAC y monitoreo/revocación de sesiones;
 - auditoría filtrable de accesos, operaciones, importaciones y exportaciones con reporte Excel;
-- catálogos editables, activación/inactivación y consulta DNI/RUC;
+- catálogos por empresa, consulta DNI/RUC y pestañas de Tallas y Colores en Datos maestros;
 - compras con presentación, IGV, aprobación e ingreso valorizado;
 - almacén, stock inicial controlado, kardex, lotes, mínimos, componentes y proveedor predeterminado opcional; los componentes admiten material descriptivo `PVC`, `TR`, `PU` o `EVA`;
-- productos con matriz, grupos de talla Niño/Juvenil/Dama/Caballero, hasta dos colores, material opcional `PVC`/`TR`/`PU`/`EVA`/`RB`, SKU, stock por variante e imágenes;
+- productos con matriz, varios grupos y rangos de tallas por modelo, hasta dos colores por variante, material opcional `PVC`/`TR`/`PU`/`EVA`/`RB`, SKU, stock por variante e imágenes. Los grupos de cada modelo se obtienen de las tallas de sus variantes. La acción **Agregar variantes** crea las combinaciones faltantes y registra su inventario con stock cero;
 - recetas versionadas con rendimiento manual y cantidades estándar;
 - estructura de costos por receta con materiales, tarifas directas y costo unitario;
 - producción por pedido, talla, color, formulaciones C1/C2, máquina, turnos, componentes, reserva, consumo, merma real al cierre y entrada terminada;

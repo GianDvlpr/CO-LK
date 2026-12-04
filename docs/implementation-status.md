@@ -1,10 +1,10 @@
 # Estado de implementación
 
-Actualizado: 03/12/2026.
+Actualizado el 04/12/2026.
 
 ## Completado
 
-- Tarifas comerciales por tipo de cliente implementadas en Productos, Catálogos, pedidos manuales y por foto, cotizaciones y Excel. El tipo predeterminado es semimayorista. Se requieren las migraciones `20261203120000_customer_tier_prices` y `20261203130000_default_customer_price_tier` antes de desplegar.
+- Tarifas comerciales por tipo de cliente implementadas en Productos, Catálogos, pedidos manuales y por foto, cotizaciones y Excel. El tipo predeterminado es semimayorista. Los precios se consultan y editan en el formulario del producto y están disponibles en Excel.
 - El alta rápida y Catálogos consultan el DNI o RUC al completar el número. La ubicación recibida se puede editar. Con un RUC incompleto se intenta recuperar la ubicación mediante la fuente de respaldo.
 
 - Asistente IA comercial flotante disponible desde todo el dashboard, con OpenAI/ChatGPT, Anthropic/Claude y DeepSeek; `SUPERADMIN` también puede evaluar una lista cerrada de endpoints experimentales de NVIDIA Build (Kimi, Mistral, Nemotron, MiniMax, GLM y Laguna). Mantiene herramientas controladas para ventas y documentos electrónicos, límites de uso, auditoría y aislamiento por empresa.
@@ -16,7 +16,7 @@ Actualizado: 03/12/2026.
 - Temas persistentes por usuario con modo claro/oscuro y paletas verde, morado, rosado o violeta; la selección adapta navegación, superficies, controles y gráficos, y se conserva entre dispositivos.
 - Plantillas Excel de Compras, Almacén, Recetas, Pedidos y Productos.
 - Proyecto Neon vinculado a la rama `production`, variables locales descargadas y MCP configurado.
-- Neon `production` actualizado hasta `20261203190000_youth_size_33`. Las migraciones de `RB`, `C44`, `J38` y `J33` quedaron aplicadas el 03/12/2026 y no hay migraciones pendientes.
+- El 03/12/2026 se verificó que Neon `production` estaba al día hasta `20261203190000_youth_size_33`, incluidas las migraciones de tarifas, `RB`, `C44`, `J38` y `J33`. La ampliación de variantes y el traslado de tallas y colores a Catálogos usan el esquema existente.
 - Clientes Pusher de navegador y servidor; clave pública y cluster configurados.
 - Esquema Prisma inicial validado con compras, inventario/kardex, productos, recetas, producción, pedidos, usuarios, RBAC, importaciones, auditoría, notificaciones y outbox.
 - Migración SQL inicial generada por el motor de Prisma.
@@ -56,13 +56,13 @@ Actualizado: 03/12/2026.
 - El Excel de Compras ya no solicita la tasa de IGV por línea; los archivos anteriores con `IGV (%)` siguen siendo válidos y esa columna se ignora.
 - La recepción de compras selecciona materias primas y componentes sin restringirlos al proveedor predeterminado del ítem; el documento exige su propio proveedor y moneda.
 - Al aprobar una compra en la misma moneda de referencia del ítem, el ítem actualiza su precio neto y tasa de IGV con auditoría; si la moneda difiere, conserva la referencia anterior.
-- Catálogos maestros conectados a Neon para proveedores, clientes, almacenes, unidades, monedas, tallas y colores, con alta transaccional, auditoría y outbox.
+- **Datos maestros → Catálogos** reúne proveedores, clientes, almacenes, unidades, monedas, tallas y colores, con alta transaccional, auditoría y outbox. La pestaña **Tallas** permite filtrar por grupo y retirar tallas sin uso. **Colores** permite consultar y registrar colores con hexadecimal opcional. En móvil se elige el catálogo con un selector.
 - Permiso `catalogs.manage` separado de la lectura y asignado a los roles administrativos iniciales.
-- Productos permite gestionar las tallas de Niño, Juvenil, Dama y Caballero, seleccionar varios grupos y rangos por modelo y agregar variantes a productos existentes. Los rangos usan las tallas registradas. Al ampliarlos, se conservan los SKU y el stock de las combinaciones que ya existían.
-- La migración `20261203150000_mens_size_44` agrega C44 a los catálogos existentes. El formulario de tallas usa el rango vigente del grupo seleccionado.
+- Productos permite seleccionar varios grupos y rangos por modelo y agregar variantes a productos terminados existentes. Los rangos usan tallas registradas y sus colores se eligen en el formulario. Los atajos **Nueva talla** y **Nuevo color** permiten completar el catálogo sin cerrar el formulario. Las combinaciones existentes conservan sus SKU, stock e historial.
+- Las migraciones de tallas incorporaron `C44`, `J38` y `J33` al catálogo existente. En **Tallas** se pueden registrar otros números enteros del 1 al 99 para los grupos Niño, Juvenil, Dama y Caballero.
 - El producto no almacena cliente, marca, cerco, vira ni insertos: esos datos dependen del pedido.
-- Los productos nuevos solo admiten tallas de su grupo. Los registros históricos permanecen como Estándar hasta su clasificación manual; al clasificarlos, el sistema conserva el número y regenera de forma transaccional las referencias, SKU y códigos de inventario.
-- Cada variante de producto crea y enlaza transaccionalmente su ítem terminado de Almacén; el catálogo muestra stock consolidado y cantidad de recetas vinculadas.
+- Los productos con un solo grupo pueden reclasificarse cuando sus tallas numéricas existen en el grupo de destino. La reclasificación conserva el número y regenera de forma transaccional las referencias, los SKU y los códigos de inventario.
+- La tabla de Productos muestra los grupos, la cantidad de variantes y el stock total. Al expandir un producto se ve su tabla de variantes, con una columna SKU de 220 px y acceso al código completo al pasar el cursor o enfocar el SKU. Las recetas se consultan en Recetas y las tarifas en el formulario del producto.
 - Productos y variantes admiten eliminación física segura cuando nunca fueron usados; si existe historial, la API preserva el registro y exige inactivarlo. Las variantes pueden activarse o inactivarse individualmente con sincronización de su ítem terminado, auditoría y outbox.
 - Un insumo elaborado puede publicarse como producto vendible reutilizando su mismo ítem, unidad y stock; no se crea una existencia paralela.
 - Gestión operativa de imágenes de producto integrada con Cloudinary: carga JPEG/PNG/WebP de hasta 5 MB, validación de firma real, límite de 8 imágenes, portada automática y eliminación auditada.

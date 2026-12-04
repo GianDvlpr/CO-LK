@@ -1,6 +1,6 @@
 # Reglas vigentes del negocio
 
-Actualizado: 03/12/2026.
+Actualizado el 04/12/2026.
 
 Este documento resume el comportamiento que no debe cambiarse accidentalmente. Ante duda, confirmar la implementación en el esquema, los servicios y las pruebas.
 
@@ -144,19 +144,19 @@ El kardex es inmutable. Correcciones contables deben realizarse mediante movimie
 
 ## 6. Productos y SKU
 
-- Cada cliente se registra como semimayorista por defecto y puede elegirse mayorista o minorista. Cada producto admite tres precios unitarios netos opcionales en PEN, compartidos por sus variantes. Pedidos, revisión de foto y Cotizaciones sugieren el precio según el cliente y permiten editarlo. En otra moneda se divide la tarifa por el tipo de cambio del documento. Sin tarifa se ingresa el precio manualmente. Los cambios de catálogo se aplican a selecciones nuevas y conservan los precios guardados.
+- Cada cliente se registra como semimayorista por defecto y puede elegirse mayorista o minorista. El formulario del producto permite consultar y editar los tres **Precios unitarios sin IGV (S/)**, opcionales y compartidos por sus variantes. Pedidos, revisión de foto y Cotizaciones sugieren el precio según el cliente y permiten editarlo. En otra moneda se divide la tarifa por el tipo de cambio del documento. Sin tarifa se ingresa el precio manualmente. Los cambios de catálogo se aplican a selecciones nuevas y conservan los precios guardados.
 
 - Producto representa el modelo de suela.
 - `matrixCode` es el código interno de matriz conocido por la fábrica.
 - Una variante combina grupo de talla, número de talla, color principal C1 y color secundario C2 opcional. El mismo número no representa la misma horma entre grupos: D40 y C40 son tallas distintas.
-- Grupos y prefijos: Niño `N`, Juvenil `J`, Dama `D` y Caballero `C`. Cada empresa administra sus tallas en Datos maestros → Catálogos → Tallas. El sistema genera el código con el prefijo del grupo y el número. Solo se pueden quitar tallas que no estén asociadas a variantes.
-- Los colores se registran en Datos maestros → Catálogos → Colores, con código, nombre y hexadecimal opcional. Los formularios de creación y ampliación de productos ofrecen atajos de alta para tallas y colores.
-- Un producto puede usar varios grupos de tallas. Sus grupos se obtienen de sus variantes. Al crear el producto o agregarle variantes se elige Desde y Hasta por grupo, y se usan las tallas registradas dentro de cada rango. Las combinaciones existentes se omiten al ampliar un producto y conservan su stock e historial.
+- Los grupos son Niño (`N`), Juvenil (`J`), Dama (`D`) y Caballero (`C`). Cada empresa administra sus tallas en **Datos maestros → Catálogos → Tallas**. Se registra un número entero del 1 al 99 y el sistema genera el código, como `J33` o `C44`. Solo se pueden retirar tallas sin variantes asociadas.
+- Los colores se consultan y registran en **Datos maestros → Catálogos → Colores** con código, nombre y hexadecimal opcional. Los formularios **Nuevo producto** y **Agregar variantes** ofrecen los atajos **Nueva talla** y **Nuevo color** para el alta con el permiso correspondiente.
+- Un producto puede usar varios grupos de tallas. Sus grupos se obtienen de sus variantes. Con **Agregar rango** se seleccionan el grupo, **Desde**, **Hasta** y los colores del rango. Se generan combinaciones con las tallas registradas entre ambos extremos, incluidos los extremos. Si una talla intermedia falta en el catálogo, puede darse de alta antes de generar la variante.
+- **Agregar variantes** está disponible en los productos terminados existentes. Las combinaciones que ya estaban registradas conservan su SKU, stock, estado e historial. Cada variante de producto terminado crea y enlaza un ítem `FINISHED_PRODUCT` con saldo inicial cero y el stock mínimo elegido en el formulario.
 - Para un producto de un solo grupo, Editar permite reclasificar sus tallas numéricas si todas existen en el grupo de destino. La reclasificación conserva el número, cambia la referencia de talla y regenera SKU e ítem terminado dentro de una transacción.
 - Producto solo representa el modelo y sus variantes. No depende de cliente, marca, cerco, vira ni insertos.
 - Máximo dos colores. C2 indica una suela bicolor, no una cantidad adicional de pares.
 - SKU: `MATRIZ-C1[-C2]-TALLA`, por ejemplo `I0034-NEG-D39` o `I0034-NEG-ROJ-C40`.
-- Cada variante crea y enlaza su ítem `FINISHED_PRODUCT` con stock cero.
 - Los productos terminados se crean desde Productos, no manualmente desde Almacén.
 - Un ítem `INTERMEDIATE` que también se vende puede publicarse como producto. La variante comercial debe apuntar al mismo `InventoryItem`: no se cambia su tipo, unidad ni código de almacén y no se duplica el stock.
 - Un producto o una variante solo se elimina físicamente cuando nunca tuvo recetas, stock, movimientos, pedidos, cotizaciones, ventas, producción ni otras referencias. Si ya tiene historial, debe inactivarse para conservar la trazabilidad.
@@ -263,6 +263,7 @@ DRAFT → CONFIRMED → IN_PRODUCTION/READY → DISPATCHED
 ```
 
 - Confirmar reserva producto terminado disponible.
+- En el pedido manual, el formulario muestra **Observaciones** debajo de la lista de productos solicitados.
 - Un faltante puede atenderse mediante Producción.
 - Cada línea de pedido puede vincularse a una sola orden de producción, pero una orden de producción puede atender varios pedidos.
 - El flujo excepcional **Desde foto fabricada** recibe una imagen manuscrita y usa OpenAI/ChatGPT o Anthropic/Claude para proponer cliente, fecha, material, código del producto o matriz, referencia de producción y cantidades por talla. Cerco y unicolor/bicolor se extraen solo cuando aparecen; su ausencia no debe inventarse ni bloquear el registro.
