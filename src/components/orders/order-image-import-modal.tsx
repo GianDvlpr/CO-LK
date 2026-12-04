@@ -16,7 +16,7 @@ type Provider = "openai" | "anthropic";
 type Option = { value: Provider; label: string };
 type Customer = { priceTier?: CustomerTier | null; id: string; code: string; name: string; brands: { id: string; name: string; active: boolean }[] };
 type Currency = { id: string; code: string; name: string; symbol: string; isBase: boolean; exchangeRates: { rate: string; rateDate: string }[] };
-type Variant = { id: string; sku: string; product: ProductPrices & { name: string; sizeGroup: ProductSizeGroup }; size: { name: string }; color: { name: string }; secondaryColor?: { name: string } | null };
+type Variant = { id: string; sku: string; product: ProductPrices & { name: string }; size: { name: string; group: ProductSizeGroup }; color: { name: string }; secondaryColor?: { name: string } | null };
 type ComponentItem = { id: string; code: string; name: string; componentMaterial?: "PVC" | "TR" | "PU" | "EVA" | null; unit: { symbol: string } };
 type ReviewLine = {
   key: string;
@@ -180,7 +180,7 @@ export function OrderImageImportModal({
 
   const variantOptions = useMemo(() => analysis?.variantOptions ?? variants.map((variant) => ({
     id: variant.id,
-    label: `${variant.sku} · ${variant.product.name} · ${sizeGroupLabel(variant.product.sizeGroup)} ${variant.size.name} · ${variant.color.name}${variant.secondaryColor ? ` / ${variant.secondaryColor.name}` : ""}`,
+    label: `${variant.sku} · ${variant.product.name} · ${sizeGroupLabel(variant.size.group)} ${variant.size.name} · ${variant.color.name}${variant.secondaryColor ? ` / ${variant.secondaryColor.name}` : ""}`,
   })), [analysis, variants]);
   const selectedCurrency = currencies.find((currency) => currency.id === selectedCurrencyId);
   const customerBrands = customers.find((customer) => customer.id === selectedCustomerId)?.brands ?? [];

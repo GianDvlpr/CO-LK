@@ -27,7 +27,7 @@ type VisualReference = { bytes: Uint8Array; mimeType: "image/jpeg" | "image/png"
 
 const extractionPrompt = `Analiza esta foto manuscrita de un pedido de suelas ya fabricadas. Las anotaciones rojas explicativas pueden aparecer en ejemplos, pero no forman parte del pedido y deben ignorarse. Devuelve exclusivamente JSON válido, sin Markdown, con esta estructura:
 {"date":"YYYY-MM-DD o null","customerName":"cliente manuscrito o null","productionReference":"referencia OP u otra o null","rows":[{"productCode":"código escrito junto al signo = o null","internalProductCode":"segundo código interno/matriz, sólo si es distinto y visible, o null","material":"descripción completa del material, color, marca y acabado o null","hasFence":true|false|null,"colorMode":"UNICOLOR"|"BICOLOR"|null,"primaryColor":"texto o código o null","secondaryColor":"texto o código o null","sizes":[{"size":"talla escrita literalmente","quantity":numero}]}],"warnings":["dudas de lectura"]}.
-  La fecha normalmente está escrita como DD-MM-YYYY. El nombre del cliente y la fecha suelen estar en la cabecera. Debajo aparece el material y luego un código seguido de '='; sobre una línea están las tallas y debajo sus cantidades. Si el material dice claramente negro, marrón u otro color, copia ese dato también en primaryColor. Conserva literalmente tallas agrupadas como 42.43 o 42-43: no repartas una cantidad entre tallas si la hoja no muestra el reparto. Si la hoja solo dice 40, devuelve 40 y no inventes D40 o C40; el sistema determinará Dama o Caballero mediante el producto registrado. Lee los códigos tal como aparecen, conserva todos sus dígitos y ceros y no los completes ni reordenes para forzar una interpretación. Si una letra o un número no es claro, conserva la mejor lectura visible y agrega una advertencia. C2, dos colores o la palabra bicolor significan BICOLOR; si no se indica, usa null, no UNICOLOR. Si no se menciona cerco, usa null. Las cantidades representan pares ya fabricados.`;
+  La fecha normalmente está escrita como DD-MM-YYYY. El nombre del cliente y la fecha suelen estar en la cabecera. Debajo aparece el material y luego un código seguido de '='; sobre una línea están las tallas y debajo sus cantidades. Si el material dice claramente negro, marrón u otro color, copia ese dato también en primaryColor. Conserva literalmente tallas agrupadas como 42.43 o 42-43: no repartas una cantidad entre tallas si la hoja no muestra el reparto. Si la hoja solo dice 40, devuelve 40 y no inventes D40 o C40; el sistema comparará las variantes registradas para esa matriz. Lee los códigos tal como aparecen, conserva todos sus dígitos y ceros y no los completes ni reordenes para forzar una interpretación. Si una letra o un número no es claro, conserva la mejor lectura visible y agrega una advertencia. C2, dos colores o la palabra bicolor significan BICOLOR; si no se indica, usa null, no UNICOLOR. Si no se menciona cerco, usa null. Las cantidades representan pares ya fabricados.`;
 
 function asObject(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
@@ -160,7 +160,7 @@ export async function previewOrderImage(database: PrismaClient, input: { company
     database.productVariant.findMany({
       where: { active: true, product: { companyId: input.companyId, active: true } },
       orderBy: { sku: "asc" },
-      include: { product: { select: { code: true, matrixCode: true, name: true, sizeGroup: true } }, size: true, color: true, secondaryColor: true },
+      include: { product: { select: { code: true, matrixCode: true, name: true } }, size: true, color: true, secondaryColor: true },
     }),
     database.customer.findMany({ where: { companyId: input.companyId, active: true }, select: { id: true, code: true, name: true }, orderBy: { name: "asc" } }),
   ]);
@@ -169,7 +169,7 @@ export async function previewOrderImage(database: PrismaClient, input: { company
   const matrixCodes = [...new Set(variants.map((variant) => variant.product.matrixCode))].sort((left, right) => left.localeCompare(right, "es", { numeric: true }));
   const variantOptions = variants.map((variant) => ({
     id: variant.id,
-    label: `${variant.sku} · ${variant.product.name} · ${sizeGroupLabel(variant.product.sizeGroup)} ${variant.size.name} · ${variant.color.name}${variant.secondaryColor ? ` / ${variant.secondaryColor.name}` : ""}`,
+    label: `${variant.sku} · ${variant.product.name} · ${sizeGroupLabel(variant.size.group)} ${variant.size.name} · ${variant.color.name}${variant.secondaryColor ? ` / ${variant.secondaryColor.name}` : ""}`,
   }));
   const lines = extracted.rows.flatMap((row, rowIndex) => row.sizes.map((size, sizeIndex) => {
     const productCode = normalize(row.productCode);

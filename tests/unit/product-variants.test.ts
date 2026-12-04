@@ -1,0 +1,68 @@
+import { randomUUID } from "node:crypto";
+import type { Prisma } from "@prisma/client";
+import { describe, expect, it, vi } from "vitest";
+import { applyImport } from "@/modules/imports/application/confirm-import";
+import { addVariantsSchema } from "@/modules/products/application/variant-schema";
+import { buildVariantCombinations, productSizeGroups } from "@/modules/products/domain/variant-combinations";
+
+describe("rangos de variantes", () => {
+  it("incluye las tallas registradas del rango, distingue el grupo y omite combinaciones repetidas", () => {
+    const sizes = [
+      { id: "J33", group: "YOUTH", numericValue: 33 },
+      { id: "J35", group: "YOUTH", numericValue: 35 },
+      { id: "J36", group: "YOUTH", numericValue: 36 },
+      { id: "N33", group: "CHILD", numericValue: 33 },
+    ] as const;
+    expect(buildVariantCombinations([...sizes], [
+      { group: "YOUTH", from: 33, to: 35, colorIds: ["NEG"] },
+      { group: "CHILD", from: 33, to: 33, colorIds: ["NEG"], secondaryColorId: "ROJ" },
+      { group: "YOUTH", from: 35, to: 35, colorIds: ["NEG"] },
+    ])).toEqual([
+      { sizeId: "J33", colorId: "NEG" },
+      { sizeId: "J35", colorId: "NEG" },
+      { sizeId: "N33", colorId: "NEG", secondaryColorId: "ROJ" },
+    ]);
+    expect(productSizeGroups([...sizes], "STANDARD")).toEqual(["CHILD", "YOUTH"]);
+    expect(productSizeGroups([{ group: "MEN" }, { group: "STANDARD" }], "CHILD")).toEqual(["MEN", "STANDARD"]);
+  });
+
+  it("valida unidad, stock mínimo y combinaciones antes de escribir", () => {
+    const unitId = randomUUID();
+    const variant = { sizeId: randomUUID(), colorId: randomUUID() };
+    const anotherColor = { ...variant, secondaryColorId: randomUUID() };
+    expect(addVariantsSchema.parse({ unitId, minimumStock: "2.501", variants: [variant, anotherColor] }).minimumStock).toBe("2.501");
+    expect(addVariantsSchema.safeParse({ unitId, variants: [variant, variant] }).success).toBe(false);
+    expect(addVariantsSchema.safeParse({ unitId, variants: [{ ...variant, secondaryColorId: variant.colorId }] }).success).toBe(false);
+    expect(addVariantsSchema.safeParse({ unitId, minimumStock: "-1", variants: [variant] }).success).toBe(false);
+  });
+});
+
+describe("Excel de productos con varios grupos", () => {
+  it("agrega tallas de varios grupos al mismo producto en modo actualización", async () => {
+    const product = { id: "producto", name: "Suela", matrixCode: "M001", sizeGroup: "MEN" };
+    const create = vi.fn();
+    const tx = {
+      product: { findUnique: async () => product, update: async () => product },
+      size: { findUnique: async ({ where }: { where: { companyId_code: { code: string } } }) => {
+        const { code } = where.companyId_code;
+        return { id: code, code, name: code.slice(1) };
+      } },
+      color: { findUnique: async () => ({ id: "negro", code: "NEG", name: "Negro" }) },
+      unitOfMeasure: { findUnique: async () => ({ id: "par" }) },
+      productVariant: { findFirst: async () => null, create },
+      inventoryItem: { updateMany: async () => ({}), create: async () => ({ id: randomUUID() }) },
+    } as unknown as Prisma.TransactionClient;
+    const result = await applyImport(tx, "products", {
+      Productos: ["D40", "C40", "C45"].map((talla, index) => ({
+        rowNumber: index + 2,
+        values: { producto_codigo: "PR-001", nombre: "Suela", talla, color: "NEG", unidad: "PAR" },
+      })),
+    }, "empresa", "usuario", "trabajo", "CREATE_UPDATE");
+    expect(result.createdRecords).toBe(4);
+    expect(create.mock.calls.map(([{ data }]) => [data.productId, data.sku])).toEqual([
+      [product.id, "M001-NEG-D40"],
+      [product.id, "M001-NEG-C40"],
+      [product.id, "M001-NEG-C45"],
+    ]);
+  });
+});

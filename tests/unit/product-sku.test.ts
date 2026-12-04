@@ -22,12 +22,13 @@ describe("SKU de productos", () => {
     expect(sizeGroupLabel("CHILD")).toBe("Niño");
   });
 
-  it("rechaza números fuera del rango del grupo", () => {
-    expect(() => buildGroupedSizeCode("YOUTH", 32)).toThrow("SIZE_OUT_OF_GROUP_RANGE");
-    expect(() => buildGroupedSizeCode("YOUTH", 39)).toThrow("SIZE_OUT_OF_GROUP_RANGE");
-    expect(parseGroupedSizeCode("J39")).toBeNull();
-    expect(parseGroupedSizeCode("D41")).toBeNull();
-    expect(parseGroupedSizeCode("C45")).toBeNull();
+  it("admite tallas que la empresa agrega fuera del catálogo inicial", () => {
+    expect(buildGroupedSizeCode("YOUTH", 39)).toBe("J39");
+    expect(parseGroupedSizeCode("C45")).toEqual({ group: "MEN", numericValue: 45 });
+    expect(() => buildGroupedSizeCode("YOUTH", 0)).toThrow("SIZE_OUT_OF_GROUP_RANGE");
+    expect(() => buildGroupedSizeCode("YOUTH", 100)).toThrow("SIZE_OUT_OF_GROUP_RANGE");
+    expect(parseGroupedSizeCode("C38.5")).toBeNull();
+    expect(parseGroupedSizeCode("C 45")).toBeNull();
   });
 
   it("admite la talla C44 y conserva su código en el SKU", () => {

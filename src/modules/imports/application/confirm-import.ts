@@ -230,11 +230,7 @@ async function importProducts(tx: Prisma.TransactionClient, data: ImportData, co
     const groupedSizes = productRows
       .map((item) => parseGroupedSizeCode(text(item, "talla")))
       .filter((item): item is NonNullable<typeof item> => item !== null);
-    const requestedGroups = [...new Set(groupedSizes.map((item) => item.group))];
     if (!existing && groupedSizes.length !== productRows.length) throw new ImportApplicationError("SIZE_GROUP_REQUIRED", "Los productos nuevos deben usar códigos de talla agrupados como D39, C40, J35 o N22.", row.rowNumber, "talla");
-    if (requestedGroups.length > 1) throw new ImportApplicationError("SIZE_GROUP_CONFLICT", "Todas las variantes del producto deben pertenecer al mismo grupo de tallas.", row.rowNumber, "talla");
-    const sizeGroup = requestedGroups[0] ?? existing?.sizeGroup ?? "STANDARD";
-    if (existing && requestedGroups.length && existing.sizeGroup !== sizeGroup) throw new ImportApplicationError("SIZE_GROUP_CHANGE_REQUIRES_UI", "Reclasifica primero el grupo del producto desde el módulo Productos.", row.rowNumber, "talla");
     const requestedMaterials = [...new Set(productRows.map((item) => text(item, "material").toUpperCase()).filter(Boolean))];
     const requestedMaterial = requestedMaterials.at(0);
     if (requestedMaterial !== undefined && !isProductMaterial(requestedMaterial)) throw new ImportApplicationError("INVALID_TYPE", "El material debe ser PVC, TR, PU, EVA o RB (caucho).", row.rowNumber, "material");
@@ -257,12 +253,11 @@ async function importProducts(tx: Prisma.TransactionClient, data: ImportData, co
       name: text(row, "nombre"),
       description: text(row, "descripcion") || null,
       material,
-      sizeGroup,
       active: boolean(row, "producto_activo"),
     };
     const product = existing
       ? await tx.product.update({ where: { id: existing.id }, data: values })
-      : await tx.product.create({ data: { companyId, code, ...values } });
+      : await tx.product.create({ data: { companyId, code, ...values, sizeGroup: groupedSizes[0]?.group } });
     if (existing) {
       await tx.inventoryItem.updateMany({
         where: { companyId, productVariants: { some: { productId: product.id } } },
@@ -287,6 +282,7 @@ async function importProducts(tx: Prisma.TransactionClient, data: ImportData, co
       const minimumStock = number(variantRow, "stock_minimo", 0).toString();
       if (existingVariant) {
         if (existingVariant.inventoryItem.companyId !== companyId) throw new ImportApplicationError("FORBIDDEN", "El SKU pertenece a otra empresa.", variantRow.rowNumber);
+        if (existingVariant.productId !== product.id) throw new ImportApplicationError("SKU_CONFLICT", "El SKU pertenece a otro producto.", variantRow.rowNumber, "sku");
         await tx.inventoryItem.update({ where: { id: existingVariant.inventoryItemId }, data: { code: sku, name: `${product.name} · ${size.name} · ${productVariantColorLabel(color.name, secondaryColor?.name)}`, componentMaterial: material, unitId: unit.id, minimumStock, active } });
         await tx.productVariant.update({ where: { id: existingVariant.id }, data: { productId: product.id, sizeId: size.id, colorId: color.id, secondaryColorId: secondaryColor?.id || null, sku, active } });
       } else {

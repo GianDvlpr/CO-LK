@@ -16,6 +16,7 @@ import {
 } from "@/modules/products/application/product-removal";
 import { buildProductSku, normalizeMatrixCode, productVariantColorLabel } from "@/modules/products/domain/product-sku";
 import { footwearSizeGroups } from "@/modules/products/domain/size-groups";
+import { productSizeGroups } from "@/modules/products/domain/variant-combinations";
 
 export const runtime = "nodejs";
 
@@ -25,7 +26,7 @@ const schema = z.object({
   name: z.string().trim().min(1).max(150),
   description: z.string().trim().max(500).optional(),
   material: z.enum(productMaterials).nullable().optional(),
-  sizeGroup: z.enum([...footwearSizeGroups, "STANDARD"]),
+  sizeGroup: z.enum([...footwearSizeGroups, "STANDARD"]).optional(),
   active: z.boolean(),
 });
 
@@ -48,16 +49,19 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       });
       if (!product) return null;
       const activeChanged = product.active !== parsed.data.active;
-      const sizeGroupChanged = product.sizeGroup !== parsed.data.sizeGroup;
-      if (sizeGroupChanged && parsed.data.sizeGroup === "STANDARD") throw new Error("PRODUCT_STANDARD_GROUP_LOCKED");
+      const { sizeGroup, ...details } = parsed.data;
+      const groups = productSizeGroups(product.variants.map(({ size }) => size), product.sizeGroup);
+      if (groups.length > 1 && sizeGroup && sizeGroup !== product.sizeGroup) throw new Error("PRODUCT_MULTIPLE_SIZE_GROUPS");
+      const sizeGroupChanged = groups.length === 1 && sizeGroup !== undefined && groups[0] !== sizeGroup;
+      if (sizeGroupChanged && sizeGroup === "STANDARD") throw new Error("PRODUCT_STANDARD_GROUP_LOCKED");
       const numericSizes = [...new Set(product.variants.map((variant) => variant.size.numericValue))];
       if (sizeGroupChanged && numericSizes.some((value) => value === null)) throw new Error("PRODUCT_SIZE_GROUP_REQUIRES_NUMERIC_SIZES");
       const targetSizes = sizeGroupChanged
-        ? await tx.size.findMany({ where: { companyId: user.companyId, group: parsed.data.sizeGroup, numericValue: { in: numericSizes.filter((value): value is number => value !== null) } } })
+        ? await tx.size.findMany({ where: { companyId: user.companyId, group: sizeGroup, numericValue: { in: numericSizes.filter((value): value is number => value !== null) } } })
         : [];
       if (sizeGroupChanged && targetSizes.length !== numericSizes.length) throw new Error("PRODUCT_SIZE_GROUP_INCOMPLETE");
       const targetSizeByNumber = new Map(targetSizes.map((size) => [size.numericValue, size]));
-      const value = await tx.product.update({ where: { id }, data: { ...parsed.data, material: parsed.data.material ?? null, matrixCode, description: parsed.data.description || null } });
+      const value = await tx.product.update({ where: { id }, data: { ...details, ...(sizeGroupChanged ? { sizeGroup } : {}), material: details.material ?? null, matrixCode, description: details.description || null } });
       for (const variant of product.variants) {
         const effectiveSize = sizeGroupChanged ? targetSizeByNumber.get(variant.size.numericValue) : variant.size;
         if (!effectiveSize) throw new Error("PRODUCT_SIZE_GROUP_INCOMPLETE");
@@ -75,10 +79,12 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     return apiSuccess(updated);
   } catch (error) {
     if (error instanceof AuthError) return apiError(error.code, error.message, error.status);
+    if (error instanceof Error && error.message === "PRODUCT_MULTIPLE_SIZE_GROUPS") return apiError("PRODUCT_MULTIPLE_SIZE_GROUPS", "El producto ya tiene varios grupos de tallas.", 422);
     if (error instanceof Error && error.message === "PRODUCT_STANDARD_GROUP_LOCKED") return apiError("PRODUCT_STANDARD_GROUP_LOCKED", "Un producto agrupado no puede volver a Estándar.", 422);
     if (error instanceof Error && error.message === "PRODUCT_SIZE_GROUP_REQUIRES_NUMERIC_SIZES") return apiError("PRODUCT_SIZE_GROUP_REQUIRES_NUMERIC_SIZES", "Este producto contiene una talla sin número y no puede reclasificarse automáticamente.", 422);
     if (error instanceof Error && error.message === "PRODUCT_SIZE_GROUP_INCOMPLETE") return apiError("PRODUCT_SIZE_GROUP_INCOMPLETE", "El grupo elegido no contiene todas las tallas numéricas actuales del producto.", 422);
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return apiError("PRODUCT_DUPLICATE", "El código de matriz o uno de los SKU generados ya existe.", 409);
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") return apiError("PRODUCT_UPDATE_CONFLICT", "El producto cambió mientras lo editabas. Actualiza la lista y vuelve a intentarlo.", 409);
     return productWriteError(error, "update");
   }
 }

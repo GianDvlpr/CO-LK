@@ -178,7 +178,7 @@ const columnDescriptions: Record<string, string> = {
   descripcion: "Descripción ampliada del producto.",
   sku: "Código autogenerado de la variante. En registros nuevos déjalo vacío; en reportes permite identificar una variante existente.",
   color_secundario: "Código del color secundario C2. Es opcional y solo se usa cuando la suela es bicolor.",
-  talla: "Código de talla con grupo: N21–N33 para Niño, J33–J38 para Juvenil, D34–D40 para Dama o C38–C44 para Caballero.",
+  talla: "Código registrado en Gestionar tallas, por ejemplo N33, J38, D40 o C44. Un mismo producto puede usar varios grupos.",
   color: "Color de la variante del producto.",
   precio_mayorista: "Tarifa mayorista por unidad en soles, sin IGV. Vacío conserva el precio registrado.",
   precio_semimayorista: "Tarifa semimayorista por unidad en soles, sin IGV. Vacío conserva el precio registrado.",
