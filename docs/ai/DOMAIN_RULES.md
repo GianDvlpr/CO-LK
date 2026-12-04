@@ -44,7 +44,7 @@ Este documento resume el comportamiento que no debe cambiarse accidentalmente. A
 
 ## 3. Catálogos
 
-Incluyen proveedores, clientes, almacenes, unidades y monedas.
+Incluyen proveedores, clientes, almacenes, unidades, monedas, tallas y colores.
 
 - Proveedores y clientes aceptan DNI o RUC.
 - DNI exige 8 dígitos; RUC exige 11 y dígito verificador válido.
@@ -149,7 +149,8 @@ El kardex es inmutable. Correcciones contables deben realizarse mediante movimie
 - Producto representa el modelo de suela.
 - `matrixCode` es el código interno de matriz conocido por la fábrica.
 - Una variante combina grupo de talla, número de talla, color principal C1 y color secundario C2 opcional. El mismo número no representa la misma horma entre grupos: D40 y C40 son tallas distintas.
-- Grupos y prefijos: Niño `N`, Juvenil `J`, Dama `D` y Caballero `C`. Cada empresa administra sus tallas desde Productos → Gestionar tallas. El sistema genera el código con el prefijo del grupo y el número. Solo se pueden quitar tallas que no estén asociadas a variantes.
+- Grupos y prefijos: Niño `N`, Juvenil `J`, Dama `D` y Caballero `C`. Cada empresa administra sus tallas en Datos maestros → Catálogos → Tallas. El sistema genera el código con el prefijo del grupo y el número. Solo se pueden quitar tallas que no estén asociadas a variantes.
+- Los colores se registran en Datos maestros → Catálogos → Colores, con código, nombre y hexadecimal opcional. Los formularios de creación y ampliación de productos ofrecen atajos de alta para tallas y colores.
 - Un producto puede usar varios grupos de tallas. Sus grupos se obtienen de sus variantes. Al crear el producto o agregarle variantes se elige Desde y Hasta por grupo, y se usan las tallas registradas dentro de cada rango. Las combinaciones existentes se omiten al ampliar un producto y conservan su stock e historial.
 - Para un producto de un solo grupo, Editar permite reclasificar sus tallas numéricas si todas existen en el grupo de destino. La reclasificación conserva el número, cambia la referencia de talla y regenera SKU e ítem terminado dentro de una transacción.
 - Producto solo representa el modelo y sus variantes. No depende de cliente, marca, cerco, vira ni insertos.

@@ -13,9 +13,10 @@ import { TableSearch, matchesSearch } from "@/components/common/table-search";
 import { AdvancedFilterField, AdvancedFiltersDrawer } from "@/components/common/advanced-filters-drawer";
 
 import { TaxpayerFields } from "./taxpayer-fields";
+import { ProductOptionsCatalog } from "./product-options-catalog";
 import { defaultCustomerTier, tierLabels, tierOptions, type CustomerTier } from "@/modules/products/domain/customer-pricing";
 
-type CatalogType = "SUPPLIER" | "CUSTOMER" | "WAREHOUSE" | "UNIT" | "CURRENCY";
+type CatalogType = "SUPPLIER" | "CUSTOMER" | "WAREHOUSE" | "UNIT" | "CURRENCY" | "SIZE" | "COLOR";
 type DocumentType = "DNI" | "RUC";
 type Common = {
   priceTier?: CustomerTier | null;
@@ -73,6 +74,8 @@ const labels: Record<CatalogType, { singular: string; plural: string }> = {
   WAREHOUSE: { singular: "almacén", plural: "Almacenes" },
   UNIT: { singular: "unidad", plural: "Unidades" },
   CURRENCY: { singular: "moneda", plural: "Monedas" },
+  SIZE: { singular: "talla", plural: "Tallas" },
+  COLOR: { singular: "color", plural: "Colores" },
 };
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
@@ -272,18 +275,49 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
     { key: "WAREHOUSE", label: "Almacenes", children: table("WAREHOUSE", catalogs.data?.warehouses ?? [], [...commonColumns, { title: "Estado", dataIndex: "active", width: 110, render: (value) => value ? <Tag color="green">Activo</Tag> : <Tag>Inactivo</Tag> }]) },
     { key: "UNIT", label: "Unidades", children: table("UNIT", catalogs.data?.units ?? [], [...commonColumns, { title: "Símbolo", dataIndex: "symbol", width: 120 }, { title: "Decimales", dataIndex: "decimalPlaces", width: 120 }]) },
     { key: "CURRENCY", label: "Monedas", children: table("CURRENCY", catalogs.data?.currencies ?? [], [...commonColumns, { title: "Símbolo", dataIndex: "symbol", width: 120 }, { title: "Tipo", dataIndex: "isBase", width: 130, render: (value) => value ? <Tag color="gold">Moneda base</Tag> : "Alterna" }]) },
+    { key: "SIZE", label: "Tallas", children: <ProductOptionsCatalog type="SIZE" canManage={canManage} search={search} /> },
+    { key: "COLOR", label: "Colores", children: <ProductOptionsCatalog type="COLOR" canManage={canManage} search={search} /> },
   ];
   const contactCatalog = active === "SUPPLIER" || active === "CUSTOMER";
+  const statusCatalog = contactCatalog || active === "WAREHOUSE";
+  const productCatalog = active === "SIZE" || active === "COLOR";
   const brandList = catalogs.data?.customers.find((item) => item.id === brandCustomer?.id)?.brands ?? [];
+
+  function selectCatalog(key: CatalogType) {
+    setActive(key);
+    setDocumentFilter(undefined);
+  }
 
   return <>
     <div className="page-heading">
-      <ModuleHeadingIntro title="Catálogos" eyebrow="Maestros" description="Administra los datos base usados por compras, almacén, producción y pedidos." />
-      <Space wrap className="module-actions"><TableSearch value={search} onChange={setSearch} placeholder="Buscar código, nombre o documento" /><AdvancedFiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} activeCount={(active === "SUPPLIER" || active === "CUSTOMER" || active === "WAREHOUSE" ? 1 : 0) + (documentFilter ? 1 : 0)} onClear={() => { setActiveFilter("ACTIVE"); setDocumentFilter(undefined); }}>{active === "SUPPLIER" || active === "CUSTOMER" || active === "WAREHOUSE" ? <AdvancedFilterField label="Estado del registro"><Select value={activeFilter} onChange={setActiveFilter} options={[{ value: "ACTIVE", label: "Activos" }, { value: "INACTIVE", label: "Inactivos" }, { value: "ALL", label: "Todos" }]} style={{ width: "100%" }} /></AdvancedFilterField> : null}{active === "SUPPLIER" || active === "CUSTOMER" ? <AdvancedFilterField label="Tipo de documento"><Select allowClear placeholder="Todos los documentos" value={documentFilter} onChange={setDocumentFilter} options={[{ value: "DNI", label: "DNI" }, { value: "RUC", label: "RUC" }]} style={{ width: "100%" }} /></AdvancedFilterField> : null}</AdvancedFiltersDrawer>{canManage ? <Button icon={<CloudSyncOutlined />} loading={syncSunatClients.isPending} onClick={() => syncSunatClients.mutate()}>Sincronizar clientes SUNAT</Button> : null}<Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => catalogs.refetch()} /></Tooltip></Space>
+      <ModuleHeadingIntro title="Catálogos" eyebrow="Maestros" description="Administra los datos base usados por compras, almacén, productos, producción y pedidos." />
+      <Space wrap className="module-actions">
+        <TableSearch value={search} onChange={setSearch} placeholder={productCatalog ? "Buscar código o nombre" : "Buscar código, nombre o documento"} />
+        {statusCatalog ? <AdvancedFiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} activeCount={documentFilter ? 2 : 1}
+          onClear={() => { setActiveFilter("ACTIVE"); setDocumentFilter(undefined); }}>
+          <AdvancedFilterField label="Estado del registro">
+            <Select value={activeFilter} onChange={setActiveFilter} style={{ width: "100%" }} options={[
+              { value: "ACTIVE", label: "Activos" }, { value: "INACTIVE", label: "Inactivos" }, { value: "ALL", label: "Todos" },
+            ]} />
+          </AdvancedFilterField>
+          {contactCatalog ? <AdvancedFilterField label="Tipo de documento">
+            <Select allowClear placeholder="Todos los documentos" value={documentFilter} onChange={setDocumentFilter}
+              options={[{ value: "DNI", label: "DNI" }, { value: "RUC", label: "RUC" }]} style={{ width: "100%" }} />
+          </AdvancedFilterField> : null}
+        </AdvancedFiltersDrawer> : null}
+        {canManage && !productCatalog ? <Button icon={<CloudSyncOutlined />} loading={syncSunatClients.isPending}
+          onClick={() => syncSunatClients.mutate()}>Sincronizar clientes SUNAT</Button> : null}
+        <Tooltip title="Actualizar">
+          <Button icon={<ReloadOutlined />} aria-label="Actualizar"
+            onClick={() => productCatalog ? queryClient.invalidateQueries({ queryKey: ["product-options", "catalog"] }) : catalogs.refetch()} />
+        </Tooltip>
+      </Space>
     </div>
-    <Card className="section-card" title={labels[active].plural} extra={canManage ? <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>Nuevo {labels[active].singular}</Button> : null}>
-      {catalogs.error ? <Alert type="error" showIcon message={catalogs.error.message} style={{ marginBottom: 16 }} /> : null}
-      <Tabs activeKey={active} onChange={(key) => { setActive(key as CatalogType); setDocumentFilter(undefined); }} items={tabs} />
+    <Card className="section-card" title={labels[active].plural} extra={canManage && !productCatalog ? <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>Nuevo {labels[active].singular}</Button> : null}>
+      {!productCatalog && catalogs.error ? <Alert type="error" showIcon message={catalogs.error.message} style={{ marginBottom: 16 }} /> : null}
+      <Select className="catalogs-tab-selector" aria-label="Catálogo" value={active} onChange={selectCatalog}
+        options={tabs.map(({ key, label }) => ({ value: key, label }))} />
+      <Tabs className="catalogs-tabs" activeKey={active} onChange={(key) => selectCatalog(key as CatalogType)} items={tabs} />
     </Card>
     {settings.data ? <Card className="section-card" title="Configuración general" style={{ marginTop: 16 }}>
       <Form form={settingsForm} layout="vertical" initialValues={{ igvRate: Number(settings.data.igvRate) }} onFinish={(values) => updateSettings.mutate(values)}>

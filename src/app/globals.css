@@ -1051,7 +1051,21 @@ a {
   color: var(--muted);
 }
 
+.catalogs-tab-selector.ant-select {
+  display: none;
+  width: 100%;
+  margin-bottom: 12px;
+}
+
 @media (max-width: 900px) {
+  .catalogs-tab-selector.ant-select {
+    display: flex;
+  }
+
+  .catalogs-tabs > .ant-tabs-nav {
+    display: none;
+  }
+
   .app-sider {
     position: fixed !important;
     z-index: 60;

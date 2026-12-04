@@ -132,7 +132,7 @@ export const appModules = [
     key: "catalogs",
     label: "Catálogos",
     href: "/dashboard/catalogs",
-    description: "Proveedores, clientes, unidades, monedas y almacenes.",
+    description: "Proveedores, clientes, unidades, monedas, almacenes, tallas y colores.",
     permission: "catalogs.read",
     phase: 2,
   },

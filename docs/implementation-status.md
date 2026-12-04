@@ -56,7 +56,7 @@ Actualizado: 03/12/2026.
 - El Excel de Compras ya no solicita la tasa de IGV por línea; los archivos anteriores con `IGV (%)` siguen siendo válidos y esa columna se ignora.
 - La recepción de compras selecciona materias primas y componentes sin restringirlos al proveedor predeterminado del ítem; el documento exige su propio proveedor y moneda.
 - Al aprobar una compra en la misma moneda de referencia del ítem, el ítem actualiza su precio neto y tasa de IGV con auditoría; si la moneda difiere, conserva la referencia anterior.
-- Catálogos maestros conectados a Neon para proveedores, clientes, almacenes, unidades y monedas, con alta transaccional, auditoría y outbox.
+- Catálogos maestros conectados a Neon para proveedores, clientes, almacenes, unidades, monedas, tallas y colores, con alta transaccional, auditoría y outbox.
 - Permiso `catalogs.manage` separado de la lectura y asignado a los roles administrativos iniciales.
 - Productos permite gestionar las tallas de Niño, Juvenil, Dama y Caballero, seleccionar varios grupos y rangos por modelo y agregar variantes a productos existentes. Los rangos usan las tallas registradas. Al ampliarlos, se conservan los SKU y el stock de las combinaciones que ya existían.
 - La migración `20261203150000_mens_size_44` agrega C44 a los catálogos existentes. El formulario de tallas usa el rango vigente del grupo seleccionado.

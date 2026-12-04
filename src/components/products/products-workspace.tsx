@@ -3,7 +3,7 @@
 import { TableAction } from "@/components/common/table-action";
 import { apiJson as api } from "@/components/common/quick-create/api";
 import { productMaterialOptions, type ProductMaterial } from "@/modules/products/domain/product-material";
-import { DeleteOutlined, EditOutlined, PictureOutlined, PlusOutlined, PoweroffOutlined, ReloadOutlined, SettingOutlined, UploadOutlined } from "@ant-design/icons";
+import { DeleteOutlined, EditOutlined, PictureOutlined, PlusOutlined, PoweroffOutlined, ReloadOutlined, UploadOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Avatar, Button, Card, Checkbox, Empty, Form, Image, Input, Modal, Popconfirm, Select, Space, Tag, Tooltip, Typography, Upload } from "antd";
 import type { ColumnsType } from "antd/es/table";
@@ -17,9 +17,8 @@ import { toast } from "sonner";
 import { AdvancedFilterField, AdvancedFiltersDrawer } from "@/components/common/advanced-filters-drawer";
 import { ProductPriceFields } from "./product-price-fields";
 import { ProductCreateModal } from "@/components/common/quick-create/product-create-modal";
-import { ProductCatalogModal } from "./product-catalog-modal";
 import type { ProductColor, ProductOptions, ProductSize } from "./product-variant-fields";
-import { customerTiers, priceFields, tierLabels, type ProductPrices } from "@/modules/products/domain/customer-pricing";
+import type { ProductPrices } from "@/modules/products/domain/customer-pricing";
 import { sizeGroupLabel, sizeGroupOptions, type ProductSizeGroup } from "@/modules/products/domain/size-groups";
 import { productSizeGroups } from "@/modules/products/domain/variant-combinations";
 
@@ -38,7 +37,6 @@ export function ProductsWorkspace({ permissions, canCreate, canManageImages, clo
   const [activeFilter, setActiveFilter] = useState<"ACTIVE" | "INACTIVE" | "ALL">("ACTIVE");
   const [sizeFilter, setSizeFilter] = useState<string>();
   const [colorFilter, setColorFilter] = useState<string>();
-  const [catalogMode, setCatalogMode] = useState<"sizes" | "colors">();
   const [imageProductId, setImageProductId] = useState<string>();
   const [editingProduct, setEditingProduct] = useState<Product>();
   const [addingProductId, setAddingProductId] = useState<string>();
@@ -49,9 +47,9 @@ export function ProductsWorkspace({ permissions, canCreate, canManageImages, clo
   const uploadImage = useMutation({ mutationFn: async (file: File) => { const body = new FormData(); body.append("file", file); return api(`/api/v1/products/${imageProductId}/images`, { method: "POST", body }); }, onSuccess: async () => { toast.success("Imagen cargada en Cloudinary."); await queryClient.invalidateQueries({ queryKey: ["products"] }); }, onError: (error) => toast.error(error.message) });
   const deleteImage = useMutation({ mutationFn: (imageId: string) => api(`/api/v1/products/${imageProductId}/images/${imageId}`, { method: "DELETE" }), onSuccess: async () => { toast.success("Imagen eliminada."); await queryClient.invalidateQueries({ queryKey: ["products"] }); }, onError: (error) => toast.error(error.message) });
   const updateProduct = useMutation({ mutationFn: (values: EditProductForm) => api(`/api/v1/products/${editingProduct?.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(values) }), onSuccess: async () => { toast.success("Producto actualizado."); setEditingProduct(undefined); editForm.resetFields(); await Promise.all([queryClient.invalidateQueries({ queryKey: ["order-options"] }), queryClient.invalidateQueries({ queryKey: ["quotation-options"] }), queryClient.invalidateQueries({ queryKey: ["products"] }), queryClient.invalidateQueries({ queryKey: ["inventory"] })]); }, onError: (error) => toast.error(error.message) });
-  const deleteProduct = useMutation({ mutationFn: (productId: string) => api<DeleteResult>(`/api/v1/products/${productId}`, { method: "DELETE" }), onSuccess: async () => { toast.success("Producto eliminado definitivamente."); await Promise.all([queryClient.invalidateQueries({ queryKey: ["order-options"] }), queryClient.invalidateQueries({ queryKey: ["quotation-options"] }), queryClient.invalidateQueries({ queryKey: ["products"] }), queryClient.invalidateQueries({ queryKey: ["inventory"] }), queryClient.invalidateQueries({ queryKey: ["inventory-options"] })]); }, onError: (error) => toast.error(error.message) });
+  const deleteProduct = useMutation({ mutationFn: (productId: string) => api<DeleteResult>(`/api/v1/products/${productId}`, { method: "DELETE" }), onSuccess: async () => { toast.success("Producto eliminado definitivamente."); await Promise.all([queryClient.invalidateQueries({ queryKey: ["order-options"] }), queryClient.invalidateQueries({ queryKey: ["quotation-options"] }), queryClient.invalidateQueries({ queryKey: ["products"] }), queryClient.invalidateQueries({ queryKey: ["inventory"] }), queryClient.invalidateQueries({ queryKey: ["inventory-options"] }), queryClient.invalidateQueries({ queryKey: ["product-options"] })]); }, onError: (error) => toast.error(error.message) });
   const toggleVariant = useMutation({ mutationFn: ({ productId, variantId, active }: { productId: string; variantId: string; active: boolean }) => api(`/api/v1/products/${productId}/variants/${variantId}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ active }) }), onSuccess: async (_, variables) => { toast.success(variables.active ? "Variante activada." : "Variante inactivada."); await Promise.all([queryClient.invalidateQueries({ queryKey: ["order-options"] }), queryClient.invalidateQueries({ queryKey: ["quotation-options"] }), queryClient.invalidateQueries({ queryKey: ["products"] }), queryClient.invalidateQueries({ queryKey: ["inventory"] }), queryClient.invalidateQueries({ queryKey: ["inventory-options"] })]); }, onError: (error) => toast.error(error.message) });
-  const deleteVariant = useMutation({ mutationFn: ({ productId, variantId }: { productId: string; variantId: string }) => api<DeleteResult>(`/api/v1/products/${productId}/variants/${variantId}`, { method: "DELETE" }), onSuccess: async () => { toast.success("Variante eliminada definitivamente."); await Promise.all([queryClient.invalidateQueries({ queryKey: ["order-options"] }), queryClient.invalidateQueries({ queryKey: ["quotation-options"] }), queryClient.invalidateQueries({ queryKey: ["products"] }), queryClient.invalidateQueries({ queryKey: ["inventory"] }), queryClient.invalidateQueries({ queryKey: ["inventory-options"] })]); }, onError: (error) => toast.error(error.message) });
+  const deleteVariant = useMutation({ mutationFn: ({ productId, variantId }: { productId: string; variantId: string }) => api<DeleteResult>(`/api/v1/products/${productId}/variants/${variantId}`, { method: "DELETE" }), onSuccess: async () => { toast.success("Variante eliminada definitivamente."); await Promise.all([queryClient.invalidateQueries({ queryKey: ["order-options"] }), queryClient.invalidateQueries({ queryKey: ["quotation-options"] }), queryClient.invalidateQueries({ queryKey: ["products"] }), queryClient.invalidateQueries({ queryKey: ["inventory"] }), queryClient.invalidateQueries({ queryKey: ["inventory-options"] }), queryClient.invalidateQueries({ queryKey: ["product-options"] })]); }, onError: (error) => toast.error(error.message) });
   const imageProduct = products.data?.items.find((product) => product.id === imageProductId);
   const addingProduct = products.data?.items.find((product) => product.id === addingProductId);
   const defaultStockItem = (addingProduct?.variants.find((variant) => variant.active) ?? addingProduct?.variants[0])?.inventoryItem;
@@ -89,10 +87,6 @@ export function ProductsWorkspace({ permissions, canCreate, canManageImages, clo
     { title: "Código", dataIndex: "code", width: 130, render: (value) => <strong>{value}</strong> },
     { title: "Matriz", dataIndex: "matrixCode", width: 120, render: (value) => <strong>{value}</strong> },
     { title: "Producto", width: 300, render: (_, row) => <><strong>{row.name}</strong>{row.description ? <><br /><Typography.Text type="secondary">{row.description}</Typography.Text></> : null}</> },
-    { title: "Tarifas netas (S/)", width: 185, render: (_, product) => <div>{customerTiers.map((tier) => {
-      const price = product[priceFields[tier]];
-      return price == null ? null : <div key={tier}>{tierLabels[tier]} · {price}</div>;
-    })}{customerTiers.every((tier) => product[priceFields[tier]] == null) ? "Sin tarifas" : null}</div> },
     { title: "Material", dataIndex: "material", width: 110, render: (value) => value ? <Tag color="cyan">{value}</Tag> : "—" },
     { title: "Grupos", width: 140, render: (_, row) => <Space size={[0, 4]} wrap>
       {productSizeGroups(row.variants.map(({ size }) => size), row.sizeGroup).map((group) =>
@@ -121,15 +115,13 @@ export function ProductsWorkspace({ permissions, canCreate, canManageImages, clo
 
   return <>
     <div className="page-heading"><ModuleHeadingIntro title="Productos" eyebrow="Operativo" description={`Gestiona modelos de calzado y variantes por grupo, talla, color y SKU vinculadas al inventario.${cloudinaryConfigured ? "" : " Las imágenes estarán disponibles cuando Cloudinary esté configurado."}`} /><Space wrap className="module-actions"><TableSearch value={search} onChange={setSearch} placeholder="Buscar código, matriz o nombre" /><AdvancedFiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} activeCount={1 + [sizeFilter, colorFilter].filter(Boolean).length} onClear={() => { setActiveFilter("ACTIVE"); setSizeFilter(undefined); setColorFilter(undefined); }}><AdvancedFilterField label="Estado del registro"><Select value={activeFilter} onChange={setActiveFilter} options={[{ value: "ACTIVE", label: "Activos" }, { value: "INACTIVE", label: "Inactivos" }, { value: "ALL", label: "Todos" }]} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Talla"><Select allowClear showSearch optionFilterProp="label" placeholder="Todas las tallas" value={sizeFilter} onChange={setSizeFilter} options={options.data?.sizes.map((size) => ({ value: size.id, label: `${size.code} · ${size.name} · ${sizeGroupLabel(size.group)}` }))} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Color"><Select allowClear showSearch optionFilterProp="label" placeholder="Todos los colores" value={colorFilter} onChange={setColorFilter} options={options.data?.colors.map((color) => ({ value: color.id, label: `${color.code} · ${color.name}` }))} style={{ width: "100%" }} /></AdvancedFilterField></AdvancedFiltersDrawer><Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => products.refetch()} /></Tooltip><ModuleImportButton module="products" permissions={permissions} /></Space></div>
-    <Card className="section-card" title="Productos y variantes" extra={<Space wrap><Button icon={<SettingOutlined />} onClick={() => setCatalogMode("sizes")}>Gestionar tallas</Button>{canCreate ? <><Button icon={<SettingOutlined />} onClick={() => setCatalogMode("colors")}>Nuevo color</Button><Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>Nuevo producto</Button></> : null}</Space>}>{products.error ? <Alert type="error" showIcon message={products.error.message} style={{ marginBottom: 16 }} /> : null}<Table rowKey="id" loading={products.isLoading} columns={columns} dataSource={filteredProducts} expandable={{ expandedRowRender: (row) => <Table rowKey="id" size="small" sticky={false} pagination={false} columns={variantColumns(row)} dataSource={row.variants} tableLayout="fixed" scroll={{ x: 800 }} /> }} scroll={{ x: 1280 }} pagination={{ pageSize: 8, pageSizeOptions: [8, 16, 32] }} locale={{ emptyText: <Empty description="Aún no hay productos registrados" /> }} /></Card>
-    <ProductCatalogModal mode={catalogMode} onClose={() => setCatalogMode(undefined)} canCreate={canCreate} canDelete={canUpdate} />
-    <ProductCreateModal open={open} onCancel={() => setOpen(false)} onCreated={() => setOpen(false)} canDeleteSizes={canUpdate} />
+    <Card className="section-card" title="Productos y variantes" extra={canCreate ? <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>Nuevo producto</Button> : null}>{products.error ? <Alert type="error" showIcon message={products.error.message} style={{ marginBottom: 16 }} /> : null}<Table rowKey="id" loading={products.isLoading} columns={columns} dataSource={filteredProducts} expandable={{ expandedRowRender: (row) => <Table rowKey="id" size="small" sticky={false} pagination={false} columns={variantColumns(row)} dataSource={row.variants} tableLayout="fixed" scroll={{ x: 800 }} /> }} scroll={{ x: 1280 }} pagination={{ pageSize: 8, pageSizeOptions: [8, 16, 32] }} locale={{ emptyText: <Empty description="Aún no hay productos registrados" /> }} /></Card>
+    <ProductCreateModal open={open} onCancel={() => setOpen(false)} onCreated={() => setOpen(false)} />
     {addingProduct ? <ProductCreateModal
       key={addingProduct.id}
       open
       onCancel={() => setAddingProductId(undefined)}
       canCreateOptions={canCreate}
-      canDeleteSizes={canUpdate}
       product={{
         id: addingProduct.id,
         name: addingProduct.name,

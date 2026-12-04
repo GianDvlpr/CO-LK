@@ -1,11 +1,11 @@
 "use client";
 
-import { SettingOutlined } from "@ant-design/icons";
+import { PlusOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Form, Input, Modal, Select, Space } from "antd";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ProductCatalogModal } from "@/components/products/product-catalog-modal";
+import { ProductOptionCreateModal, type ProductOptionType } from "@/components/catalogs/product-option-create-modal";
 import { ProductPriceFields } from "@/components/products/product-price-fields";
 import { ProductVariantFields, VariantStockFields, type ProductOptions, type VariantForm } from "@/components/products/product-variant-fields";
 import type { ProductPrices } from "@/modules/products/domain/customer-pricing";
@@ -16,14 +16,14 @@ import { apiJson } from "./api";
 type ProductForm = ProductPrices & VariantForm & { matrixCode: string; name: string; description?: string; material?: ProductMaterial };
 export type QuickCreatedProduct = { id: string; code: string; name: string };
 type ExistingProduct = { id: string; name: string; unitId?: string; minimumStock?: string; combinations: VariantCombination[] };
-type Props = { open: boolean; onCancel: () => void; canCreateOptions?: boolean; canDeleteSizes?: boolean } & (
+type Props = { open: boolean; onCancel: () => void; canCreateOptions?: boolean } & (
   | { product?: undefined; onCreated: (created: QuickCreatedProduct) => void }
   | { product: ExistingProduct; onCreated?: undefined }
 );
 
-export function ProductCreateModal({ open, onCancel, onCreated, product, canCreateOptions = true, canDeleteSizes }: Props) {
+export function ProductCreateModal({ open, onCancel, onCreated, product, canCreateOptions = true }: Props) {
   const queryClient = useQueryClient();
-  const [catalogMode, setCatalogMode] = useState<"sizes" | "colors">();
+  const [optionType, setOptionType] = useState<ProductOptionType>();
   const [form] = Form.useForm<ProductForm>();
   const options = useQuery({ queryKey: ["product-options"], queryFn: () => apiJson<ProductOptions>("/api/v1/products/options"), enabled: open });
   const { sizes = [], colors = [], units = [] } = options.data ?? {};
@@ -68,7 +68,7 @@ export function ProductCreateModal({ open, onCancel, onCreated, product, canCrea
 
   return <>
     <Modal className="compact-form-modal" title={product ? `Agregar variantes · ${product.name}` : "Nuevo producto"} open={open}
-      onCancel={() => { form.resetFields(); onCancel(); }} onOk={() => form.submit()} okText={product ? "Agregar variantes" : "Crear producto"}
+      onCancel={() => { setOptionType(undefined); form.resetFields(); onCancel(); }} onOk={() => form.submit()} okText={product ? "Agregar variantes" : "Crear producto"}
       confirmLoading={save.isPending} width={900} destroyOnHidden>
       {options.error ? <Alert type="error" showIcon message={options.error.message} style={{ marginBottom: 16 }} /> : null}
       {options.isSuccess && (!sizes.length || !colors.length) ? <Alert type="warning" showIcon message="Registra al menos una talla y un color antes de generar variantes." style={{ marginBottom: 16 }} /> : null}
@@ -84,13 +84,13 @@ export function ProductCreateModal({ open, onCancel, onCreated, product, canCrea
           <VariantStockFields units={units} />
         </div>
         {!product ? <Form.Item name="description" label="Descripción"><Input.TextArea rows={2} /></Form.Item> : null}
-        <Space wrap style={{ marginBottom: 12 }}>
-          <Button size="small" icon={<SettingOutlined />} onClick={() => setCatalogMode("sizes")}>Gestionar tallas</Button>
-          {canCreateOptions ? <Button size="small" icon={<SettingOutlined />} onClick={() => setCatalogMode("colors")}>Nuevo color</Button> : null}
-        </Space>
+        {canCreateOptions ? <Space wrap style={{ marginBottom: 12 }}>
+          <Button size="small" icon={<PlusOutlined />} onClick={() => setOptionType("SIZE")}>Nueva talla</Button>
+          <Button size="small" icon={<PlusOutlined />} onClick={() => setOptionType("COLOR")}>Nuevo color</Button>
+        </Space> : null}
         <ProductVariantFields sizes={sizes} colors={colors} existing={product?.combinations} />
       </Form>
     </Modal>
-    <ProductCatalogModal mode={catalogMode} onClose={() => setCatalogMode(undefined)} canCreate={canCreateOptions} canDelete={canDeleteSizes} />
+    {open && optionType ? <ProductOptionCreateModal type={optionType} source="products" onClose={() => setOptionType(undefined)} /> : null}
   </>;
 }
