@@ -1,6 +1,6 @@
 # Reglas vigentes del negocio
 
-Actualizado el 04/12/2026.
+Actualizado el 11/12/2026.
 
 Este documento resume el comportamiento que no debe cambiarse accidentalmente. Ante duda, confirmar la implementación en el esquema, los servicios y las pruebas.
 
@@ -149,7 +149,7 @@ El kardex es inmutable. Correcciones contables deben realizarse mediante movimie
 - Producto representa el modelo de suela.
 - `matrixCode` es el código interno de matriz conocido por la fábrica.
 - Una variante combina grupo de talla, número de talla, color principal C1 y color secundario C2 opcional. El mismo número no representa la misma horma entre grupos: D40 y C40 son tallas distintas.
-- Los grupos son Niño (`N`), Juvenil (`J`), Dama (`D`) y Caballero (`C`). Cada empresa administra sus tallas en **Datos maestros → Catálogos → Tallas**. Se registra un número entero del 1 al 99 y el sistema genera el código, como `J33` o `C44`. Solo se pueden retirar tallas sin variantes asociadas.
+- Los grupos son Bebé (`B`), Niño (`N`), Juvenil (`J`), Dama (`D`) y Caballero (`C`). Cada empresa administra sus tallas en **Datos maestros → Catálogos → Tallas**. Se registra un número entero del 1 al 99 y el sistema genera el código. El catálogo inicial de Bebé incluye `B20` a `B26`. `B26` y `N26` son tallas de grupos distintos. Solo se pueden retirar tallas sin variantes asociadas.
 - Los colores se consultan y registran en **Datos maestros → Catálogos → Colores** con código, nombre y hexadecimal opcional. Los formularios **Nuevo producto** y **Agregar variantes** ofrecen los atajos **Nueva talla** y **Nuevo color** para el alta con el permiso correspondiente.
 - Un producto puede usar varios grupos de tallas. Sus grupos se obtienen de sus variantes. Con **Agregar rango** se seleccionan el grupo, **Desde**, **Hasta** y los colores del rango. Se generan combinaciones con las tallas registradas entre ambos extremos, incluidos los extremos. Si una talla intermedia falta en el catálogo, puede darse de alta antes de generar la variante.
 - **Agregar variantes** está disponible en los productos terminados existentes. Las combinaciones que ya estaban registradas conservan su SKU, stock, estado e historial. Cada variante de producto terminado crea y enlaza un ítem `FINISHED_PRODUCT` con saldo inicial cero y el stock mínimo elegido en el formulario.

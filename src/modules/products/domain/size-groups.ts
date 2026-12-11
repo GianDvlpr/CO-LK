@@ -1,4 +1,4 @@
-export const footwearSizeGroups = ["CHILD", "YOUTH", "WOMEN", "MEN"] as const;
+export const footwearSizeGroups = ["BABY", "CHILD", "YOUTH", "WOMEN", "MEN"] as const;
 export type FootwearSizeGroup = typeof footwearSizeGroups[number];
 export type ProductSizeGroup = FootwearSizeGroup | "STANDARD";
 export const minimumSizeNumber = 1;
@@ -6,12 +6,14 @@ export const maximumSizeNumber = 99;
 
 const sizeGroupDefinitions: Record<FootwearSizeGroup, {
   label: string;
-  prefix: "N" | "J" | "D" | "C";
+  prefix: "B" | "N" | "J" | "D" | "C";
+  sortBase: number;
 }> = {
-  CHILD: { label: "Niño", prefix: "N" },
-  YOUTH: { label: "Juvenil", prefix: "J" },
-  WOMEN: { label: "Dama", prefix: "D" },
-  MEN: { label: "Caballero", prefix: "C" },
+  BABY: { label: "Bebé", prefix: "B", sortBase: 0 },
+  CHILD: { label: "Niño", prefix: "N", sortBase: 1000 },
+  YOUTH: { label: "Juvenil", prefix: "J", sortBase: 2000 },
+  WOMEN: { label: "Dama", prefix: "D", sortBase: 3000 },
+  MEN: { label: "Caballero", prefix: "C", sortBase: 4000 },
 };
 
 export const sizeGroupOptions = footwearSizeGroups.map((value) => ({
@@ -32,11 +34,11 @@ export function buildGroupedSizeCode(group: FootwearSizeGroup, numericValue: num
 }
 
 export function groupedSizeSortOrder(group: FootwearSizeGroup, numericValue: number) {
-  return (footwearSizeGroups.indexOf(group) + 1) * 1000 + numericValue;
+  return sizeGroupDefinitions[group].sortBase + numericValue;
 }
 
 export function parseGroupedSizeCode(code: string): { group: FootwearSizeGroup; numericValue: number } | null {
-  const match = /^([NJDC])([1-9]\d?)$/.exec(code.trim().toUpperCase());
+  const match = /^([A-Z])([1-9]\d?)$/.exec(code.trim().toUpperCase());
   if (!match) return null;
   for (const group of footwearSizeGroups) {
     if (sizeGroupDefinitions[group].prefix === match[1]) return { group, numericValue: Number(match[2]) };

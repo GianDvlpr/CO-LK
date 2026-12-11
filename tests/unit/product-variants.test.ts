@@ -6,6 +6,17 @@ import { addVariantsSchema } from "@/modules/products/application/variant-schema
 import { buildVariantCombinations, productSizeGroups } from "@/modules/products/domain/variant-combinations";
 
 describe("rangos de variantes", () => {
+  it("genera las siete variantes de Bebé y excluye la talla Niño del mismo número", () => {
+    const babySizes = Array.from({ length: 7 }, (_, index) => {
+      const numericValue = 20 + index;
+      return { id: `B${numericValue}`, group: "BABY" as const, numericValue };
+    });
+    const combinations = buildVariantCombinations([...babySizes, { id: "N26", group: "CHILD", numericValue: 26 }], [
+      { group: "BABY", from: 20, to: 26, colorIds: ["NEG"] },
+    ]);
+    expect(combinations.map(({ sizeId }) => sizeId)).toEqual(["B20", "B21", "B22", "B23", "B24", "B25", "B26"]);
+  });
+
   it("incluye las tallas registradas del rango, distingue el grupo y omite combinaciones repetidas", () => {
     const sizes = [
       { id: "J33", group: "YOUTH", numericValue: 33 },
@@ -53,13 +64,14 @@ describe("Excel de productos con varios grupos", () => {
       inventoryItem: { updateMany: async () => ({}), create: async () => ({ id: randomUUID() }) },
     } as unknown as Prisma.TransactionClient;
     const result = await applyImport(tx, "products", {
-      Productos: ["D40", "C40", "C45"].map((talla, index) => ({
+      Productos: ["B26", "D40", "C40", "C45"].map((talla, index) => ({
         rowNumber: index + 2,
         values: { producto_codigo: "PR-001", nombre: "Suela", talla, color: "NEG", unidad: "PAR" },
       })),
     }, "empresa", "usuario", "trabajo", "CREATE_UPDATE");
-    expect(result.createdRecords).toBe(4);
+    expect(result.createdRecords).toBe(5);
     expect(create.mock.calls.map(([{ data }]) => [data.productId, data.sku])).toEqual([
+      [product.id, "M001-NEG-B26"],
       [product.id, "M001-NEG-D40"],
       [product.id, "M001-NEG-C40"],
       [product.id, "M001-NEG-C45"],

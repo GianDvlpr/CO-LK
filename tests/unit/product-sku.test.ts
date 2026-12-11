@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildProductSku, normalizeMatrixCode } from "@/modules/products/domain/product-sku";
-import { buildGroupedSizeCode, parseGroupedSizeCode, sizeGroupLabel } from "@/modules/products/domain/size-groups";
+import { buildGroupedSizeCode, groupedSizeSortOrder, parseGroupedSizeCode, sizeGroupLabel, sizeGroupOptions } from "@/modules/products/domain/size-groups";
 
 describe("SKU de productos", () => {
   it("genera SKU monocolor con matriz, color y talla", () => {
@@ -53,5 +53,19 @@ describe("SKU de productos", () => {
     expect(buildGroupedSizeCode("CHILD", 33)).toBe("N33");
     expect(parseGroupedSizeCode(sizeCode)).toEqual({ group: "YOUTH", numericValue: 33 });
     expect(buildProductSku({ matrixCode: "I0034", primaryColorCode: "NEG", sizeCode })).toBe("I0034-NEG-J33");
+  });
+
+  it("identifica Bebé con códigos B20–B26 y distingue B26 de Niño N26", () => {
+    expect(sizeGroupOptions[0]).toEqual({ value: "BABY", label: "Bebé" });
+    for (let size = 20; size <= 26; size++) {
+      const code = buildGroupedSizeCode("BABY", size);
+      expect(code).toBe(`B${size}`);
+      expect(parseGroupedSizeCode(code.toLowerCase())).toEqual({ group: "BABY", numericValue: size });
+    }
+    expect(buildGroupedSizeCode("CHILD", 26)).toBe("N26");
+    expect(buildProductSku({ matrixCode: "Y001", primaryColorCode: "NEG", sizeCode: "B26" })).toBe("Y001-NEG-B26");
+    expect(groupedSizeSortOrder("BABY", 26)).toBe(26);
+    expect(groupedSizeSortOrder("CHILD", 26)).toBe(1026);
+    expect(groupedSizeSortOrder("MEN", 44)).toBe(4044);
   });
 });

@@ -63,6 +63,22 @@ describe("tallas y colores de Datos maestros", () => {
     expect(tx.outboxEvent.create).toHaveBeenCalledOnce();
   });
 
+  it("registra una talla Bebé con su prefijo y grupo desde Catálogos", async () => {
+    const id = randomUUID();
+    const tx = {
+      size: { create: vi.fn().mockResolvedValue({ id, code: "B20" }) },
+      auditLog: { create: vi.fn() },
+      outboxEvent: { create: vi.fn() },
+    };
+    mocks.transaction.mockImplementation((operation) => operation(tx));
+    const response = await POST(createRequest({ type: "SIZE", group: "BABY", numericValue: 20 }));
+    expect(response.status).toBe(201);
+    expect(mocks.requirePermission).toHaveBeenCalledWith("catalogs.manage");
+    expect(tx.size.create).toHaveBeenCalledWith({
+      data: { companyId, code: "B20", name: "20", group: "BABY", numericValue: 20, sortOrder: 20 },
+    });
+  });
+
   it("impide borrar una talla usada al administrar el catálogo", async () => {
     const id = randomUUID();
     const tx = {

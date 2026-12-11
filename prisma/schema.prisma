@@ -129,6 +129,7 @@ enum SalesOrderOrigin {
 }
 
 enum SizeGroup {
+  BABY
   CHILD
   YOUTH
   WOMEN

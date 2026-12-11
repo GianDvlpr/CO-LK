@@ -1,6 +1,6 @@
 # Estado de implementación
 
-Actualizado el 04/12/2026.
+Actualizado el 11/12/2026.
 
 ## Completado
 
@@ -16,7 +16,7 @@ Actualizado el 04/12/2026.
 - Temas persistentes por usuario con modo claro/oscuro y paletas verde, morado, rosado o violeta; la selección adapta navegación, superficies, controles y gráficos, y se conserva entre dispositivos.
 - Plantillas Excel de Compras, Almacén, Recetas, Pedidos y Productos.
 - Proyecto Neon vinculado a la rama `production`, variables locales descargadas y MCP configurado.
-- El 03/12/2026 se verificó que Neon `production` estaba al día hasta `20261203190000_youth_size_33`, incluidas las migraciones de tarifas, `RB`, `C44`, `J38` y `J33`. La ampliación de variantes y el traslado de tallas y colores a Catálogos usan el esquema existente.
+- El 11/12/2026 se verificó que Neon `production` quedó al día hasta `20261211121000_baby_sizes_20_to_26`. Las siete tallas de Bebé quedaron registradas en ambas empresas.
 - Clientes Pusher de navegador y servidor; clave pública y cluster configurados.
 - Esquema Prisma inicial validado con compras, inventario/kardex, productos, recetas, producción, pedidos, usuarios, RBAC, importaciones, auditoría, notificaciones y outbox.
 - Migración SQL inicial generada por el motor de Prisma.
@@ -59,7 +59,7 @@ Actualizado el 04/12/2026.
 - **Datos maestros → Catálogos** reúne proveedores, clientes, almacenes, unidades, monedas, tallas y colores, con alta transaccional, auditoría y outbox. La pestaña **Tallas** permite filtrar por grupo y retirar tallas sin uso. **Colores** permite consultar y registrar colores con hexadecimal opcional. En móvil se elige el catálogo con un selector.
 - Permiso `catalogs.manage` separado de la lectura y asignado a los roles administrativos iniciales.
 - Productos permite seleccionar varios grupos y rangos por modelo y agregar variantes a productos terminados existentes. Los rangos usan tallas registradas y sus colores se eligen en el formulario. Los atajos **Nueva talla** y **Nuevo color** permiten completar el catálogo sin cerrar el formulario. Las combinaciones existentes conservan sus SKU, stock e historial.
-- Las migraciones de tallas incorporaron `C44`, `J38` y `J33` al catálogo existente. En **Tallas** se pueden registrar otros números enteros del 1 al 99 para los grupos Niño, Juvenil, Dama y Caballero.
+- Las migraciones de tallas incorporaron `C44`, `J38` y `J33` al catálogo existente. Las migraciones `20261211120000_baby_size_group` y `20261211121000_baby_sizes_20_to_26` agregaron el grupo Bebé y las tallas `B20` a `B26` por empresa. En **Tallas** se pueden registrar otros números enteros del 1 al 99 para los cinco grupos.
 - El producto no almacena cliente, marca, cerco, vira ni insertos: esos datos dependen del pedido.
 - Los productos con un solo grupo pueden reclasificarse cuando sus tallas numéricas existen en el grupo de destino. La reclasificación conserva el número y regenera de forma transaccional las referencias, los SKU y los códigos de inventario.
 - La tabla de Productos muestra los grupos, la cantidad de variantes y el stock total. Al expandir un producto se ve su tabla de variantes, con una columna SKU de 220 px y acceso al código completo al pasar el cursor o enfocar el SKU. Las recetas se consultan en Recetas y las tarifas en el formulario del producto.

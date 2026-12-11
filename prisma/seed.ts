@@ -42,6 +42,7 @@ async function main() {
     prisma.warehouse.upsert({ where: { companyId_code: { companyId: company.id, code: "PRINCIPAL" } }, update: {}, create: { companyId: company.id, code: "PRINCIPAL", name: "Almacén principal" } }),
   ]);
   const groupedSizes = [
+    { group: "BABY" as const, prefix: "B", minimum: 20, maximum: 26, sortBase: 0 },
     { group: "CHILD" as const, prefix: "N", minimum: 21, maximum: 33, sortBase: 1000 },
     { group: "YOUTH" as const, prefix: "J", minimum: 33, maximum: 38, sortBase: 2000 },
     { group: "WOMEN" as const, prefix: "D", minimum: 34, maximum: 40, sortBase: 3000 },

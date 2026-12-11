@@ -230,7 +230,7 @@ async function importProducts(tx: Prisma.TransactionClient, data: ImportData, co
     const groupedSizes = productRows
       .map((item) => parseGroupedSizeCode(text(item, "talla")))
       .filter((item): item is NonNullable<typeof item> => item !== null);
-    if (!existing && groupedSizes.length !== productRows.length) throw new ImportApplicationError("SIZE_GROUP_REQUIRED", "Los productos nuevos deben usar códigos de talla agrupados como D39, C40, J35 o N22.", row.rowNumber, "talla");
+    if (!existing && groupedSizes.length !== productRows.length) throw new ImportApplicationError("SIZE_GROUP_REQUIRED", "Los productos nuevos deben usar códigos de talla agrupados como B20, N22, J35, D39 o C40.", row.rowNumber, "talla");
     const requestedMaterials = [...new Set(productRows.map((item) => text(item, "material").toUpperCase()).filter(Boolean))];
     const requestedMaterial = requestedMaterials.at(0);
     if (requestedMaterial !== undefined && !isProductMaterial(requestedMaterial)) throw new ImportApplicationError("INVALID_TYPE", "El material debe ser PVC, TR, PU, EVA o RB (caucho).", row.rowNumber, "material");

@@ -489,6 +489,12 @@ async function main() {
     prisma.size.create({ data: { companyId: company.id, code: "J33", name: "33", group: "YOUTH", numericValue: 33, sortOrder: 2033 } }),
     prisma.size.create({ data: { companyId: company.id, code: "J38", name: "38", group: "YOUTH", numericValue: 38, sortOrder: 2038 } }),
   ]);
+  await prisma.size.createMany({
+    data: Array.from({ length: 7 }, (_, index) => {
+      const numericValue = 20 + index;
+      return { companyId: company.id, group: "BABY", code: `B${numericValue}`, name: String(numericValue), numericValue, sortOrder: numericValue };
+    }),
+  });
   const [black, white, red] = await Promise.all([
     prisma.color.create({ data: { companyId: company.id, code: "NEG", name: "Negro", hex: "#111827" } }),
     prisma.color.create({ data: { companyId: company.id, code: "BLA", name: "Blanco", hex: "#F8FAFC" } }),
