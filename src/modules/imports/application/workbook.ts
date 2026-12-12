@@ -57,7 +57,7 @@ export const workbookSpecs: Record<ImportModule, ModuleSpec> = {
   products: {
     label: "Productos", permission: "products.read", file: "productos",
     sheets: [
-      { name: "Productos", columns: ["referencia_carga", "producto_codigo", "codigo_matriz", "nombre", "categoria", "descripcion", "producto_activo", "sku", "talla", "color", "color_secundario", "unidad", "stock_minimo", "precio_venta", "variante_activa", "material", "precio_mayorista", "precio_semimayorista", "precio_minorista"], required: ["referencia_carga", "codigo_matriz", "nombre", "talla", "color", "unidad"], uniqueBy: [["sku"], ["codigo_matriz", "talla", "color", "color_secundario"]], optionalHeaders: ["material", "precio_mayorista", "precio_semimayorista", "precio_minorista"], numeric: ["stock_minimo", "precio_mayorista", "precio_semimayorista", "precio_minorista"] },
+      { name: "Productos", columns: ["referencia_carga", "producto_codigo", "codigo_matriz", "nombre", "categoria", "descripcion", "producto_activo", "sku", "talla", "color", "color_secundario", "unidad", "stock_minimo", "precio_venta", "variante_activa", "material", "precio_mayorista", "precio_semimayorista", "precio_minorista", "tipos_planta"], required: ["referencia_carga", "codigo_matriz", "nombre", "talla", "color", "unidad"], uniqueBy: [["sku"], ["codigo_matriz", "talla", "color", "color_secundario"]], optionalHeaders: ["material", "precio_mayorista", "precio_semimayorista", "precio_minorista", "tipos_planta"], numeric: ["stock_minimo", "precio_mayorista", "precio_semimayorista", "precio_minorista"] },
     ],
   },
   orders: {
@@ -89,7 +89,7 @@ function exampleValue(column: string): string | number {
     costo_manual: 25.5,
     codigo_producto_proveedor: "PVC-450S", precio_neto: 4.5, costo_total: 5.31,
     variante_sku: "ZAP-001-NEG-D40", version: 1, rendimiento: 1, unidad_salida: "PAR",
-    unidad: "KG", categoria: "Calzado", descripcion: "Suela urbana", codigo_matriz: "I0034", sku: "(se genera)",
+    unidad: "KG", categoria: "Calzado", tipos_planta: "CASUAL; URBANO", descripcion: "Suela urbana", codigo_matriz: "I0034", sku: "(se genera)",
     talla: "D39", color: "NEG", color_secundario: "ROJ", material: "PVC", precio_venta: 120, precio_mayorista: 8, precio_semimayorista: 10, precio_minorista: 12, numero_pedido: "(se genera)", cliente_codigo: "CLI-000001", marca_cliente: "Paso Firme",
     cerco_codigo: "COMP-000001", inserto_punta_codigo: "COMP-000003", inserto_talon_codigo: "COMP-000002",
     fecha_requerida: "2026-10-20", precio_neto_unitario: 100,
@@ -174,7 +174,8 @@ const columnDescriptions: Record<string, string> = {
   rendimiento: "En PRODUCCION, cantidad entera de pares que se obtiene con los materiales indicados. En ALMACEN, cantidad de insumo resultante por ejecución.",
   unidad_salida: "Unidad del rendimiento de la receta, por ejemplo PAR o UND.",
   unidad: "Unidad de medida de la cantidad del ingrediente o de la variante, según la hoja.",
-  categoria: "Categoría comercial del producto.",
+  categoria: "Categoría comercial informativa de los archivos anteriores.",
+  tipos_planta: "Nombres registrados en Catálogos → Tipos de planta. Si eliges varios, sepáralos con punto y coma. Una celda vacía conserva los tipos existentes.",
   descripcion: "Descripción ampliada del producto.",
   sku: "Código autogenerado de la variante. En registros nuevos déjalo vacío; en reportes permite identificar una variante existente.",
   color_secundario: "Código del color secundario C2. Es opcional y solo se usa cuando la suela es bicolor.",
@@ -285,6 +286,7 @@ const friendlyLabels: Record<string, string> = {
   unidad_salida: "Unidad de salida",
   unidad: "Unidad de medida",
   categoria: "Categoría",
+  tipos_planta: "Tipos de planta",
   descripcion: "Descripción",
   sku: "SKU",
   color_secundario: "Color secundario C2",

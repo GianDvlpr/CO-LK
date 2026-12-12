@@ -9,6 +9,7 @@ import { nextBusinessCode } from "@/lib/database/business-code";
 import { isBlankNumericCell } from "@/modules/imports/domain/numeric-cell";
 import { buildProductSku, normalizeMatrixCode, productVariantColorLabel } from "@/modules/products/domain/product-sku";
 import { parseGroupedSizeCode } from "@/modules/products/domain/size-groups";
+import { normalizePlantTypeName } from "@/modules/products/domain/plant-types";
 import { createsInventoryFormulaCycle } from "@/modules/inventory/domain/inventory-formula-cycle";
 import { normalizeDefaultPresentation } from "@/modules/inventory/domain/default-presentation";
 import { resolveRecipeVersionCost } from "@/modules/recipes/application/recipe-cost-service";
@@ -236,6 +237,25 @@ async function importProducts(tx: Prisma.TransactionClient, data: ImportData, co
     if (requestedMaterial !== undefined && !isProductMaterial(requestedMaterial)) throw new ImportApplicationError("INVALID_TYPE", "El material debe ser PVC, TR, PU, EVA o RB (caucho).", row.rowNumber, "material");
     if (requestedMaterials.length > 1) throw new ImportApplicationError("MATERIAL_CONFLICT", "Todas las variantes del producto deben usar el mismo material.", row.rowNumber, "material");
     const material = requestedMaterial ?? existing?.material ?? null;
+    let typeNames: string[] | undefined;
+    for (const detail of productRows) {
+      const cell = text(detail, "tipos_planta");
+      if (!cell) continue;
+      const names = [...new Set(cell.split(";").map(normalizePlantTypeName).filter(Boolean))].sort();
+      if (!names.length) throw new ImportApplicationError("INVALID_PLANT_TYPE", "Indica el nombre de algún tipo de planta.", detail.rowNumber, "tipos_planta");
+      if (typeNames && typeNames.join(";") !== names.join(";")) {
+        throw new ImportApplicationError("PLANT_TYPE_CONFLICT", "Las filas del mismo producto deben indicar los mismos tipos de planta.", detail.rowNumber, "tipos_planta");
+      }
+      typeNames = names;
+    }
+    const plantTypes = typeNames ? await tx.plantType.findMany({
+      where: { companyId, normalizedName: { in: typeNames } }, select: { id: true, normalizedName: true },
+    }) : undefined;
+    if (typeNames && plantTypes?.length !== typeNames.length) {
+      const missing = typeNames.filter((name) => !plantTypes?.some(({ normalizedName }) => normalizedName === name));
+      throw new ImportApplicationError("PLANT_TYPE_NOT_FOUND", `Registra estos tipos de planta en Catálogos antes de importarlos: ${missing.join(", ")}.`, row.rowNumber, "tipos_planta");
+    }
+    const typeRefs = plantTypes?.map(({ id }) => ({ id }));
     const prices: ProductPrices = {};
     for (const [field, column] of [["wholesalePrice", "precio_mayorista"], ["semiWholesalePrice", "precio_semimayorista"], ["retailPrice", "precio_minorista"]] as const) {
       for (const detail of productRows) {
@@ -256,8 +276,8 @@ async function importProducts(tx: Prisma.TransactionClient, data: ImportData, co
       active: boolean(row, "producto_activo"),
     };
     const product = existing
-      ? await tx.product.update({ where: { id: existing.id }, data: values })
-      : await tx.product.create({ data: { companyId, code, ...values, sizeGroup: groupedSizes[0]?.group } });
+      ? await tx.product.update({ where: { id: existing.id }, data: { ...values, ...(typeRefs ? { plantTypes: { set: typeRefs } } : {}) } })
+      : await tx.product.create({ data: { companyId, code, ...values, sizeGroup: groupedSizes[0]?.group, ...(typeRefs ? { plantTypes: { connect: typeRefs } } : {}) } });
     if (existing) {
       await tx.inventoryItem.updateMany({
         where: { companyId, productVariants: { some: { productId: product.id } } },

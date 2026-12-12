@@ -20,7 +20,7 @@ export function ProductOptionsCatalog({ type, canManage, search }: { type: Produ
   const queryClient = useQueryClient();
   const options = useQuery({
     queryKey: ["product-options", "catalog"],
-    queryFn: () => apiJson<Pick<ProductOptions, "sizes" | "colors">>("/api/v1/catalogs/product-options"),
+    queryFn: () => apiJson<Pick<ProductOptions, "sizes" | "colors" | "plantTypes">>("/api/v1/catalogs/product-options"),
   });
   const deleteSize = useMutation({
     mutationFn: (id: string) => apiJson(`/api/v1/catalogs/product-options/sizes/${id}`, { method: "DELETE" }),
@@ -32,6 +32,7 @@ export function ProductOptionsCatalog({ type, canManage, search }: { type: Produ
   });
   const sizes = options.data?.sizes.filter((size) => size.group === group && matchesSearch(search, size.code, size.name)) ?? [];
   const colors = options.data?.colors.filter((color) => matchesSearch(search, color.code, color.name, color.hex)) ?? [];
+  const plantTypes = options.data?.plantTypes?.filter(({ name }) => matchesSearch(search, name)) ?? [];
 
   const sizeColumns: ColumnsType<ProductSize> = [
     { title: "Código", dataIndex: "code", width: 140, render: (code: string) => <strong>{code}</strong> },
@@ -61,13 +62,15 @@ export function ProductOptionsCatalog({ type, canManage, search }: { type: Produ
   return <>
     <Space wrap style={{ marginBottom: 12 }}>
       {type === "SIZE" ? <Select aria-label="Grupo de tallas" value={group} onChange={setGroup} options={sizeGroupOptions} style={{ width: 180 }} /> : null}
-      {canManage ? <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>{type === "SIZE" ? "Nueva talla" : "Nuevo color"}</Button> : null}
+      {canManage ? <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>{type === "SIZE" ? "Nueva talla" : type === "COLOR" ? "Nuevo color" : "Nuevo tipo de planta"}</Button> : null}
     </Space>
     {options.error ? <Alert type="error" showIcon message={options.error.message} style={{ marginBottom: 12 }} /> : null}
     {type === "SIZE" ? <Table rowKey="id" columns={sizeColumns} dataSource={sizes} loading={options.isLoading} scroll={{ x: 530 }}
       pagination={{ pageSize: 12 }} locale={{ emptyText: <Empty description="No hay tallas para este grupo" /> }} />
-      : <Table rowKey="id" columns={colorColumns} dataSource={colors} loading={options.isLoading} scroll={{ x: 470 }}
-        pagination={{ pageSize: 12 }} locale={{ emptyText: <Empty description="No hay colores para mostrar" /> }} />}
+      : type === "COLOR" ? <Table rowKey="id" columns={colorColumns} dataSource={colors} loading={options.isLoading} scroll={{ x: 470 }}
+        pagination={{ pageSize: 12 }} locale={{ emptyText: <Empty description="No hay colores para mostrar" /> }} />
+      : <Table rowKey="id" columns={[{ title: "Nombre", dataIndex: "name" }]} dataSource={plantTypes} loading={options.isLoading}
+        pagination={{ pageSize: 12 }} locale={{ emptyText: <Empty description="No hay tipos de planta para mostrar" /> }} />}
     {open ? <ProductOptionCreateModal type={type} group={type === "SIZE" ? group : undefined} source="catalogs" onClose={() => setOpen(false)} /> : null}
   </>;
 }

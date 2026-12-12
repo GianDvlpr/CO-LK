@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
 import { applyImport } from "@/modules/imports/application/confirm-import";
 import { addVariantsSchema } from "@/modules/products/application/variant-schema";
+import { plantTypeIdsSchema, plantTypeReferences } from "@/modules/products/application/plant-types";
 import { buildVariantCombinations, productSizeGroups } from "@/modules/products/domain/variant-combinations";
 
 describe("rangos de variantes", () => {
@@ -49,6 +50,26 @@ describe("rangos de variantes", () => {
 });
 
 describe("Excel de productos con varios grupos", () => {
+  it("resuelve tipos por empresa y conserva los existentes cuando la columna está vacía", async () => {
+    const product = { id: "producto", name: "Suela", matrixCode: "M001" };
+    const update = vi.fn().mockResolvedValue(product);
+    const findMany = vi.fn().mockResolvedValue([{ id: "botin", normalizedName: "BOTIN" }, { id: "vestir", normalizedName: "VESTIR" }]);
+    const tx = {
+      product: { findUnique: async () => product, update },
+      inventoryItem: { updateMany: vi.fn() },
+      plantType: { findMany },
+    } as unknown as Prisma.TransactionClient;
+    const importTypes = async (...types: string[]) => applyImport(tx, "products", {
+      Productos: types.map((value, index) => ({ rowNumber: index + 2, values: { producto_codigo: "PR-001", nombre: "Suela", tipos_planta: value } })),
+    }, "empresa", "usuario", "trabajo", "CREATE_UPDATE");
+    await importTypes("Botín; Vestir", "vestir; BOTIN");
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { companyId: "empresa", normalizedName: { in: ["BOTIN", "VESTIR"] } } }));
+    expect(update.mock.calls[0][0].data.plantTypes).toEqual({ set: [{ id: "botin" }, { id: "vestir" }] });
+    await importTypes("");
+    expect(update.mock.calls[1][0].data).not.toHaveProperty("plantTypes");
+    await expect(importTypes("Botín", "Vestir")).rejects.toMatchObject({ code: "PLANT_TYPE_CONFLICT", rowNumber: 3 });
+  });
+
   it("agrega tallas de varios grupos al mismo producto en modo actualización", async () => {
     const product = { id: "producto", name: "Suela", matrixCode: "M001", sizeGroup: "MEN" };
     const create = vi.fn();
@@ -77,4 +98,14 @@ describe("Excel de productos con varios grupos", () => {
       [product.id, "M001-NEG-C45"],
     ]);
   });
+});
+
+it("valida las referencias de tipos de planta sin aceptar identificadores de otra empresa", async () => {
+  const id = randomUUID();
+  const findMany = vi.fn().mockResolvedValue([]);
+  const tx = { plantType: { findMany } } as unknown as Prisma.TransactionClient;
+  expect(plantTypeIdsSchema.parse([id, id.toUpperCase()])).toEqual([id]);
+  expect(plantTypeIdsSchema.parse(undefined)).toBeUndefined();
+  await expect(plantTypeReferences(tx, "empresa", [id])).rejects.toThrow("PRODUCT_INVALID_PLANT_TYPE");
+  expect(findMany).toHaveBeenCalledWith({ where: { companyId: "empresa", id: { in: [id] } }, select: { id: true } });
 });

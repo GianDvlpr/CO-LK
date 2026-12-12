@@ -11,10 +11,11 @@ const mocks = vi.hoisted(() => ({
   transaction: vi.fn(),
   findSizes: vi.fn(),
   findColors: vi.fn(),
+  findPlantTypes: vi.fn(),
 }));
 
 vi.mock("@/lib/database/prisma", () => ({
-  prisma: { $transaction: mocks.transaction, size: { findMany: mocks.findSizes }, color: { findMany: mocks.findColors } },
+  prisma: { $transaction: mocks.transaction, size: { findMany: mocks.findSizes }, color: { findMany: mocks.findColors }, plantType: { findMany: mocks.findPlantTypes } },
 }));
 vi.mock("@/modules/auth/application/request-security", () => ({ requireSameOrigin: mocks.requireSameOrigin }));
 vi.mock("@/modules/auth/application/session-service", () => ({ requirePermission: mocks.requirePermission }));
@@ -36,10 +37,27 @@ describe("tallas y colores de Datos maestros", () => {
     mocks.transaction.mockImplementation((queries) => Promise.all(queries));
     mocks.findSizes.mockResolvedValue([{ code: "J33" }]);
     mocks.findColors.mockResolvedValue([{ code: "NEG" }]);
-    expect(await (await GET()).json()).toMatchObject({ data: { sizes: [{ code: "J33" }], colors: [{ code: "NEG" }] } });
+    mocks.findPlantTypes.mockResolvedValue([{ name: "VESTIR" }]);
+    expect(await (await GET()).json()).toMatchObject({ data: { sizes: [{ code: "J33" }], colors: [{ code: "NEG" }], plantTypes: [{ name: "VESTIR" }] } });
     expect(mocks.requirePermission).toHaveBeenCalledWith("catalogs.read");
     expect(mocks.findSizes).toHaveBeenCalledWith(expect.objectContaining({ where: { companyId } }));
     expect(mocks.findColors).toHaveBeenCalledWith(expect.objectContaining({ where: { companyId } }));
+    expect(mocks.findPlantTypes).toHaveBeenCalledWith(expect.objectContaining({ where: { companyId } }));
+  });
+
+  it("registra tipos de planta por empresa y normaliza los nombres para detectar duplicados", async () => {
+    const tx = {
+      plantType: { create: vi.fn().mockResolvedValue({ id: randomUUID(), name: "Botín escolar" }) },
+      auditLog: { create: vi.fn() },
+      outboxEvent: { create: vi.fn() },
+    };
+    mocks.transaction.mockImplementation((operation) => operation(tx));
+    expect((await POST(createRequest({ type: "PLANT_TYPE", name: " Botín  escolar ", companyId: randomUUID() }))).status).toBe(201);
+    expect(tx.plantType.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: { companyId, name: "Botín escolar", normalizedName: "BOTIN ESCOLAR" },
+    }));
+    expect((await POST(createRequest({ type: "PLANT_TYPE", name: "CASUAL; VESTIR" }))).status).toBe(400);
+    expect(tx.plantType.create).toHaveBeenCalledOnce();
   });
 
   it("distingue el permiso de administración del permiso de alta rápida", async () => {

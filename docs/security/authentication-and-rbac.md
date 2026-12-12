@@ -24,14 +24,15 @@
 - Los roles personalizados solo pueden recibir permisos pertenecientes a la misma empresa del administrador autenticado.
 - Un usuario no puede desactivar su propia cuenta desde la administración.
 
-### Tallas, colores y variantes de Productos
+### Datos maestros y variantes de Productos
 
 | Acción | Permiso |
 | --- | --- |
-| Consultar tallas y colores en **Datos maestros → Catálogos** | `catalogs.read` |
-| Registrar tallas o colores y retirar tallas sin uso desde **Catálogos** | `catalogs.manage` |
-| Consultar las opciones de talla, color y unidad desde **Productos** | `products.read` |
-| Usar **Nueva talla** o **Nuevo color** en el formulario de **Productos** | `products.create` |
+| Consultar tallas, colores y tipos de planta en **Datos maestros → Catálogos** | `catalogs.read` |
+| Registrar tallas, colores o tipos de planta y retirar tallas sin uso desde **Catálogos** | `catalogs.manage` |
+| Consultar las opciones de talla, color, unidad y tipo de planta desde **Productos** | `products.read` |
+| Usar **Nueva talla**, **Nuevo color** o **Nuevo tipo de planta** en el formulario **Nuevo producto** | `products.create` |
+| Cambiar los tipos de planta de un producto existente | `products.update` |
 | Agregar variantes a un producto terminado existente | `products.update` |
 
 ## Puesta en marcha

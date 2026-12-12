@@ -7,13 +7,13 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { ProductOptionCreateModal, type ProductOptionType } from "@/components/catalogs/product-option-create-modal";
 import { ProductPriceFields } from "@/components/products/product-price-fields";
-import { ProductVariantFields, VariantStockFields, type ProductOptions, type VariantForm } from "@/components/products/product-variant-fields";
+import { PlantTypeField, ProductVariantFields, VariantStockFields, type ProductOptions, type VariantForm } from "@/components/products/product-variant-fields";
 import type { ProductPrices } from "@/modules/products/domain/customer-pricing";
 import { productMaterialOptions, type ProductMaterial } from "@/modules/products/domain/product-material";
 import { buildVariantCombinations, type VariantCombination } from "@/modules/products/domain/variant-combinations";
 import { apiJson } from "./api";
 
-type ProductForm = ProductPrices & VariantForm & { matrixCode: string; name: string; description?: string; material?: ProductMaterial };
+type ProductForm = ProductPrices & VariantForm & { matrixCode: string; name: string; description?: string; material?: ProductMaterial; plantTypeIds?: string[] };
 export type QuickCreatedProduct = { id: string; code: string; name: string };
 type ExistingProduct = { id: string; name: string; unitId?: string; minimumStock?: string; combinations: VariantCombination[] };
 type Props = { open: boolean; onCancel: () => void; canCreateOptions?: boolean } & (
@@ -82,11 +82,13 @@ export function ProductCreateModal({ open, onCancel, onCreated, product, canCrea
             <Form.Item name="material" label="Material" tooltip="Opcional. Se aplicará a todas las variantes del producto terminado."><Select allowClear placeholder="Sin especificar" options={productMaterialOptions} /></Form.Item>
           </> : null}
           <VariantStockFields units={units} />
+          {!product ? <PlantTypeField types={options.data?.plantTypes} /> : null}
         </div>
         {!product ? <Form.Item name="description" label="Descripción"><Input.TextArea rows={2} /></Form.Item> : null}
         {canCreateOptions ? <Space wrap style={{ marginBottom: 12 }}>
           <Button size="small" icon={<PlusOutlined />} onClick={() => setOptionType("SIZE")}>Nueva talla</Button>
           <Button size="small" icon={<PlusOutlined />} onClick={() => setOptionType("COLOR")}>Nuevo color</Button>
+          {!product ? <Button size="small" icon={<PlusOutlined />} onClick={() => setOptionType("PLANT_TYPE")}>Nuevo tipo de planta</Button> : null}
         </Space> : null}
         <ProductVariantFields sizes={sizes} colors={colors} existing={product?.combinations} />
       </Form>

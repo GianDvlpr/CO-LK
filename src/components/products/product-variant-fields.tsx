@@ -4,6 +4,7 @@ import { DeleteOutlined, PlusOutlined } from "@ant-design/icons";
 import { Button, Card, Form, InputNumber, Select, Space, Typography } from "antd";
 import { TableAction } from "@/components/common/table-action";
 import { sizeGroupOptions, type ProductSizeGroup } from "@/modules/products/domain/size-groups";
+import type { PlantTypeOption } from "@/modules/products/domain/plant-types";
 import { buildVariantCombinations, sizesInRange, variantCombinationKey, type SizeRange, type VariantCombination } from "@/modules/products/domain/variant-combinations";
 
 export type ProductSize = { id: string; code: string; name: string; group: ProductSizeGroup; numericValue?: number | null; _count?: { variants: number } };
@@ -11,8 +12,17 @@ export type ProductColor = { id: string; code: string; name: string; hex?: strin
 export type ProductOptions = {
   sizes: ProductSize[];
   colors: ProductColor[];
+  plantTypes: PlantTypeOption[];
   units: { id: string; code: string; name: string; symbol: string }[];
 };
+
+export function PlantTypeField({ types }: { types?: PlantTypeOption[] }) {
+  return <Form.Item className="form-span-all" name="plantTypeIds" label="Tipos de planta"
+    extra="Clasificación del modelo, por ejemplo Casual, Urbano o Vestir.">
+    <Select aria-label="Tipos de planta" mode="multiple" allowClear showSearch optionFilterProp="label"
+      placeholder="Selecciona uno o varios tipos" options={types?.map(({ id, name }) => ({ value: id, label: name }))} />
+  </Form.Item>;
+}
 export type VariantForm = {
   unitId: string;
   minimumStock: string;
@@ -62,8 +72,8 @@ export function ProductVariantFields({ sizes, colors, existing = [] }: {
           extra={fields.length > 1 ? <TableAction label="Quitar rango" icon={<DeleteOutlined />} onClick={() => remove(field.name)} /> : null}
         >
           <div className="modal-form-grid modal-form-grid-3">
-            <Form.Item name={[field.name, "group"]} label="Grupo" rules={[{ required: true }]}>
-              <Select aria-label="Grupo" options={sizeGroupOptions} onChange={() => {
+            <Form.Item name={[field.name, "group"]} label="Grupo de tallas" rules={[{ required: true }]}>
+              <Select aria-label="Grupo de tallas" options={sizeGroupOptions} onChange={() => {
                 form.setFieldValue(["ranges", field.name, "from"], undefined);
                 form.setFieldValue(["ranges", field.name, "to"], undefined);
               }} />

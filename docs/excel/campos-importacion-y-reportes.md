@@ -1,6 +1,6 @@
 # Campos de importación y reportes Excel
 
-Actualizado el 11/12/2026.
+Actualizado el 12/12/2026.
 
 ## Regla general
 
@@ -61,6 +61,7 @@ Esta sección aclara qué columnas son solo informativas y cuáles tienen un tra
 - Recetas: `producto_codigo` se conserva por compatibilidad con archivos antiguos; `variante_sku`, `unidad_salida` y `estado` son informativos. La importación crea la receta o versión como borrador. `costo_manual` es opcional y sin IGV; el costo calculado (sin IGV) se obtiene siempre en el sistema a partir de los materiales y no se importa.
 - En Productos, `material` es opcional y acepta `PVC`, `TR`, `PU`, `EVA` o caucho `RB`. Se aplica a todas las variantes del producto terminado. `precio_mayorista`, `precio_semimayorista` y `precio_minorista` son tarifas netas opcionales en soles y siguen disponibles en la plantilla y el reporte. Una celda vacía conserva el precio anterior y las variantes de un mismo producto deben coincidir en las tarifas informadas. Para quitar una tarifa, borra el importe en **Productos → Editar → Precios unitarios sin IGV (S/)**. `categoria` y `precio_venta` son informativas. El producto no contiene cliente, marca, cerco ni insertos.
 - En Productos, `talla` usa el código completo registrado en **Datos maestros → Catálogos → Tallas**. Bebé usa el prefijo `B` y tiene las tallas iniciales `B20` a `B26`. El prefijo distingue hormas con el mismo número, como `B26` y `N26`. `color` (C1) y `color_secundario` (C2 opcional) usan códigos distintos del catálogo **Colores** cuando se completan ambos.
+- La columna opcional **Tipos de planta** (`tipos_planta`) usa nombres del catálogo de la empresa. Para varios tipos, sepáralos con punto y coma, por ejemplo `CASUAL; URBANO`. Las filas del mismo producto que informen tipos deben indicar la misma selección. Si la columna está vacía o ausente, se conservan los tipos que ya tiene el producto. Para quitar todos los tipos, usa **Editar producto**.
 - Pedidos: `marca_cliente` es opcional y debe pertenecer al cliente. `cerco_codigo`, `inserto_punta_codigo` e `inserto_talon_codigo` son adiciones opcionales por línea y deben referenciar ítems activos de tipo `COMPONENTE` en Almacén. `moneda`, `tipo_cambio_pen`, `estado`, `tasa_igv`, `subtotal_neto`, `igv` y `total_linea` son informativas. El pedido importado queda en borrador.
 
 ## Prevención de duplicados y modo “Solo nuevos”

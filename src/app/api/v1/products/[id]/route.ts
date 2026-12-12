@@ -17,6 +17,7 @@ import {
 import { buildProductSku, normalizeMatrixCode, productVariantColorLabel } from "@/modules/products/domain/product-sku";
 import { footwearSizeGroups } from "@/modules/products/domain/size-groups";
 import { productSizeGroups } from "@/modules/products/domain/variant-combinations";
+import { plantTypeIdsSchema, plantTypeReferences } from "@/modules/products/application/plant-types";
 
 export const runtime = "nodejs";
 
@@ -26,6 +27,7 @@ const schema = z.object({
   name: z.string().trim().min(1).max(150),
   description: z.string().trim().max(500).optional(),
   material: z.enum(productMaterials).nullable().optional(),
+  plantTypeIds: plantTypeIdsSchema,
   sizeGroup: z.enum([...footwearSizeGroups, "STANDARD"]).optional(),
   active: z.boolean(),
 });
@@ -45,11 +47,12 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       await tx.$queryRaw`SELECT id FROM products WHERE id = ${id}::uuid AND company_id = ${user.companyId}::uuid FOR UPDATE`;
       const product = await tx.product.findFirst({
         where: { id, companyId: user.companyId },
-        include: { variants: { include: { size: true, color: true, secondaryColor: true, inventoryItem: true } } },
+        include: { plantTypes: { select: { id: true } }, variants: { include: { size: true, color: true, secondaryColor: true, inventoryItem: true } } },
       });
       if (!product) return null;
       const activeChanged = product.active !== parsed.data.active;
-      const { sizeGroup, ...details } = parsed.data;
+      const { sizeGroup, plantTypeIds, ...details } = parsed.data;
+      const types = plantTypeIds === undefined ? undefined : await plantTypeReferences(tx, user.companyId, plantTypeIds);
       const groups = productSizeGroups(product.variants.map(({ size }) => size), product.sizeGroup);
       if (groups.length > 1 && sizeGroup && sizeGroup !== product.sizeGroup) throw new Error("PRODUCT_MULTIPLE_SIZE_GROUPS");
       const sizeGroupChanged = groups.length === 1 && sizeGroup !== undefined && groups[0] !== sizeGroup;
@@ -61,7 +64,10 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         : [];
       if (sizeGroupChanged && targetSizes.length !== numericSizes.length) throw new Error("PRODUCT_SIZE_GROUP_INCOMPLETE");
       const targetSizeByNumber = new Map(targetSizes.map((size) => [size.numericValue, size]));
-      const value = await tx.product.update({ where: { id }, data: { ...details, ...(sizeGroupChanged ? { sizeGroup } : {}), material: details.material ?? null, matrixCode, description: details.description || null } });
+      const value = await tx.product.update({ where: { id }, data: {
+        ...details, ...(sizeGroupChanged ? { sizeGroup } : {}), material: details.material ?? null,
+        matrixCode, description: details.description || null, ...(types ? { plantTypes: { set: types } } : {}),
+      } });
       for (const variant of product.variants) {
         const effectiveSize = sizeGroupChanged ? targetSizeByNumber.get(variant.size.numericValue) : variant.size;
         if (!effectiveSize) throw new Error("PRODUCT_SIZE_GROUP_INCOMPLETE");
@@ -72,13 +78,14 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         }
         await tx.productVariant.update({ where: { id: variant.id }, data: { sizeId: effectiveSize.id, sku, ...(activeChanged ? { active: parsed.data.active } : {}) } });
       }
-      await tx.auditLog.create({ data: { companyId: user.companyId, userId: user.id, entity: "Product", entityId: id, action: "UPDATE", beforeData: { wholesalePrice: product.wholesalePrice?.toString(), semiWholesalePrice: product.semiWholesalePrice?.toString(), retailPrice: product.retailPrice?.toString(), name: product.name, matrixCode: product.matrixCode, description: product.description, material: product.material, sizeGroup: product.sizeGroup, active: product.active }, afterData: { ...parsed.data, material: parsed.data.material ?? null, matrixCode } } });
+      await tx.auditLog.create({ data: { companyId: user.companyId, userId: user.id, entity: "Product", entityId: id, action: "UPDATE", beforeData: { wholesalePrice: product.wholesalePrice?.toString(), semiWholesalePrice: product.semiWholesalePrice?.toString(), retailPrice: product.retailPrice?.toString(), name: product.name, matrixCode: product.matrixCode, description: product.description, material: product.material, plantTypeIds: product.plantTypes.map(({ id }) => id), sizeGroup: product.sizeGroup, active: product.active }, afterData: { ...parsed.data, material: parsed.data.material ?? null, matrixCode } } });
       return value;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     if (!updated) return apiError("PRODUCT_NOT_FOUND", "El producto no existe.", 404);
     return apiSuccess(updated);
   } catch (error) {
     if (error instanceof AuthError) return apiError(error.code, error.message, error.status);
+    if (error instanceof Error && error.message === "PRODUCT_INVALID_PLANT_TYPE") return apiError(error.message, "Algún tipo de planta no pertenece al catálogo de la empresa.", 422);
     if (error instanceof Error && error.message === "PRODUCT_MULTIPLE_SIZE_GROUPS") return apiError("PRODUCT_MULTIPLE_SIZE_GROUPS", "El producto ya tiene varios grupos de tallas.", 422);
     if (error instanceof Error && error.message === "PRODUCT_STANDARD_GROUP_LOCKED") return apiError("PRODUCT_STANDARD_GROUP_LOCKED", "Un producto agrupado no puede volver a Estándar.", 422);
     if (error instanceof Error && error.message === "PRODUCT_SIZE_GROUP_REQUIRES_NUMERIC_SIZES") return apiError("PRODUCT_SIZE_GROUP_REQUIRES_NUMERIC_SIZES", "Este producto contiene una talla sin número y no puede reclasificarse automáticamente.", 422);

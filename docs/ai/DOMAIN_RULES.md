@@ -1,6 +1,6 @@
 # Reglas vigentes del negocio
 
-Actualizado el 11/12/2026.
+Actualizado el 12/12/2026.
 
 Este documento resume el comportamiento que no debe cambiarse accidentalmente. Ante duda, confirmar la implementación en el esquema, los servicios y las pruebas.
 
@@ -44,7 +44,7 @@ Este documento resume el comportamiento que no debe cambiarse accidentalmente. A
 
 ## 3. Catálogos
 
-Incluyen proveedores, clientes, almacenes, unidades, monedas, tallas y colores.
+Incluyen proveedores, clientes, almacenes, unidades, monedas, tallas, colores y tipos de planta.
 
 - Proveedores y clientes aceptan DNI o RUC.
 - DNI exige 8 dígitos; RUC exige 11 y dígito verificador válido.
@@ -147,6 +147,7 @@ El kardex es inmutable. Correcciones contables deben realizarse mediante movimie
 - Cada cliente se registra como semimayorista por defecto y puede elegirse mayorista o minorista. El formulario del producto permite consultar y editar los tres **Precios unitarios sin IGV (S/)**, opcionales y compartidos por sus variantes. Pedidos, revisión de foto y Cotizaciones sugieren el precio según el cliente y permiten editarlo. En otra moneda se divide la tarifa por el tipo de cambio del documento. Sin tarifa se ingresa el precio manualmente. Los cambios de catálogo se aplican a selecciones nuevas y conservan los precios guardados.
 
 - Producto representa el modelo de suela.
+- Cada modelo puede tener varios **Tipos de planta**, como **CASUAL**, **URBANO** o **VESTIR**, o dejar el campo vacío. La clasificación se asigna en **Nuevo producto** o **Editar** y se comparte entre sus variantes. **Datos maestros → Catálogos → Tipos de planta** permite consultar y registrar tipos por empresa. **Grupo de tallas** se selecciona por separado y determina qué tallas se pueden usar en cada rango.
 - `matrixCode` es el código interno de matriz conocido por la fábrica.
 - Una variante combina grupo de talla, número de talla, color principal C1 y color secundario C2 opcional. El mismo número no representa la misma horma entre grupos: D40 y C40 son tallas distintas.
 - Los grupos son Bebé (`B`), Niño (`N`), Juvenil (`J`), Dama (`D`) y Caballero (`C`). Cada empresa administra sus tallas en **Datos maestros → Catálogos → Tallas**. Se registra un número entero del 1 al 99 y el sistema genera el código. El catálogo inicial de Bebé incluye `B20` a `B26`. `B26` y `N26` son tallas de grupos distintos. Solo se pueden retirar tallas sin variantes asociadas.

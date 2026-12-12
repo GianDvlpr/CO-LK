@@ -2,6 +2,7 @@ import { hash } from "@node-rs/argon2";
 import { PrismaNeon } from "@prisma/adapter-neon";
 import { PrismaClient } from "@prisma/client";
 import { config as loadEnv } from "dotenv";
+import defaultPlantTypes from "./default-plant-types.json" with { type: "json" };
 
 loadEnv({ path: ".env.local", quiet: true });
 
@@ -494,6 +495,10 @@ async function main() {
       const numericValue = 20 + index;
       return { companyId: company.id, group: "BABY", code: `B${numericValue}`, name: String(numericValue), numericValue, sortOrder: numericValue };
     }),
+  });
+  await prisma.plantType.createMany({
+    data: defaultPlantTypes.map((name) => ({ companyId: company.id, name, normalizedName: name })),
+    skipDuplicates: true,
   });
   const [black, white, red] = await Promise.all([
     prisma.color.create({ data: { companyId: company.id, code: "NEG", name: "Negro", hex: "#111827" } }),

@@ -16,7 +16,7 @@ import { TaxpayerFields } from "./taxpayer-fields";
 import { ProductOptionsCatalog } from "./product-options-catalog";
 import { defaultCustomerTier, tierLabels, tierOptions, type CustomerTier } from "@/modules/products/domain/customer-pricing";
 
-type CatalogType = "SUPPLIER" | "CUSTOMER" | "WAREHOUSE" | "UNIT" | "CURRENCY" | "SIZE" | "COLOR";
+type CatalogType = "SUPPLIER" | "CUSTOMER" | "WAREHOUSE" | "UNIT" | "CURRENCY" | "SIZE" | "COLOR" | "PLANT_TYPE";
 type DocumentType = "DNI" | "RUC";
 type Common = {
   priceTier?: CustomerTier | null;
@@ -76,6 +76,7 @@ const labels: Record<CatalogType, { singular: string; plural: string }> = {
   CURRENCY: { singular: "moneda", plural: "Monedas" },
   SIZE: { singular: "talla", plural: "Tallas" },
   COLOR: { singular: "color", plural: "Colores" },
+  PLANT_TYPE: { singular: "tipo de planta", plural: "Tipos de planta" },
 };
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
@@ -277,10 +278,11 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
     { key: "CURRENCY", label: "Monedas", children: table("CURRENCY", catalogs.data?.currencies ?? [], [...commonColumns, { title: "Símbolo", dataIndex: "symbol", width: 120 }, { title: "Tipo", dataIndex: "isBase", width: 130, render: (value) => value ? <Tag color="gold">Moneda base</Tag> : "Alterna" }]) },
     { key: "SIZE", label: "Tallas", children: <ProductOptionsCatalog type="SIZE" canManage={canManage} search={search} /> },
     { key: "COLOR", label: "Colores", children: <ProductOptionsCatalog type="COLOR" canManage={canManage} search={search} /> },
+    { key: "PLANT_TYPE", label: "Tipos de planta", children: <ProductOptionsCatalog type="PLANT_TYPE" canManage={canManage} search={search} /> },
   ];
   const contactCatalog = active === "SUPPLIER" || active === "CUSTOMER";
   const statusCatalog = contactCatalog || active === "WAREHOUSE";
-  const productCatalog = active === "SIZE" || active === "COLOR";
+  const productCatalog = active === "SIZE" || active === "COLOR" || active === "PLANT_TYPE";
   const brandList = catalogs.data?.customers.find((item) => item.id === brandCustomer?.id)?.brands ?? [];
 
   function selectCatalog(key: CatalogType) {

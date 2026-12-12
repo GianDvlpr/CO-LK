@@ -274,6 +274,7 @@ model Company {
   suppliers                Supplier[]
   purchases                Purchase[]
   products                 Product[]
+  plantTypes               PlantType[]
   sizes                    Size[]
   colors                   Color[]
   recipes                  Recipe[]
@@ -944,11 +945,24 @@ model Product {
   variants    ProductVariant[]
   images      ProductImage[]
   recipes     Recipe[]
+  plantTypes  PlantType[]
 
   @@unique([companyId, code])
   @@unique([companyId, matrixCode])
   @@index([companyId, name])
   @@map("products")
+}
+
+model PlantType {
+  id             String    @id @default(uuid()) @db.Uuid
+  companyId      String    @map("company_id") @db.Uuid
+  name           String
+  normalizedName String    @map("normalized_name")
+  company        Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  products       Product[]
+
+  @@unique([companyId, normalizedName])
+  @@map("plant_types")
 }
 
 model Size {

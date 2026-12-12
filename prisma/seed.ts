@@ -2,6 +2,7 @@ import { hash } from "@node-rs/argon2";
 import { PrismaNeon } from "@prisma/adapter-neon";
 import { PrismaClient } from "@prisma/client";
 import { config as loadEnv } from "dotenv";
+import defaultPlantTypes from "./default-plant-types.json" with { type: "json" };
 
 loadEnv({ path: ".env.local", quiet: true });
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL no está configurada.");
@@ -41,6 +42,10 @@ async function main() {
     prisma.currency.upsert({ where: { companyId_code: { companyId: company.id, code: "USD" } }, update: {}, create: { companyId: company.id, code: "USD", name: "Dólar estadounidense", symbol: "$" } }),
     prisma.warehouse.upsert({ where: { companyId_code: { companyId: company.id, code: "PRINCIPAL" } }, update: {}, create: { companyId: company.id, code: "PRINCIPAL", name: "Almacén principal" } }),
   ]);
+  await prisma.plantType.createMany({
+    data: defaultPlantTypes.map((name) => ({ companyId: company.id, name, normalizedName: name })),
+    skipDuplicates: true,
+  });
   const groupedSizes = [
     { group: "BABY" as const, prefix: "B", minimum: 20, maximum: 26, sortBase: 0 },
     { group: "CHILD" as const, prefix: "N", minimum: 21, maximum: 33, sortBase: 1000 },

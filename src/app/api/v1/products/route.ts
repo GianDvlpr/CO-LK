@@ -14,11 +14,13 @@ import { footwearSizeGroups } from "@/modules/products/domain/size-groups";
 import { createProductVariants, loadVariantCatalog } from "@/modules/products/application/product-variants";
 import { variantStockFields, variantsSchema } from "@/modules/products/application/variant-schema";
 import { productSizeGroups } from "@/modules/products/domain/variant-combinations";
+import { plantTypeIdsSchema, plantTypeReferences, plantTypeSelect } from "@/modules/products/application/plant-types";
 
 const createSchema = z.object({
   ...productPriceFields,
   matrixCode: z.string().trim().min(1).max(50), name: z.string().trim().min(1).max(150), description: z.string().trim().max(500).optional(),
   material: z.enum(productMaterials).nullable().optional(),
+  plantTypeIds: plantTypeIdsSchema,
   sizeGroup: z.enum(footwearSizeGroups).optional(),
   ...variantStockFields,
   variants: variantsSchema,
@@ -26,6 +28,7 @@ const createSchema = z.object({
 
 function knownError(error: unknown) {
   if (error instanceof AuthError) return apiError(error.code, error.message, error.status);
+  if (error instanceof Error && error.message === "PRODUCT_INVALID_PLANT_TYPE") return apiError(error.message, "Algún tipo de planta no pertenece al catálogo de la empresa.", 422);
   if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return apiError("PRODUCT_DUPLICATE", "El código, SKU o combinación talla/color ya existe.", 409);
   return null;
 }
@@ -33,7 +36,7 @@ function knownError(error: unknown) {
 export async function GET() {
   try {
     const user = await requirePermission("products.read");
-    const items = await prisma.product.findMany({ where: { companyId: user.companyId }, orderBy: { name: "asc" }, include: { images: { orderBy: { sortOrder: "asc" } }, variants: { orderBy: { sku: "asc" }, include: { size: true, color: true, secondaryColor: true, inventoryItem: { include: { unit: { select: { symbol: true } }, balances: { where: { lotId: null }, select: { onHandQuantity: true } } } } } }, _count: { select: { recipes: true } } } });
+    const items = await prisma.product.findMany({ where: { companyId: user.companyId }, orderBy: { name: "asc" }, include: { plantTypes: { where: { companyId: user.companyId }, orderBy: { name: "asc" }, select: plantTypeSelect }, images: { orderBy: { sortOrder: "asc" } }, variants: { orderBy: { sku: "asc" }, include: { size: true, color: true, secondaryColor: true, inventoryItem: { include: { unit: { select: { symbol: true } }, balances: { where: { lotId: null }, select: { onHandQuantity: true } } } } } }, _count: { select: { recipes: true } } } });
     return apiSuccess({ items });
   } catch (error) { const response = knownError(error); if (response) return response; throw error; }
 }
@@ -50,16 +53,18 @@ export async function POST(request: Request) {
     }
     const matrixCode = normalizeMatrixCode(parsed.data.matrixCode);
     if (!matrixCode) return apiError("PRODUCT_INVALID_MATRIX", "El código de matriz no es válido.", 422);
-    const { sizeGroup, unitId, minimumStock, variants, ...details } = parsed.data;
+    const { sizeGroup, unitId, minimumStock, variants, plantTypeIds = [], ...details } = parsed.data;
     const created = await prisma.$transaction(async (tx) => {
       const catalog = await loadVariantCatalog(tx, user.companyId, unitId, variants);
       if (!catalog || (sizeGroup && catalog.sizes.some((size) => size.group !== sizeGroup))) return null;
+      const types = await plantTypeReferences(tx, user.companyId, plantTypeIds);
       const code = await nextBusinessCode(tx, user.companyId, "PRODUCT");
       const product = await tx.product.create({ data: {
         ...details, companyId: user.companyId, code, matrixCode, sizeGroup: productSizeGroups(catalog.sizes, "STANDARD")[0],
+        ...(types.length ? { plantTypes: { connect: types } } : {}),
       } });
       await createProductVariants(tx, product, catalog, { unitId, minimumStock, variants });
-      await tx.auditLog.create({ data: { companyId: user.companyId, userId: user.id, entity: "Product", entityId: product.id, action: "CREATE", afterData: { code: product.code, material: product.material, wholesalePrice: details.wholesalePrice, semiWholesalePrice: details.semiWholesalePrice, retailPrice: details.retailPrice, variantCount: variants.length } } });
+      await tx.auditLog.create({ data: { companyId: user.companyId, userId: user.id, entity: "Product", entityId: product.id, action: "CREATE", afterData: { code: product.code, material: product.material, plantTypeIds, wholesalePrice: details.wholesalePrice, semiWholesalePrice: details.semiWholesalePrice, retailPrice: details.retailPrice, variantCount: variants.length } } });
       await tx.outboxEvent.create({ data: { companyId: user.companyId, topic: `private-company-${user.companyId}`, eventName: "product.created.v1", aggregateId: product.id, payload: { productId: product.id, code: product.code } } });
       return product;
     });

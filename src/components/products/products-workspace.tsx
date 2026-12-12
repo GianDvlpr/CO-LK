@@ -17,15 +17,16 @@ import { toast } from "sonner";
 import { AdvancedFilterField, AdvancedFiltersDrawer } from "@/components/common/advanced-filters-drawer";
 import { ProductPriceFields } from "./product-price-fields";
 import { ProductCreateModal } from "@/components/common/quick-create/product-create-modal";
-import type { ProductColor, ProductOptions, ProductSize } from "./product-variant-fields";
+import { PlantTypeField, type ProductColor, type ProductOptions, type ProductSize } from "./product-variant-fields";
 import type { ProductPrices } from "@/modules/products/domain/customer-pricing";
+import type { PlantTypeOption } from "@/modules/products/domain/plant-types";
 import { sizeGroupLabel, sizeGroupOptions, type ProductSizeGroup } from "@/modules/products/domain/size-groups";
 import { productSizeGroups } from "@/modules/products/domain/variant-combinations";
 
 type Variant = { id: string; sku: string; active: boolean; size: ProductSize; color: ProductColor; secondaryColor?: ProductColor | null; inventoryItem: { type: string; unitId: string; minimumStock: string; unit: { symbol: string }; balances: { onHandQuantity: string }[] } };
 type ProductImage = { id: string; secureUrl: string; fileName: string; mimeType: string; sizeBytes: number; sortOrder: number };
-type Product = ProductPrices & { id: string; code: string; matrixCode: string; name: string; description?: string; material?: ProductMaterial | null; sizeGroup: ProductSizeGroup; active: boolean; variants: Variant[]; images: ProductImage[] };
-type EditProductForm = ProductPrices & { matrixCode: string; name: string; description?: string; material?: ProductMaterial | null; sizeGroup?: ProductSizeGroup; active: boolean };
+type Product = ProductPrices & { id: string; code: string; matrixCode: string; name: string; description?: string; material?: ProductMaterial | null; sizeGroup: ProductSizeGroup; active: boolean; variants: Variant[]; images: ProductImage[]; plantTypes: PlantTypeOption[] };
+type EditProductForm = ProductPrices & { matrixCode: string; name: string; description?: string; material?: ProductMaterial | null; sizeGroup?: ProductSizeGroup; plantTypeIds?: string[]; active: boolean };
 type DeleteResult = { id: string; outcome: "DELETED" };
 
 export function ProductsWorkspace({ permissions, canCreate, canManageImages, cloudinaryConfigured }: { permissions: string[]; canCreate: boolean; canManageImages: boolean; cloudinaryConfigured: boolean }) {
@@ -37,12 +38,18 @@ export function ProductsWorkspace({ permissions, canCreate, canManageImages, clo
   const [activeFilter, setActiveFilter] = useState<"ACTIVE" | "INACTIVE" | "ALL">("ACTIVE");
   const [sizeFilter, setSizeFilter] = useState<string>();
   const [colorFilter, setColorFilter] = useState<string>();
+  const [plantTypeFilter, setPlantTypeFilter] = useState<string>();
   const [imageProductId, setImageProductId] = useState<string>();
   const [editingProduct, setEditingProduct] = useState<Product>();
   const [addingProductId, setAddingProductId] = useState<string>();
   const [editForm] = Form.useForm<EditProductForm>();
   const products = useQuery({ queryKey: ["products"], queryFn: () => api<{ items: Product[] }>("/api/v1/products") });
-  const filteredProducts = (products.data?.items ?? []).filter((product) => matchesSearch(search, product.code, product.matrixCode, product.name) && (activeFilter === "ALL" || product.active === (activeFilter === "ACTIVE")) && (!sizeFilter || product.variants.some((variant) => variant.size.id === sizeFilter)) && (!colorFilter || product.variants.some((variant) => variant.color.id === colorFilter || variant.secondaryColor?.id === colorFilter)));
+  const filteredProducts = (products.data?.items ?? []).filter((product) =>
+    matchesSearch(search, product.code, product.matrixCode, product.name)
+    && (activeFilter === "ALL" || product.active === (activeFilter === "ACTIVE"))
+    && (!sizeFilter || product.variants.some((variant) => variant.size.id === sizeFilter))
+    && (!colorFilter || product.variants.some((variant) => variant.color.id === colorFilter || variant.secondaryColor?.id === colorFilter))
+    && (!plantTypeFilter || product.plantTypes?.some(({ id }) => id === plantTypeFilter)));
   const options = useQuery({ queryKey: ["product-options"], queryFn: () => api<ProductOptions>("/api/v1/products/options") });
   const uploadImage = useMutation({ mutationFn: async (file: File) => { const body = new FormData(); body.append("file", file); return api(`/api/v1/products/${imageProductId}/images`, { method: "POST", body }); }, onSuccess: async () => { toast.success("Imagen cargada en Cloudinary."); await queryClient.invalidateQueries({ queryKey: ["products"] }); }, onError: (error) => toast.error(error.message) });
   const deleteImage = useMutation({ mutationFn: (imageId: string) => api(`/api/v1/products/${imageProductId}/images/${imageId}`, { method: "DELETE" }), onSuccess: async () => { toast.success("Imagen eliminada."); await queryClient.invalidateQueries({ queryKey: ["products"] }); }, onError: (error) => toast.error(error.message) });
@@ -61,6 +68,7 @@ export function ProductsWorkspace({ permissions, canCreate, canManageImages, clo
     editForm.setFieldsValue({
       wholesalePrice: row.wholesalePrice, semiWholesalePrice: row.semiWholesalePrice, retailPrice: row.retailPrice,
       matrixCode: row.matrixCode, name: row.name, description: row.description, material: row.material,
+      plantTypeIds: row.plantTypes?.map(({ id }) => id) ?? [],
       sizeGroup: groups.length === 1 ? groups[0] : undefined, active: row.active,
     });
   }
@@ -86,9 +94,15 @@ export function ProductsWorkspace({ permissions, canCreate, canManageImages, clo
     { title: "", width: 70, render: (_, row) => row.images[0] ? <Avatar shape="square" size={44} src={row.images[0].secureUrl} /> : <Avatar shape="square" size={44}>{row.code.slice(0, 2)}</Avatar> },
     { title: "Código", dataIndex: "code", width: 130, render: (value) => <strong>{value}</strong> },
     { title: "Matriz", dataIndex: "matrixCode", width: 120, render: (value) => <strong>{value}</strong> },
-    { title: "Producto", width: 300, render: (_, row) => <><strong>{row.name}</strong>{row.description ? <><br /><Typography.Text type="secondary">{row.description}</Typography.Text></> : null}</> },
+    { title: "Producto", width: 300, render: (_, row) => <>
+      <strong>{row.name}</strong>
+      {row.description ? <><br /><Typography.Text type="secondary">{row.description}</Typography.Text></> : null}
+      {row.plantTypes?.length ? <div><Space size={[0, 4]} wrap>
+        {row.plantTypes.map(({ id, name }) => <Tag key={id}>{name}</Tag>)}
+      </Space></div> : null}
+    </> },
     { title: "Material", dataIndex: "material", width: 110, render: (value) => value ? <Tag color="cyan">{value}</Tag> : "—" },
-    { title: "Grupos", width: 140, render: (_, row) => <Space size={[0, 4]} wrap>
+    { title: "Grupos de tallas", width: 140, render: (_, row) => <Space size={[0, 4]} wrap>
       {productSizeGroups(row.variants.map(({ size }) => size), row.sizeGroup).map((group) =>
         <Tag key={group} color={group === "STANDARD" ? "orange" : "blue"}>{group === "STANDARD" ? "Estándar" : sizeGroupLabel(group)}</Tag>)}
     </Space> },
@@ -114,7 +128,7 @@ export function ProductsWorkspace({ permissions, canCreate, canManageImages, clo
   ];
 
   return <>
-    <div className="page-heading"><ModuleHeadingIntro title="Productos" eyebrow="Operativo" description={`Gestiona modelos de calzado y variantes por grupo, talla, color y SKU vinculadas al inventario.${cloudinaryConfigured ? "" : " Las imágenes estarán disponibles cuando Cloudinary esté configurado."}`} /><Space wrap className="module-actions"><TableSearch value={search} onChange={setSearch} placeholder="Buscar código, matriz o nombre" /><AdvancedFiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} activeCount={1 + [sizeFilter, colorFilter].filter(Boolean).length} onClear={() => { setActiveFilter("ACTIVE"); setSizeFilter(undefined); setColorFilter(undefined); }}><AdvancedFilterField label="Estado del registro"><Select value={activeFilter} onChange={setActiveFilter} options={[{ value: "ACTIVE", label: "Activos" }, { value: "INACTIVE", label: "Inactivos" }, { value: "ALL", label: "Todos" }]} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Talla"><Select allowClear showSearch optionFilterProp="label" placeholder="Todas las tallas" value={sizeFilter} onChange={setSizeFilter} options={options.data?.sizes.map((size) => ({ value: size.id, label: `${size.code} · ${size.name} · ${sizeGroupLabel(size.group)}` }))} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Color"><Select allowClear showSearch optionFilterProp="label" placeholder="Todos los colores" value={colorFilter} onChange={setColorFilter} options={options.data?.colors.map((color) => ({ value: color.id, label: `${color.code} · ${color.name}` }))} style={{ width: "100%" }} /></AdvancedFilterField></AdvancedFiltersDrawer><Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => products.refetch()} /></Tooltip><ModuleImportButton module="products" permissions={permissions} /></Space></div>
+    <div className="page-heading"><ModuleHeadingIntro title="Productos" eyebrow="Operativo" description={`Gestiona modelos de calzado y variantes por grupo, talla, color y SKU vinculadas al inventario.${cloudinaryConfigured ? "" : " Las imágenes estarán disponibles cuando Cloudinary esté configurado."}`} /><Space wrap className="module-actions"><TableSearch value={search} onChange={setSearch} placeholder="Buscar código, matriz o nombre" /><AdvancedFiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} activeCount={1 + [sizeFilter, colorFilter, plantTypeFilter].filter(Boolean).length} onClear={() => { setActiveFilter("ACTIVE"); setSizeFilter(undefined); setColorFilter(undefined); setPlantTypeFilter(undefined); }}><AdvancedFilterField label="Estado del registro"><Select value={activeFilter} onChange={setActiveFilter} options={[{ value: "ACTIVE", label: "Activos" }, { value: "INACTIVE", label: "Inactivos" }, { value: "ALL", label: "Todos" }]} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Talla"><Select allowClear showSearch optionFilterProp="label" placeholder="Todas las tallas" value={sizeFilter} onChange={setSizeFilter} options={options.data?.sizes.map((size) => ({ value: size.id, label: `${size.code} · ${size.name} · ${sizeGroupLabel(size.group)}` }))} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Color"><Select allowClear showSearch optionFilterProp="label" placeholder="Todos los colores" value={colorFilter} onChange={setColorFilter} options={options.data?.colors.map((color) => ({ value: color.id, label: `${color.code} · ${color.name}` }))} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Tipo de planta"><Select aria-label="Tipo de planta" allowClear showSearch optionFilterProp="label" placeholder="Todos los tipos" value={plantTypeFilter} onChange={setPlantTypeFilter} options={options.data?.plantTypes?.map(({ id, name }) => ({ value: id, label: name }))} style={{ width: "100%" }} /></AdvancedFilterField></AdvancedFiltersDrawer><Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => products.refetch()} /></Tooltip><ModuleImportButton module="products" permissions={permissions} /></Space></div>
     <Card className="section-card" title="Productos y variantes" extra={canCreate ? <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>Nuevo producto</Button> : null}>{products.error ? <Alert type="error" showIcon message={products.error.message} style={{ marginBottom: 16 }} /> : null}<Table rowKey="id" loading={products.isLoading} columns={columns} dataSource={filteredProducts} expandable={{ expandedRowRender: (row) => <Table rowKey="id" size="small" sticky={false} pagination={false} columns={variantColumns(row)} dataSource={row.variants} tableLayout="fixed" scroll={{ x: 800 }} /> }} scroll={{ x: 1280 }} pagination={{ pageSize: 8, pageSizeOptions: [8, 16, 32] }} locale={{ emptyText: <Empty description="Aún no hay productos registrados" /> }} /></Card>
     <ProductCreateModal open={open} onCancel={() => setOpen(false)} onCreated={() => setOpen(false)} />
     {addingProduct ? <ProductCreateModal
@@ -131,7 +145,7 @@ export function ProductsWorkspace({ permissions, canCreate, canManageImages, clo
       }}
     /> : null}
     <Modal className="compact-form-modal" title={`Editar ${editingProduct?.code ?? "producto"}`} open={Boolean(editingProduct)} onCancel={() => setEditingProduct(undefined)} onOk={() => editForm.submit()} okText="Guardar cambios" confirmLoading={updateProduct.isPending} width={720} destroyOnHidden>
-      <Form form={editForm} layout="vertical" onFinish={(values) => updateProduct.mutate(values)}><div className="modal-form-grid modal-form-grid-2"><Form.Item name="matrixCode" label="Código de matriz" rules={[{ required: true }]} extra="Al cambiarlo se regenerarán los SKU de todas las variantes."><Input /></Form.Item><Form.Item name="name" label="Nombre" rules={[{ required: true }]}><Input /></Form.Item><ProductPriceFields /><Form.Item name="material" label="Material" tooltip="Opcional. El cambio se aplicará a todas las variantes."><Select allowClear placeholder="Sin especificar" options={productMaterialOptions} /></Form.Item>{editGroups.length === 1 ? <Form.Item name="sizeGroup" label="Reclasificar grupo" extra="Cambia el grupo de las tallas actuales y actualiza sus SKU."><Select options={[...(editGroups[0] === "STANDARD" ? [{ value: "STANDARD", label: sizeGroupLabel("STANDARD") }] : []), ...sizeGroupOptions]} /></Form.Item> : null}<Form.Item className="form-span-all" name="description" label="Descripción"><Input.TextArea rows={2} /></Form.Item><Form.Item name="active" valuePropName="checked"><Checkbox>Producto activo</Checkbox></Form.Item></div></Form>
+      <Form form={editForm} layout="vertical" onFinish={(values) => updateProduct.mutate(values)}><div className="modal-form-grid modal-form-grid-2"><Form.Item name="matrixCode" label="Código de matriz" rules={[{ required: true }]} extra="Al cambiarlo se regenerarán los SKU de todas las variantes."><Input /></Form.Item><Form.Item name="name" label="Nombre" rules={[{ required: true }]}><Input /></Form.Item><ProductPriceFields /><PlantTypeField types={options.data?.plantTypes} /><Form.Item name="material" label="Material" tooltip="Opcional. El cambio se aplicará a todas las variantes."><Select allowClear placeholder="Sin especificar" options={productMaterialOptions} /></Form.Item>{editGroups.length === 1 ? <Form.Item name="sizeGroup" label="Reclasificar grupo de tallas" extra="Cambia el grupo de las tallas actuales y actualiza sus SKU."><Select options={[...(editGroups[0] === "STANDARD" ? [{ value: "STANDARD", label: sizeGroupLabel("STANDARD") }] : []), ...sizeGroupOptions]} /></Form.Item> : null}<Form.Item className="form-span-all" name="description" label="Descripción"><Input.TextArea rows={2} /></Form.Item><Form.Item name="active" valuePropName="checked"><Checkbox>Producto activo</Checkbox></Form.Item></div></Form>
     </Modal>
     <Modal title={`Imágenes · ${imageProduct?.name ?? "Producto"}`} open={Boolean(imageProductId)} onCancel={() => setImageProductId(undefined)} footer={null} width={760} destroyOnHidden>
       {!cloudinaryConfigured ? <Alert type="warning" showIcon message="Cloudinary no está configurado en el servidor." /> : <>
