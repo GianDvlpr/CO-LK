@@ -93,7 +93,7 @@ Tipos de ítem:
 - `INTERMEDIATE`: insumo elaborado internamente.
 - `WASTE`: merma o sobrante físico recuperable, medible, almacenado y potencialmente reutilizable.
 - `FINISHED_PRODUCT`: existencia creada desde una variante de Productos.
-- Un producto terminado puede registrar opcionalmente un material base (`PVC`, `TR`, `PU`, `EVA` o caucho `RB`). El material pertenece al producto y se replica en todas sus variantes de inventario.
+- Un producto terminado puede registrar opcionalmente un material base (`PVC`, `TR`, `PU`, `EVA`, caucho `RB` o expanso `EXP`). El material pertenece al producto y se replica en todas sus variantes de inventario.
 
 Referencias de abastecimiento:
 
@@ -149,15 +149,15 @@ El kardex es inmutable. Correcciones contables deben realizarse mediante movimie
 - Producto representa el modelo de suela.
 - Cada modelo puede tener varios **Tipos de planta**, como **CASUAL**, **URBANO** o **VESTIR**, o dejar el campo vacío. La clasificación se asigna en **Nuevo producto** o **Editar** y se comparte entre sus variantes. **Datos maestros → Catálogos → Tipos de planta** permite consultar y registrar tipos por empresa. **Grupo de tallas** se selecciona por separado y determina qué tallas se pueden usar en cada rango.
 - `matrixCode` es el código interno de matriz conocido por la fábrica.
-- Una variante combina grupo de talla, número de talla, color principal C1 y color secundario C2 opcional. El mismo número no representa la misma horma entre grupos: D40 y C40 son tallas distintas.
+- Una variante combina grupo de talla, número de talla, color principal C1, color secundario C2 opcional y código de inserto opcional. El mismo número no representa la misma horma entre grupos: D40 y C40 son tallas distintas.
 - Los grupos son Bebé (`B`), Niño (`N`), Juvenil (`J`), Dama (`D`) y Caballero (`C`). Cada empresa administra sus tallas en **Datos maestros → Catálogos → Tallas**. Se registra un número entero del 1 al 99 y el sistema genera el código. El catálogo inicial de Bebé incluye `B20` a `B26`. `B26` y `N26` son tallas de grupos distintos. Solo se pueden retirar tallas sin variantes asociadas.
 - Los colores se consultan y registran en **Datos maestros → Catálogos → Colores** con código, nombre y hexadecimal opcional. Los formularios **Nuevo producto** y **Agregar variantes** ofrecen los atajos **Nueva talla** y **Nuevo color** para el alta con el permiso correspondiente.
 - Un producto puede usar varios grupos de tallas. Sus grupos se obtienen de sus variantes. Con **Agregar rango** se seleccionan el grupo, **Desde**, **Hasta** y los colores del rango. Se generan combinaciones con las tallas registradas entre ambos extremos, incluidos los extremos. Si una talla intermedia falta en el catálogo, puede darse de alta antes de generar la variante.
 - **Agregar variantes** está disponible en los productos terminados existentes. Las combinaciones que ya estaban registradas conservan su SKU, stock, estado e historial. Cada variante de producto terminado crea y enlaza un ítem `FINISHED_PRODUCT` con saldo inicial cero y el stock mínimo elegido en el formulario.
 - Para un producto de un solo grupo, Editar permite reclasificar sus tallas numéricas si todas existen en el grupo de destino. La reclasificación conserva el número, cambia la referencia de talla y regenera SKU e ítem terminado dentro de una transacción.
-- Producto solo representa el modelo y sus variantes. No depende de cliente, marca, cerco, vira ni insertos.
+- Cliente, marca, cerco, vira e ítems de inserto de punta y talón se seleccionan en el pedido.
 - Máximo dos colores. C2 indica una suela bicolor, no una cantidad adicional de pares.
-- SKU: `MATRIZ-C1[-C2]-TALLA`, por ejemplo `I0034-NEG-D39` o `I0034-NEG-ROJ-C40`.
+- SKU: `MATRIZ-C1[-C2]-TALLA[-INS-INSERTO]`, por ejemplo `I0034-NEG-D39` o `A1056T-TOF-C39-INS-MAR`. El inserto opcional pertenece a la variante y distingue combinaciones de la misma talla y colores. El nombre propio de la variante, si existe, se muestra en Productos y se conserva al editar el modelo.
 - Los productos terminados se crean desde Productos, no manualmente desde Almacén.
 - Un ítem `INTERMEDIATE` que también se vende puede publicarse como producto. La variante comercial debe apuntar al mismo `InventoryItem`: no se cambia su tipo, unidad ni código de almacén y no se duplica el stock.
 - Un producto o una variante solo se elimina físicamente cuando nunca tuvo recetas, stock, movimientos, pedidos, cotizaciones, ventas, producción ni otras referencias. Si ya tiene historial, debe inactivarse para conservar la trazabilidad.

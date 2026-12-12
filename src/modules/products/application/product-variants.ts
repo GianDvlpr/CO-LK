@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Color, Prisma, Product, Size } from "@prisma/client";
-import { buildProductSku, productVariantColorLabel } from "../domain/product-sku";
+import { buildProductSku, normalizeProductInsertCode, productVariantColorLabel } from "../domain/product-sku";
 import type { VariantCombination } from "../domain/variant-combinations";
 
 export async function loadVariantCatalog(
@@ -34,13 +34,14 @@ export async function createProductVariants(
     const size = sizesById.get(variant.sizeId)!;
     const color = colorsById.get(variant.colorId)!;
     const secondary = variant.secondaryColorId ? colorsById.get(variant.secondaryColorId)! : undefined;
-    const sku = buildProductSku({ matrixCode: product.matrixCode, primaryColorCode: color.code, secondaryColorCode: secondary?.code, sizeCode: size.code });
+    const insertCode = normalizeProductInsertCode(variant.insertCode);
+    const sku = buildProductSku({ matrixCode: product.matrixCode, primaryColorCode: color.code, secondaryColorCode: secondary?.code, sizeCode: size.code, insertCode });
     const inventoryItemId = randomUUID();
     items.push({
       id: inventoryItemId,
       companyId: product.companyId,
       code: sku,
-      name: `${product.name} · ${size.name} · ${productVariantColorLabel(color.name, secondary?.name)}`,
+      name: variant.displayName ?? `${product.name} · ${size.name} · ${productVariantColorLabel(color.name, secondary?.name)}`,
       type: "FINISHED_PRODUCT",
       componentMaterial: product.material,
       unitId,
@@ -53,6 +54,8 @@ export async function createProductVariants(
       sizeId: size.id,
       colorId: color.id,
       secondaryColorId: secondary?.id ?? null,
+      insertCode: insertCode ?? null,
+      displayName: variant.displayName ?? null,
       inventoryItemId,
       sku,
       active: product.active,

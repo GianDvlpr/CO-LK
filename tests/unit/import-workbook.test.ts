@@ -17,11 +17,32 @@ describe("import workbooks", () => {
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(Buffer.from(bytes as ArrayBuffer) as unknown as Parameters<typeof workbook.xlsx.load>[0]);
     const sheet = workbook.getWorksheet("Productos")!;
-    expect(sheet.getCell(2, columns.indexOf("material") + 1).dataValidation.formulae).toEqual(['"PVC,TR,PU,EVA,RB"']);
-    sheet.spliceColumns(columns.indexOf("precio_mayorista") + 1, 4);
+    expect(sheet.getCell(2, columns.indexOf("material") + 1).dataValidation.formulae).toEqual(['"PVC,TR,PU,EVA,RB,EXP"']);
+    sheet.spliceColumns(columns.indexOf("precio_mayorista") + 1, 6);
     const legacy = await validateWorkbook("products", await workbook.xlsx.writeBuffer() as ArrayBuffer);
     expect(legacy.errors).toEqual([]);
     expect(legacy.totalRows).toBe(1);
+  });
+
+  it("acepta el mismo color y talla con insertos distintos en Productos", async () => {
+    const columns = workbookSpecs.products.sheets[0]!.columns;
+    const row = (insert: string, name: string) => {
+      const cells: Record<string, string> = {
+        referencia_carga: "1056", codigo_matriz: "A1056T", nombre: "PLANTA CALZADO COD 1056",
+        talla: "C39", color: "TOF", unidad: "PAR", inserto_variante: insert, nombre_variante: name,
+      };
+      return columns.map((key) => cells[key] ?? null);
+    };
+    const mar = row("MAR", "PLANTA CALZADO COD 1056 TOFFY/C INSERT/MAR");
+    const tof = row("TOF", "PLANTA CALZADO COD 1056 TOFFY/B INSERT/TOF");
+    const bytes = await createWorkbook("products", { Productos: [mar, tof] });
+    const report = await validateWorkbook("products", bytes as ArrayBuffer);
+    expect(report.errors).toEqual([]);
+    expect(report.data.Productos.map(({ values }) => values.inserto_variante)).toEqual(["MAR", "TOF"]);
+
+    const conflict = await createWorkbook("products", { Productos: [mar, row("mar", "Otro nombre")] });
+    expect((await validateWorkbook("products", conflict as ArrayBuffer)).errors)
+      .toContainEqual(expect.objectContaining({ code: "DUPLICATE_CONFLICT" }));
   });
 
   it("genera una plantilla Excel válida con todas las hojas", async () => {
@@ -135,7 +156,7 @@ describe("import workbooks", () => {
     await reordered.xlsx.load(Buffer.from(bytes as ArrayBuffer) as unknown as Parameters<typeof reordered.xlsx.load>[0]);
     const products = reordered.getWorksheet("Productos")!;
     expect(products.getRow(1).values).toContain("Material");
-    expect(products.getCell("P2").dataValidation.formulae).toEqual(['"PVC,TR,PU,EVA,RB"']);
+    expect(products.getCell("P2").dataValidation.formulae).toEqual(['"PVC,TR,PU,EVA,RB,EXP"']);
     for (const rowNumber of [1, 2]) {
       const first = products.getCell(rowNumber, 1).value;
       products.getCell(rowNumber, 1).value = products.getCell(rowNumber, 2).value;

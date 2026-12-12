@@ -7,7 +7,7 @@ import { calculateMovingAverage } from "@/modules/inventory/domain/calculate-mov
 import { calculatePurchaseLine } from "@/modules/purchases/domain/calculate-purchase-line";
 import { nextBusinessCode } from "@/lib/database/business-code";
 import { isBlankNumericCell } from "@/modules/imports/domain/numeric-cell";
-import { buildProductSku, normalizeMatrixCode, productVariantColorLabel } from "@/modules/products/domain/product-sku";
+import { buildProductSku, normalizeMatrixCode, normalizeProductInsertCode, productInsertCodePattern, productVariantColorLabel } from "@/modules/products/domain/product-sku";
 import { parseGroupedSizeCode } from "@/modules/products/domain/size-groups";
 import { normalizePlantTypeName } from "@/modules/products/domain/plant-types";
 import { createsInventoryFormulaCycle } from "@/modules/inventory/domain/inventory-formula-cycle";
@@ -234,7 +234,7 @@ async function importProducts(tx: Prisma.TransactionClient, data: ImportData, co
     if (!existing && groupedSizes.length !== productRows.length) throw new ImportApplicationError("SIZE_GROUP_REQUIRED", "Los productos nuevos deben usar códigos de talla agrupados como B20, N22, J35, D39 o C40.", row.rowNumber, "talla");
     const requestedMaterials = [...new Set(productRows.map((item) => text(item, "material").toUpperCase()).filter(Boolean))];
     const requestedMaterial = requestedMaterials.at(0);
-    if (requestedMaterial !== undefined && !isProductMaterial(requestedMaterial)) throw new ImportApplicationError("INVALID_TYPE", "El material debe ser PVC, TR, PU, EVA o RB (caucho).", row.rowNumber, "material");
+    if (requestedMaterial !== undefined && !isProductMaterial(requestedMaterial)) throw new ImportApplicationError("INVALID_TYPE", "El material debe ser PVC, TR, PU, EVA, RB o EXP (expanso).", row.rowNumber, "material");
     if (requestedMaterials.length > 1) throw new ImportApplicationError("MATERIAL_CONFLICT", "Todas las variantes del producto deben usar el mismo material.", row.rowNumber, "material");
     const material = requestedMaterial ?? existing?.material ?? null;
     let typeNames: string[] | undefined;
@@ -294,20 +294,33 @@ async function importProducts(tx: Prisma.TransactionClient, data: ImportData, co
       ]);
       if (!size || !color || !unit || (text(variantRow, "color_secundario") && !secondaryColor)) throw new ImportApplicationError("INVALID_REFERENCE", "Talla, color o unidad inexistente.", variantRow.rowNumber);
       if (secondaryColor?.id === color.id) throw new ImportApplicationError("INVALID_COLOR_PAIR", "C1 y C2 deben ser colores diferentes.", variantRow.rowNumber, "color_secundario");
-      const sku = buildProductSku({ matrixCode, primaryColorCode: color.code, secondaryColorCode: secondaryColor?.code, sizeCode: size.code });
+      const requestedInsert = normalizeProductInsertCode(text(variantRow, "inserto_variante"));
+      if (requestedInsert && !productInsertCodePattern.test(requestedInsert)) throw new ImportApplicationError("INVALID_INSERT_CODE", "El código de inserto admite hasta 16 letras o números.", variantRow.rowNumber, "inserto_variante");
+      const requestedName = text(variantRow, "nombre_variante");
+      if (requestedName.length > 255) throw new ImportApplicationError("INVALID_VARIANT_NAME", "El nombre de la variante admite hasta 255 caracteres.", variantRow.rowNumber, "nombre_variante");
+      const skuFields = { matrixCode, primaryColorCode: color.code, secondaryColorCode: secondaryColor?.code, sizeCode: size.code };
       const suppliedSku = text(variantRow, "sku");
-      const existingVariant = await tx.productVariant.findFirst({ where: { OR: [{ sku }, ...(suppliedSku ? [{ sku: suppliedSku }] : [])] }, include: { inventoryItem: true } });
+      const suppliedVariant = suppliedSku ? await tx.productVariant.findUnique({ where: { sku: suppliedSku }, include: { inventoryItem: true } }) : null;
+      const insertCode = requestedInsert ?? suppliedVariant?.insertCode ?? null;
+      const sku = buildProductSku({ ...skuFields, insertCode });
+      const existingVariant = suppliedVariant ?? await tx.productVariant.findUnique({ where: { sku }, include: { inventoryItem: true } });
+      if (!existingVariant && !insertCode && suppliedSku && await tx.productVariant.count({
+        where: { productId: product.id, sizeId: size.id, colorId: color.id, secondaryColorId: secondaryColor?.id ?? null, insertCode: { not: null } },
+      })) throw new ImportApplicationError("SKU_CONFLICT", "La variante tiene opciones de inserto. Usa el SKU actual o indica el inserto.", variantRow.rowNumber, "sku");
       if (mode === "ONLY_NEW" && existingVariant) { skipped(result); continue; }
       const active = boolean(variantRow, "variante_activa");
       const minimumStock = number(variantRow, "stock_minimo", 0).toString();
+      const displayName = requestedName || existingVariant?.displayName || null;
+      const itemName = displayName ?? `${product.name} · ${size.name} · ${productVariantColorLabel(color.name, secondaryColor?.name)}`;
+      const variantData = { sizeId: size.id, colorId: color.id, secondaryColorId: secondaryColor?.id ?? null, insertCode, displayName, sku, active };
       if (existingVariant) {
         if (existingVariant.inventoryItem.companyId !== companyId) throw new ImportApplicationError("FORBIDDEN", "El SKU pertenece a otra empresa.", variantRow.rowNumber);
         if (existingVariant.productId !== product.id) throw new ImportApplicationError("SKU_CONFLICT", "El SKU pertenece a otro producto.", variantRow.rowNumber, "sku");
-        await tx.inventoryItem.update({ where: { id: existingVariant.inventoryItemId }, data: { code: sku, name: `${product.name} · ${size.name} · ${productVariantColorLabel(color.name, secondaryColor?.name)}`, componentMaterial: material, unitId: unit.id, minimumStock, active } });
-        await tx.productVariant.update({ where: { id: existingVariant.id }, data: { productId: product.id, sizeId: size.id, colorId: color.id, secondaryColorId: secondaryColor?.id || null, sku, active } });
+        await tx.inventoryItem.update({ where: { id: existingVariant.inventoryItemId }, data: { code: sku, name: itemName, componentMaterial: material, unitId: unit.id, minimumStock, active } });
+        await tx.productVariant.update({ where: { id: existingVariant.id }, data: variantData });
       } else {
-        const item = await tx.inventoryItem.create({ data: { companyId, code: sku, name: `${product.name} · ${size.name} · ${productVariantColorLabel(color.name, secondaryColor?.name)}`, type: "FINISHED_PRODUCT", componentMaterial: material, unitId: unit.id, minimumStock, lotTrackingMode: "NONE", active } });
-        await tx.productVariant.create({ data: { productId: product.id, sizeId: size.id, colorId: color.id, secondaryColorId: secondaryColor?.id || null, inventoryItemId: item.id, sku, active } });
+        const item = await tx.inventoryItem.create({ data: { companyId, code: sku, name: itemName, type: "FINISHED_PRODUCT", componentMaterial: material, unitId: unit.id, minimumStock, lotTrackingMode: "NONE", active } });
+        await tx.productVariant.create({ data: { productId: product.id, inventoryItemId: item.id, ...variantData } });
       }
       created(result);
     }

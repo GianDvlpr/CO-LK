@@ -16,7 +16,7 @@ Actualizado el 12/12/2026.
 - Temas persistentes por usuario con modo claro/oscuro y paletas verde, morado, rosado o violeta; la selección adapta navegación, superficies, controles y gráficos, y se conserva entre dispositivos.
 - Plantillas Excel de Compras, Almacén, Recetas, Pedidos y Productos.
 - Proyecto Neon vinculado a la rama `production`, variables locales descargadas y MCP configurado.
-- El 12/12/2026 se verificó que Neon `production` quedó al día hasta `20261212120000_plant_types`. El catálogo inicial de 17 tipos de planta quedó registrado en ambas empresas.
+- El 12/12/2026 se verificó que Neon `production` quedó al día hasta `20261212160000_finished_product_expanso`. El catálogo inicial de 17 tipos de planta quedó registrado en ambas empresas.
 - Clientes Pusher de navegador y servidor; clave pública y cluster configurados.
 - Esquema Prisma inicial validado con compras, inventario/kardex, productos, recetas, producción, pedidos, usuarios, RBAC, importaciones, auditoría, notificaciones y outbox.
 - Migración SQL inicial generada por el motor de Prisma.
@@ -46,7 +46,7 @@ Actualizado el 12/12/2026.
 - Kardex valorizado con filtros por ítem y almacén, lote, cantidades, costos, valor y saldo posterior a cada movimiento.
 - Ítems de Almacén con código de producto del proveedor y costo de referencia opcional (precio neto, IGV y costo total calculado), administrables desde el modal y desde Excel sin afectar la valorización.
 - El tipo de un ítem puede corregirse en la edición entre materia prima, componente, insumo elaborado y merma; los productos terminados quedan bloqueados porque se gestionan desde Productos.
-- Los productos terminados admiten material base opcional `PVC`, `TR`, `PU`, `EVA` o caucho `RB`. El valor se sincroniza con todas sus variantes de inventario y con Excel. El código `RB` requiere la migración `20261203140000_finished_product_rubber`.
+- Los productos terminados admiten material base opcional `PVC`, `TR`, `PU`, `EVA`, caucho `RB` o expanso `EXP`. El valor se sincroniza con todas sus variantes de inventario y con Excel. El código `EXP` requiere la migración `20261212160000_finished_product_expanso`.
 - Los ítems de Almacén pueden eliminarse solo si nunca tuvieron stock, movimientos ni referencias; en caso contrario se desactivan.
 - El saldo inicial admite referencia opcional y la genera automáticamente como SALDO-AAAA-######.
 - El IGV de una línea de compra y del costo de referencia del ítem se elige como Con IGV (tasa de la empresa) o Sin IGV (0 %), también al crear el ítem al vuelo desde otros módulos.
@@ -61,7 +61,7 @@ Actualizado el 12/12/2026.
 - Productos permite seleccionar varios grupos y rangos por modelo y agregar variantes a productos terminados existentes. Los rangos usan tallas registradas y sus colores se eligen en el formulario. Los atajos **Nueva talla** y **Nuevo color** permiten completar el catálogo sin cerrar el formulario. Las combinaciones existentes conservan sus SKU, stock e historial.
 - La clasificación **Tipos de planta** permite asignar varios tipos a un modelo, filtrar Productos por tipo y trasladar la clasificación en Excel. La migración `20261212120000_plant_types` cargó el catálogo inicial por empresa, incluido **YOGUI**.
 - Las migraciones de tallas incorporaron `C44`, `J38` y `J33` al catálogo existente. Las migraciones `20261211120000_baby_size_group` y `20261211121000_baby_sizes_20_to_26` agregaron el grupo Bebé y las tallas `B20` a `B26` por empresa. En **Tallas** se pueden registrar otros números enteros del 1 al 99 para los cinco grupos.
-- El producto no almacena cliente, marca, cerco, vira ni insertos: esos datos dependen del pedido.
+- Las variantes pueden tener un código de inserto y un nombre propio. El código diferencia SKU con la misma talla y colores. Cliente, marca, cerco, vira e ítems de inserto de punta y talón se seleccionan en el pedido.
 - Los productos con un solo grupo pueden reclasificarse cuando sus tallas numéricas existen en el grupo de destino. La reclasificación conserva el número y regenera de forma transaccional las referencias, los SKU y los códigos de inventario.
 - La tabla de Productos muestra los grupos, la cantidad de variantes y el stock total. Al expandir un producto se ve su tabla de variantes, con una columna SKU de 220 px y acceso al código completo al pasar el cursor o enfocar el SKU. Las recetas se consultan en Recetas y las tarifas en el formulario del producto.
 - Productos y variantes admiten eliminación física segura cuando nunca fueron usados; si existe historial, la API preserva el registro y exige inactivarlo. Las variantes pueden activarse o inactivarse individualmente con sincronización de su ítem terminado, auditoría y outbox.

@@ -71,10 +71,10 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       for (const variant of product.variants) {
         const effectiveSize = sizeGroupChanged ? targetSizeByNumber.get(variant.size.numericValue) : variant.size;
         if (!effectiveSize) throw new Error("PRODUCT_SIZE_GROUP_INCOMPLETE");
-        const sku = buildProductSku({ matrixCode, primaryColorCode: variant.color.code, secondaryColorCode: variant.secondaryColor?.code, sizeCode: effectiveSize.code });
+        const sku = buildProductSku({ matrixCode, primaryColorCode: variant.color.code, secondaryColorCode: variant.secondaryColor?.code, sizeCode: effectiveSize.code, insertCode: variant.insertCode });
         const colorLabel = productVariantColorLabel(variant.color.name, variant.secondaryColor?.name);
         if (variant.inventoryItem.type === "FINISHED_PRODUCT") {
-          await tx.inventoryItem.update({ where: { id: variant.inventoryItemId }, data: { code: sku, name: `${parsed.data.name} · ${effectiveSize.name} · ${colorLabel}`, componentMaterial: parsed.data.material ?? null, ...(activeChanged ? { active: parsed.data.active } : {}) } });
+          await tx.inventoryItem.update({ where: { id: variant.inventoryItemId }, data: { code: sku, name: variant.displayName ?? `${parsed.data.name} · ${effectiveSize.name} · ${colorLabel}`, componentMaterial: parsed.data.material ?? null, ...(activeChanged ? { active: parsed.data.active } : {}) } });
         }
         await tx.productVariant.update({ where: { id: variant.id }, data: { sizeId: effectiveSize.id, sku, ...(activeChanged ? { active: parsed.data.active } : {}) } });
       }

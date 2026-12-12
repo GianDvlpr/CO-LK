@@ -5,11 +5,11 @@ import { productWriteError } from "@/modules/products/application/product-write-
 afterEach(() => vi.unstubAllGlobals());
 
 describe("errores al guardar productos", () => {
-  it("identifica el enum desactualizado al intentar guardar RB y devuelve JSON", async () => {
-    const response = productWriteError(new Error('invalid input value for enum "ComponentMaterial": "RB"'), "create");
+  it.each(["RB", "EXP"])("identifica el enum desactualizado al intentar guardar %s y devuelve JSON", async (material) => {
+    const response = productWriteError(new Error(`invalid input value for enum "ComponentMaterial": "${material}"`), "create");
     expect(response.status).toBe(503);
     expect(await response.json()).toMatchObject({
-      error: { code: "PRODUCT_RB_NOT_AVAILABLE", message: expect.stringContaining("material RB") },
+      error: { code: `PRODUCT_${material}_NOT_AVAILABLE`, message: expect.stringContaining(`material ${material}`) },
     });
   });
 

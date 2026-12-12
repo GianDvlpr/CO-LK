@@ -42,6 +42,7 @@ enum ComponentMaterial {
   PU
   EVA
   RB
+  EXP
 }
 
 enum LotTrackingMode {
@@ -1001,6 +1002,8 @@ model ProductVariant {
   sizeId           String            @map("size_id") @db.Uuid
   colorId          String            @map("color_id") @db.Uuid
   secondaryColorId String?           @map("secondary_color_id") @db.Uuid
+  insertCode       String?           @map("insert_code")
+  displayName      String?           @map("display_name")
   inventoryItemId  String            @unique @map("inventory_item_id") @db.Uuid
   sku              String            @unique
   active           Boolean           @default(true)

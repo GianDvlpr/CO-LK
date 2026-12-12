@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { productInsertCodePattern } from "../domain/product-sku";
 import { variantCombinationKey } from "../domain/variant-combinations";
 
 export const variantStockFields = {
@@ -11,6 +12,8 @@ export const variantsSchema = z.array(z.object({
   sizeId: z.uuid(),
   colorId: z.uuid(),
   secondaryColorId: z.uuid().optional(),
+  insertCode: z.string().trim().toUpperCase().regex(productInsertCodePattern).optional(),
+  displayName: z.string().trim().min(1).max(255).optional(),
 })).min(1).superRefine((variants, context) => {
   const seen = new Set<string>();
   for (const [index, variant] of variants.entries()) {

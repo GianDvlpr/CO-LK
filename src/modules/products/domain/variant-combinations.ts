@@ -1,13 +1,14 @@
 import { footwearSizeGroups, type FootwearSizeGroup, type ProductSizeGroup } from "./size-groups";
+import { normalizeProductInsertCode } from "./product-sku";
 
-export type VariantCombination = { sizeId: string; colorId: string; secondaryColorId?: string | null };
+export type VariantCombination = { sizeId: string; colorId: string; secondaryColorId?: string | null; insertCode?: string | null; displayName?: string | null };
 
 export type SizeRange = { group: FootwearSizeGroup; from: number; to: number };
 
 type CatalogSize = { id: string; group: ProductSizeGroup; numericValue?: number | null };
 
 export function variantCombinationKey(variant: VariantCombination) {
-  return [variant.sizeId, variant.colorId, variant.secondaryColorId ?? ""].join(":");
+  return [variant.sizeId, variant.colorId, variant.secondaryColorId ?? "", normalizeProductInsertCode(variant.insertCode) ?? ""].join(":");
 }
 
 export function sizesInRange<T extends CatalogSize>(sizes: T[], range: Partial<SizeRange>) {
@@ -19,13 +20,16 @@ export function sizesInRange<T extends CatalogSize>(sizes: T[], range: Partial<S
 
 export function buildVariantCombinations(
   sizes: CatalogSize[],
-  selections: Array<Partial<SizeRange> & { colorIds?: string[]; secondaryColorId?: string }>,
+  selections: Array<Partial<SizeRange> & { colorIds?: string[]; secondaryColorId?: string; insertCode?: string }>,
 ) {
   const combinations = new Map<string, VariantCombination>();
   for (const selection of selections) {
     for (const size of sizesInRange(sizes, selection)) {
       for (const colorId of selection.colorIds ?? []) {
-        const variant = { sizeId: size.id, colorId, secondaryColorId: selection.secondaryColorId };
+        const variant = {
+          sizeId: size.id, colorId, secondaryColorId: selection.secondaryColorId,
+          ...(selection.insertCode?.trim() ? { insertCode: normalizeProductInsertCode(selection.insertCode) } : {}),
+        };
         combinations.set(variantCombinationKey(variant), variant);
       }
     }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildProductSku, normalizeMatrixCode } from "@/modules/products/domain/product-sku";
+import { buildVariantCombinations, variantCombinationKey } from "@/modules/products/domain/variant-combinations";
 import { buildGroupedSizeCode, groupedSizeSortOrder, parseGroupedSizeCode, sizeGroupLabel, sizeGroupOptions } from "@/modules/products/domain/size-groups";
 
 describe("SKU de productos", () => {
@@ -9,6 +10,20 @@ describe("SKU de productos", () => {
 
   it("incluye C1 y C2 para una suela bicolor", () => {
     expect(buildProductSku({ matrixCode: "I0034", primaryColorCode: "NEG", secondaryColorCode: "ROJ", sizeCode: "C39" })).toBe("I0034-NEG-ROJ-C39");
+  });
+
+  it("distingue insertos para la misma talla y color", () => {
+    const sku = { matrixCode: "A1056T", primaryColorCode: "TOF", sizeCode: "C39" };
+    expect(buildProductSku({ ...sku, insertCode: " mar " })).toBe("A1056T-TOF-C39-INS-MAR");
+    expect(buildProductSku({ ...sku, insertCode: "TOF" })).toBe("A1056T-TOF-C39-INS-TOF");
+    expect(buildProductSku(sku)).toBe("A1056T-TOF-C39");
+
+    const range = { group: "MEN" as const, from: 39, to: 39, colorIds: ["toffi"] };
+    const variants = buildVariantCombinations(
+      [{ id: "c39", group: "MEN", numericValue: 39 }],
+      [{ ...range, insertCode: "MAR" }, { ...range, insertCode: " mar " }, { ...range, insertCode: "TOF" }, range],
+    );
+    expect(variants.map(variantCombinationKey)).toEqual(["c39:toffi::MAR", "c39:toffi::TOF", "c39:toffi::"]);
   });
 
   it("normaliza el código interno de matriz", () => {

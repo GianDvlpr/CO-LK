@@ -81,7 +81,7 @@ describe("Excel de productos con varios grupos", () => {
       } },
       color: { findUnique: async () => ({ id: "negro", code: "NEG", name: "Negro" }) },
       unitOfMeasure: { findUnique: async () => ({ id: "par" }) },
-      productVariant: { findFirst: async () => null, create },
+      productVariant: { findUnique: async () => null, create },
       inventoryItem: { updateMany: async () => ({}), create: async () => ({ id: randomUUID() }) },
     } as unknown as Prisma.TransactionClient;
     const result = await applyImport(tx, "products", {

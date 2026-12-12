@@ -57,7 +57,7 @@ export const workbookSpecs: Record<ImportModule, ModuleSpec> = {
   products: {
     label: "Productos", permission: "products.read", file: "productos",
     sheets: [
-      { name: "Productos", columns: ["referencia_carga", "producto_codigo", "codigo_matriz", "nombre", "categoria", "descripcion", "producto_activo", "sku", "talla", "color", "color_secundario", "unidad", "stock_minimo", "precio_venta", "variante_activa", "material", "precio_mayorista", "precio_semimayorista", "precio_minorista", "tipos_planta"], required: ["referencia_carga", "codigo_matriz", "nombre", "talla", "color", "unidad"], uniqueBy: [["sku"], ["codigo_matriz", "talla", "color", "color_secundario"]], optionalHeaders: ["material", "precio_mayorista", "precio_semimayorista", "precio_minorista", "tipos_planta"], numeric: ["stock_minimo", "precio_mayorista", "precio_semimayorista", "precio_minorista"] },
+      { name: "Productos", columns: ["referencia_carga", "producto_codigo", "codigo_matriz", "nombre", "categoria", "descripcion", "producto_activo", "sku", "talla", "color", "color_secundario", "unidad", "stock_minimo", "precio_venta", "variante_activa", "material", "precio_mayorista", "precio_semimayorista", "precio_minorista", "tipos_planta", "inserto_variante", "nombre_variante"], required: ["referencia_carga", "codigo_matriz", "nombre", "talla", "color", "unidad"], uniqueBy: [["sku"], ["codigo_matriz", "talla", "color", "color_secundario", "inserto_variante"]], optionalHeaders: ["material", "precio_mayorista", "precio_semimayorista", "precio_minorista", "tipos_planta", "inserto_variante", "nombre_variante"], numeric: ["stock_minimo", "precio_mayorista", "precio_semimayorista", "precio_minorista"] },
     ],
   },
   orders: {
@@ -140,7 +140,7 @@ const columnDescriptions: Record<string, string> = {
   nombre: "Nombre descriptivo del ítem o producto.",
   tipo_item: "Clasificación: MATERIA_PRIMA para insumos transformados, COMPONENTE para piezas incorporadas al pedido, INSUMO_ELABORADO para mezclas internas, MERMA para sobrantes y PRODUCTO_TERMINADO para variantes de Productos.",
   material_componente: "Material base opcional del componente (PVC, TR, PU o EVA). En productos terminados es informativo y se mantiene desde Productos.",
-  material: "Material base opcional del producto terminado. Usa PVC, TR, PU, EVA o RB (caucho).",
+  material: "Material base opcional del producto terminado. Usa PVC, TR, PU, EVA, RB o EXP (expanso).",
   formula_codigo: "Código oficial de la fórmula. Déjalo vacío para crearla; conserva el código del reporte para registrar una nueva versión.",
   nombre_formula: "Nombre reconocible de la mezcla o insumo elaborado.",
   insumo_resultante_codigo: "Código del ítem de tipo INSUMO_ELABORADO que se obtendrá al ejecutar la transformación.",
@@ -175,6 +175,8 @@ const columnDescriptions: Record<string, string> = {
   unidad_salida: "Unidad del rendimiento de la receta, por ejemplo PAR o UND.",
   unidad: "Unidad de medida de la cantidad del ingrediente o de la variante, según la hoja.",
   categoria: "Categoría comercial informativa de los archivos anteriores.",
+  inserto_variante: "Código opcional de hasta 16 letras o números. Distingue variantes con la misma talla y colores.",
+  nombre_variante: "Nombre opcional de la variante. Conserva el nombre existente si se deja vacío.",
   tipos_planta: "Nombres registrados en Catálogos → Tipos de planta. Si eliges varios, sepáralos con punto y coma. Una celda vacía conserva los tipos existentes.",
   descripcion: "Descripción ampliada del producto.",
   sku: "Código autogenerado de la variante. En registros nuevos déjalo vacío; en reportes permite identificar una variante existente.",
@@ -287,6 +289,8 @@ const friendlyLabels: Record<string, string> = {
   unidad: "Unidad de medida",
   categoria: "Categoría",
   tipos_planta: "Tipos de planta",
+  inserto_variante: "Inserto de variante",
+  nombre_variante: "Nombre de variante",
   descripcion: "Descripción",
   sku: "SKU",
   color_secundario: "Color secundario C2",
@@ -535,8 +539,8 @@ export async function createWorkbook(module: ImportModule, data: WorkbookData = 
         for (let rowNumber = 2; rowNumber <= lastRow; rowNumber += 1) {
           sheet.getCell(rowNumber, index + 1).dataValidation = {
             type: "list", allowBlank: true, formulae: ['"' + productMaterials.join(",") + '"'], showInputMessage: true,
-            promptTitle: "Material", prompt: "Opcional. Selecciona PVC, TR, PU, EVA o RB (caucho).",
-            showErrorMessage: true, errorStyle: "stop", errorTitle: "Material no válido", error: "Selecciona PVC, TR, PU, EVA o RB.",
+            promptTitle: "Material", prompt: "Opcional. Selecciona PVC, TR, PU, EVA, RB o EXP (expanso).",
+            showErrorMessage: true, errorStyle: "stop", errorTitle: "Material no válido", error: "Selecciona PVC, TR, PU, EVA, RB o EXP.",
           };
         }
       }
@@ -655,8 +659,9 @@ export async function validateWorkbook(module: ImportModule, bytes: ArrayBuffer)
       let identicalDuplicate = false;
       const signature = JSON.stringify(record);
       sheetSpec.uniqueBy.forEach((fields, uniqueIndex) => {
-        if (fields.some((field) => !record[field])) return;
-        const key = fields.map((field) => record[field].trim().toUpperCase()).join("\u001F");
+        const productCombination = sheetSpec.name === "Productos" && fields.includes("codigo_matriz");
+        if (fields.some((field) => !record[field] && !(productCombination && (field === "color_secundario" || field === "inserto_variante")))) return;
+        const key = fields.map((field) => (record[field] ?? "").trim().toUpperCase()).join("\u001F");
         const first = uniqueValues[uniqueIndex].get(key);
         if (first?.signature === signature) {
           identicalDuplicate = true;

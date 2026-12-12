@@ -2,9 +2,9 @@ import { Prisma } from "@prisma/client";
 import { apiError } from "@/lib/http/api-response";
 
 export function productWriteError(error: unknown, action: "create" | "update") {
-  if (error instanceof Error && error.message.includes("invalid input value for enum")
-    && error.message.includes("ComponentMaterial") && /\bRB\b/.test(error.message)) {
-    return apiError("PRODUCT_RB_NOT_AVAILABLE", "La base de datos todavía no está actualizada para guardar productos con material RB.", 503);
+  if (error instanceof Error && error.message.includes("invalid input value for enum") && error.message.includes("ComponentMaterial")) {
+    const material = /\b(RB|EXP)\b/.exec(error.message)?.[1];
+    if (material) return apiError(`PRODUCT_${material}_NOT_AVAILABLE`, `La base de datos todavía no está actualizada para guardar productos con material ${material}.`, 503);
   }
 
   console.error("products.write.failed", {

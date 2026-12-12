@@ -23,7 +23,7 @@ import type { PlantTypeOption } from "@/modules/products/domain/plant-types";
 import { sizeGroupLabel, sizeGroupOptions, type ProductSizeGroup } from "@/modules/products/domain/size-groups";
 import { productSizeGroups } from "@/modules/products/domain/variant-combinations";
 
-type Variant = { id: string; sku: string; active: boolean; size: ProductSize; color: ProductColor; secondaryColor?: ProductColor | null; inventoryItem: { type: string; unitId: string; minimumStock: string; unit: { symbol: string }; balances: { onHandQuantity: string }[] } };
+type Variant = { id: string; sku: string; active: boolean; insertCode?: string | null; displayName?: string | null; size: ProductSize; color: ProductColor; secondaryColor?: ProductColor | null; inventoryItem: { type: string; unitId: string; minimumStock: string; unit: { symbol: string }; balances: { onHandQuantity: string }[] } };
 type ProductImage = { id: string; secureUrl: string; fileName: string; mimeType: string; sizeBytes: number; sortOrder: number };
 type Product = ProductPrices & { id: string; code: string; matrixCode: string; name: string; description?: string; material?: ProductMaterial | null; sizeGroup: ProductSizeGroup; active: boolean; variants: Variant[]; images: ProductImage[]; plantTypes: PlantTypeOption[] };
 type EditProductForm = ProductPrices & { matrixCode: string; name: string; description?: string; material?: ProductMaterial | null; sizeGroup?: ProductSizeGroup; plantTypeIds?: string[]; active: boolean };
@@ -78,7 +78,10 @@ export function ProductsWorkspace({ permissions, canCreate, canManageImages, clo
       <strong tabIndex={0} style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{value}</strong>
     </Tooltip> },
     { title: "Talla", width: 148, render: (_, row) => `${row.size.code} · ${sizeGroupLabel(row.size.group)}` },
-    { title: "Color", render: (_, row) => <Space><span style={{ width: 14, height: 14, borderRadius: "50%", background: row.color.hex ?? "#d7d7d2", border: "1px solid #bbb" }} />{row.color.name}{row.secondaryColor ? ` / ${row.secondaryColor.name}` : ""}</Space> },
+    { title: "Color", render: (_, row) => <Space direction="vertical" size={2}>
+      <Space><span style={{ width: 14, height: 14, borderRadius: "50%", background: row.color.hex ?? "#d7d7d2", border: "1px solid #bbb" }} />{row.color.name}{row.secondaryColor ? ` / ${row.secondaryColor.name}` : ""}{row.insertCode ? ` · Inserto ${row.insertCode}` : ""}</Space>
+      {row.displayName ? <Typography.Text type="secondary">{row.displayName}</Typography.Text> : null}
+    </Space> },
     { title: "Stock", width: 105, align: "right", render: (_, row) => `${row.inventoryItem.balances.reduce((sum, balance) => sum.add(balance.onHandQuantity), new Decimal(0)).toFixed(0)} ${row.inventoryItem.unit.symbol}` },
     { title: "Estado", width: 98, render: (_, row) => row.active ? <Tag color="green">Activo</Tag> : <Tag>Inactivo</Tag> },
     ...(canUpdate ? [{
@@ -141,7 +144,7 @@ export function ProductsWorkspace({ permissions, canCreate, canManageImages, clo
         name: addingProduct.name,
         unitId: defaultStockItem?.unitId,
         minimumStock: defaultStockItem?.minimumStock,
-        combinations: addingProduct.variants.map(({ size, color, secondaryColor }) => ({ sizeId: size.id, colorId: color.id, secondaryColorId: secondaryColor?.id })),
+        combinations: addingProduct.variants.map(({ size, color, secondaryColor, insertCode }) => ({ sizeId: size.id, colorId: color.id, secondaryColorId: secondaryColor?.id, insertCode })),
       }}
     /> : null}
     <Modal className="compact-form-modal" title={`Editar ${editingProduct?.code ?? "producto"}`} open={Boolean(editingProduct)} onCancel={() => setEditingProduct(undefined)} onOk={() => editForm.submit()} okText="Guardar cambios" confirmLoading={updateProduct.isPending} width={720} destroyOnHidden>
