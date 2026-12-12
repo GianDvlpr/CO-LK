@@ -18,7 +18,7 @@ describe("import workbooks", () => {
     await workbook.xlsx.load(Buffer.from(bytes as ArrayBuffer) as unknown as Parameters<typeof workbook.xlsx.load>[0]);
     const sheet = workbook.getWorksheet("Productos")!;
     expect(sheet.getCell(2, columns.indexOf("material") + 1).dataValidation.formulae).toEqual(['"PVC,TR,PU,EVA,RB,EXP"']);
-    sheet.spliceColumns(columns.indexOf("precio_mayorista") + 1, 6);
+    sheet.spliceColumns(columns.indexOf("precio_mayorista") + 1, 7);
     const legacy = await validateWorkbook("products", await workbook.xlsx.writeBuffer() as ArrayBuffer);
     expect(legacy.errors).toEqual([]);
     expect(legacy.totalRows).toBe(1);
@@ -41,6 +41,24 @@ describe("import workbooks", () => {
     expect(report.data.Productos.map(({ values }) => values.inserto_variante)).toEqual(["MAR", "TOF"]);
 
     const conflict = await createWorkbook("products", { Productos: [mar, row("mar", "Otro nombre")] });
+    expect((await validateWorkbook("products", conflict as ArrayBuffer)).errors)
+      .toContainEqual(expect.objectContaining({ code: "DUPLICATE_CONFLICT" }));
+  });
+
+  it("distingue las variantes con pulido de talón y acepta SKU previos sin la columna", async () => {
+    const columns = workbookSpecs.products.sheets[0]!.columns;
+    const row = (pulido: string, sku = "") => {
+      const cells: Record<string, string> = {
+        referencia_carga: "1776", codigo_matriz: "A1776T", nombre: "Planta 1776",
+        talla: "C38", color: "TFH", unidad: "PAR", pulido_talon: pulido, sku,
+      };
+      return columns.map((key) => cells[key] ?? null);
+    };
+    const explicit = await createWorkbook("products", { Productos: [row("NO"), row("SI")] });
+    expect((await validateWorkbook("products", explicit as ArrayBuffer)).errors).toEqual([]);
+    const legacy = await createWorkbook("products", { Productos: [row("", "A1776T-TFH-C38"), row("", "A1776T-TFH-C38-PUL")] });
+    expect((await validateWorkbook("products", legacy as ArrayBuffer)).errors).toEqual([]);
+    const conflict = await createWorkbook("products", { Productos: [row("NO"), row("")] });
     expect((await validateWorkbook("products", conflict as ArrayBuffer)).errors)
       .toContainEqual(expect.objectContaining({ code: "DUPLICATE_CONFLICT" }));
   });

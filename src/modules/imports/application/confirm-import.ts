@@ -302,17 +302,18 @@ async function importProducts(tx: Prisma.TransactionClient, data: ImportData, co
       const suppliedSku = text(variantRow, "sku");
       const suppliedVariant = suppliedSku ? await tx.productVariant.findUnique({ where: { sku: suppliedSku }, include: { inventoryItem: true } }) : null;
       const insertCode = requestedInsert ?? suppliedVariant?.insertCode ?? null;
-      const sku = buildProductSku({ ...skuFields, insertCode });
+      const heelPolished = boolean(variantRow, "pulido_talon", suppliedVariant?.heelPolished ?? false);
+      const sku = buildProductSku({ ...skuFields, insertCode, heelPolished });
       const existingVariant = suppliedVariant ?? await tx.productVariant.findUnique({ where: { sku }, include: { inventoryItem: true } });
-      if (!existingVariant && !insertCode && suppliedSku && await tx.productVariant.count({
-        where: { productId: product.id, sizeId: size.id, colorId: color.id, secondaryColorId: secondaryColor?.id ?? null, insertCode: { not: null } },
-      })) throw new ImportApplicationError("SKU_CONFLICT", "La variante tiene opciones de inserto. Usa el SKU actual o indica el inserto.", variantRow.rowNumber, "sku");
+      if (!existingVariant && !insertCode && !heelPolished && suppliedSku && await tx.productVariant.count({
+        where: { productId: product.id, sizeId: size.id, colorId: color.id, secondaryColorId: secondaryColor?.id ?? null, OR: [{ insertCode: { not: null } }, { heelPolished: true }] },
+      })) throw new ImportApplicationError("SKU_CONFLICT", "La variante tiene opciones de inserto o pulido. Usa el SKU actual o completa esos campos.", variantRow.rowNumber, "sku");
       if (mode === "ONLY_NEW" && existingVariant) { skipped(result); continue; }
       const active = boolean(variantRow, "variante_activa");
       const minimumStock = number(variantRow, "stock_minimo", 0).toString();
       const displayName = requestedName || existingVariant?.displayName || null;
       const itemName = displayName ?? `${product.name} · ${size.name} · ${productVariantColorLabel(color.name, secondaryColor?.name)}`;
-      const variantData = { sizeId: size.id, colorId: color.id, secondaryColorId: secondaryColor?.id ?? null, insertCode, displayName, sku, active };
+      const variantData = { sizeId: size.id, colorId: color.id, secondaryColorId: secondaryColor?.id ?? null, insertCode, heelPolished, displayName, sku, active };
       if (existingVariant) {
         if (existingVariant.inventoryItem.companyId !== companyId) throw new ImportApplicationError("FORBIDDEN", "El SKU pertenece a otra empresa.", variantRow.rowNumber);
         if (existingVariant.productId !== product.id) throw new ImportApplicationError("SKU_CONFLICT", "El SKU pertenece a otro producto.", variantRow.rowNumber, "sku");

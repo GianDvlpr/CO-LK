@@ -1,14 +1,16 @@
 import { footwearSizeGroups, type FootwearSizeGroup, type ProductSizeGroup } from "./size-groups";
 import { normalizeProductInsertCode } from "./product-sku";
 
-export type VariantCombination = { sizeId: string; colorId: string; secondaryColorId?: string | null; insertCode?: string | null; displayName?: string | null };
+export type VariantCombination = { sizeId: string; colorId: string; secondaryColorId?: string | null; insertCode?: string | null; heelPolished?: boolean; displayName?: string | null };
 
 export type SizeRange = { group: FootwearSizeGroup; from: number; to: number };
 
 type CatalogSize = { id: string; group: ProductSizeGroup; numericValue?: number | null };
 
 export function variantCombinationKey(variant: VariantCombination) {
-  return [variant.sizeId, variant.colorId, variant.secondaryColorId ?? "", normalizeProductInsertCode(variant.insertCode) ?? ""].join(":");
+  const parts = [variant.sizeId, variant.colorId, variant.secondaryColorId ?? "", normalizeProductInsertCode(variant.insertCode) ?? ""];
+  if (variant.heelPolished) parts.push("PUL");
+  return parts.join(":");
 }
 
 export function sizesInRange<T extends CatalogSize>(sizes: T[], range: Partial<SizeRange>) {

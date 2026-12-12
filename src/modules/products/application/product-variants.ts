@@ -35,7 +35,7 @@ export async function createProductVariants(
     const color = colorsById.get(variant.colorId)!;
     const secondary = variant.secondaryColorId ? colorsById.get(variant.secondaryColorId)! : undefined;
     const insertCode = normalizeProductInsertCode(variant.insertCode);
-    const sku = buildProductSku({ matrixCode: product.matrixCode, primaryColorCode: color.code, secondaryColorCode: secondary?.code, sizeCode: size.code, insertCode });
+    const sku = buildProductSku({ matrixCode: product.matrixCode, primaryColorCode: color.code, secondaryColorCode: secondary?.code, sizeCode: size.code, insertCode, heelPolished: variant.heelPolished });
     const inventoryItemId = randomUUID();
     items.push({
       id: inventoryItemId,
@@ -55,6 +55,7 @@ export async function createProductVariants(
       colorId: color.id,
       secondaryColorId: secondary?.id ?? null,
       insertCode: insertCode ?? null,
+      heelPolished: variant.heelPolished ?? false,
       displayName: variant.displayName ?? null,
       inventoryItemId,
       sku,

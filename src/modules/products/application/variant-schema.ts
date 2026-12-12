@@ -13,6 +13,7 @@ export const variantsSchema = z.array(z.object({
   colorId: z.uuid(),
   secondaryColorId: z.uuid().optional(),
   insertCode: z.string().trim().toUpperCase().regex(productInsertCodePattern).optional(),
+  heelPolished: z.boolean().optional(),
   displayName: z.string().trim().min(1).max(255).optional(),
 })).min(1).superRefine((variants, context) => {
   const seen = new Set<string>();

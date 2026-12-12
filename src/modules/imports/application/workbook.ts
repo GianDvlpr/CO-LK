@@ -57,7 +57,7 @@ export const workbookSpecs: Record<ImportModule, ModuleSpec> = {
   products: {
     label: "Productos", permission: "products.read", file: "productos",
     sheets: [
-      { name: "Productos", columns: ["referencia_carga", "producto_codigo", "codigo_matriz", "nombre", "categoria", "descripcion", "producto_activo", "sku", "talla", "color", "color_secundario", "unidad", "stock_minimo", "precio_venta", "variante_activa", "material", "precio_mayorista", "precio_semimayorista", "precio_minorista", "tipos_planta", "inserto_variante", "nombre_variante"], required: ["referencia_carga", "codigo_matriz", "nombre", "talla", "color", "unidad"], uniqueBy: [["sku"], ["codigo_matriz", "talla", "color", "color_secundario", "inserto_variante"]], optionalHeaders: ["material", "precio_mayorista", "precio_semimayorista", "precio_minorista", "tipos_planta", "inserto_variante", "nombre_variante"], numeric: ["stock_minimo", "precio_mayorista", "precio_semimayorista", "precio_minorista"] },
+      { name: "Productos", columns: ["referencia_carga", "producto_codigo", "codigo_matriz", "nombre", "categoria", "descripcion", "producto_activo", "sku", "talla", "color", "color_secundario", "unidad", "stock_minimo", "precio_venta", "variante_activa", "material", "precio_mayorista", "precio_semimayorista", "precio_minorista", "tipos_planta", "inserto_variante", "nombre_variante", "pulido_talon"], required: ["referencia_carga", "codigo_matriz", "nombre", "talla", "color", "unidad"], uniqueBy: [["sku"], ["codigo_matriz", "talla", "color", "color_secundario", "inserto_variante", "pulido_talon"]], optionalHeaders: ["material", "precio_mayorista", "precio_semimayorista", "precio_minorista", "tipos_planta", "inserto_variante", "nombre_variante", "pulido_talon"], numeric: ["stock_minimo", "precio_mayorista", "precio_semimayorista", "precio_minorista"] },
     ],
   },
   orders: {
@@ -175,6 +175,7 @@ const columnDescriptions: Record<string, string> = {
   unidad_salida: "Unidad del rendimiento de la receta, por ejemplo PAR o UND.",
   unidad: "Unidad de medida de la cantidad del ingrediente o de la variante, según la hoja.",
   categoria: "Categoría comercial informativa de los archivos anteriores.",
+  pulido_talon: "Indica SI para acabado con pulido de talón o NO para una variante sin pulido. Una celda vacía conserva el valor al actualizar por SKU.",
   inserto_variante: "Código opcional de hasta 16 letras o números. Distingue variantes con la misma talla y colores.",
   nombre_variante: "Nombre opcional de la variante. Conserva el nombre existente si se deja vacío.",
   tipos_planta: "Nombres registrados en Catálogos → Tipos de planta. Si eliges varios, sepáralos con punto y coma. Una celda vacía conserva los tipos existentes.",
@@ -290,6 +291,7 @@ const friendlyLabels: Record<string, string> = {
   categoria: "Categoría",
   tipos_planta: "Tipos de planta",
   inserto_variante: "Inserto de variante",
+  pulido_talon: "Pulido de talón",
   nombre_variante: "Nombre de variante",
   descripcion: "Descripción",
   sku: "SKU",
@@ -656,12 +658,23 @@ export async function validateWorkbook(module: ImportModule, bytes: ArrayBuffer)
           errors.push(workbookIssue({ rowNumber, sheet: sheetSpec.name, field, code: "INVALID_NUMBER", message: `“${friendlyLabel(sheetSpec.name, field)}” debe ser numérico.`, rawData: record }));
         }
       }
+      const polish = record.pulido_talon?.trim().toUpperCase();
+      if (sheetSpec.name === "Productos" && polish && !["SI", "SÍ", "NO"].includes(polish)) {
+        errors.push(workbookIssue({ rowNumber, sheet: sheetSpec.name, field: "pulido_talon", code: "INVALID_BOOLEAN", message: "Pulido de talón debe ser SI o NO.", rawData: record }));
+      }
       let identicalDuplicate = false;
       const signature = JSON.stringify(record);
       sheetSpec.uniqueBy.forEach((fields, uniqueIndex) => {
         const productCombination = sheetSpec.name === "Productos" && fields.includes("codigo_matriz");
-        if (fields.some((field) => !record[field] && !(productCombination && (field === "color_secundario" || field === "inserto_variante")))) return;
-        const key = fields.map((field) => (record[field] ?? "").trim().toUpperCase()).join("\u001F");
+        if (fields.some((field) => !record[field] && !(productCombination && ["color_secundario", "inserto_variante", "pulido_talon"].includes(field)))) return;
+        const key = fields.map((field) => {
+          if (field === "pulido_talon") {
+            const sku = record.sku?.toUpperCase() ?? "";
+            const polishedSku = sku.endsWith("-PUL") && !sku.endsWith("-INS-PUL");
+            return polish === "SI" || polish === "SÍ" || (!polish && polishedSku) ? "SI" : "NO";
+          }
+          return (record[field] ?? "").trim().toUpperCase();
+        }).join("\u001F");
         const first = uniqueValues[uniqueIndex].get(key);
         if (first?.signature === signature) {
           identicalDuplicate = true;

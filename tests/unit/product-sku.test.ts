@@ -30,6 +30,16 @@ describe("SKU de productos", () => {
     expect(normalizeMatrixCode(" matriz í-34 ")).toBe("MATRIZ-I-34");
   });
 
+  it("conserva el SKU original y el SKU con pulido de talón para la misma combinación", () => {
+    const sku = { matrixCode: "A1776T", primaryColorCode: "TFH", sizeCode: "C38" };
+    expect(buildProductSku(sku)).toBe("A1776T-TFH-C38");
+    expect(buildProductSku({ ...sku, heelPolished: true })).toBe("A1776T-TFH-C38-PUL");
+    expect(buildProductSku({ ...sku, insertCode: "MAR", heelPolished: true })).toBe("A1776T-TFH-C38-INS-MAR-PUL");
+    const variant = { sizeId: "c38", colorId: "toffi-hueso" };
+    expect(variantCombinationKey(variant)).toBe(variantCombinationKey({ ...variant, heelPolished: false }));
+    expect(variantCombinationKey(variant)).not.toBe(variantCombinationKey({ ...variant, heelPolished: true }));
+  });
+
   it("genera códigos diferentes para el mismo número según el grupo", () => {
     expect(buildGroupedSizeCode("WOMEN", 40)).toBe("D40");
     expect(buildGroupedSizeCode("MEN", 40)).toBe("C40");

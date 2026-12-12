@@ -1003,6 +1003,7 @@ model ProductVariant {
   colorId          String            @map("color_id") @db.Uuid
   secondaryColorId String?           @map("secondary_color_id") @db.Uuid
   insertCode       String?           @map("insert_code")
+  heelPolished     Boolean           @default(false) @map("heel_polished")
   displayName      String?           @map("display_name")
   inventoryItemId  String            @unique @map("inventory_item_id") @db.Uuid
   sku              String            @unique

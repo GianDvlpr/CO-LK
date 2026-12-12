@@ -77,7 +77,7 @@ Esta sección aclara qué columnas son solo informativas y cuáles tienen un tra
 - En una plantilla de carga manual, el sistema infiere la operación: sin código crea; con código busca el registro existente.
 - Compras y Pedidos no sobrescriben un código o número ya registrado.
 - Almacén y Productos actualizan el registro cuando reciben un código existente.
-- En Productos, usa una fila por combinación de talla, colores e inserto. Las filas de un modelo nuevo comparten la misma `referencia_carga` y pueden usar varios grupos. El sistema genera cada SKU con el formato `MATRIZ-C1[-C2]-TALLA[-INS-INSERTO]`. `inserto_variante` y `nombre_variante` son opcionales. Al actualizar por SKU, una celda vacía conserva el valor existente.
+- En Productos, usa una fila por combinación de talla, colores, inserto y pulido de talón. Las filas de un modelo nuevo comparten la misma `referencia_carga` y pueden usar varios grupos. El sistema genera cada SKU con el formato `MATRIZ-C1[-C2]-TALLA[-INS-INSERTO][-PUL]`. `inserto_variante`, `nombre_variante` y `pulido_talon` son opcionales. El campo `pulido_talon` acepta `SI` o `NO`. Al actualizar por SKU, una celda vacía conserva el valor existente.
 - Para añadir variantes a un modelo existente desde Excel, informa su `producto_codigo` y confirma en **Crear o actualizar**. **Solo nuevos** omite el producto existente completo. En una fila nueva, deja el SKU vacío para que el sistema lo genere. Conserva el SKU de las filas exportadas que quieras actualizar.
 - En Recetas, un código existente crea una nueva versión; no duplica la cabecera de receta.
 - El stock inicial se rechaza cuando el ítem ya tiene movimientos.

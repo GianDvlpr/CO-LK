@@ -23,7 +23,7 @@ import type { PlantTypeOption } from "@/modules/products/domain/plant-types";
 import { sizeGroupLabel, sizeGroupOptions, type ProductSizeGroup } from "@/modules/products/domain/size-groups";
 import { productSizeGroups } from "@/modules/products/domain/variant-combinations";
 
-type Variant = { id: string; sku: string; active: boolean; insertCode?: string | null; displayName?: string | null; size: ProductSize; color: ProductColor; secondaryColor?: ProductColor | null; inventoryItem: { type: string; unitId: string; minimumStock: string; unit: { symbol: string }; balances: { onHandQuantity: string }[] } };
+type Variant = { id: string; sku: string; active: boolean; insertCode?: string | null; heelPolished?: boolean; displayName?: string | null; size: ProductSize; color: ProductColor; secondaryColor?: ProductColor | null; inventoryItem: { type: string; unitId: string; minimumStock: string; unit: { symbol: string }; balances: { onHandQuantity: string }[] } };
 type ProductImage = { id: string; secureUrl: string; fileName: string; mimeType: string; sizeBytes: number; sortOrder: number };
 type Product = ProductPrices & { id: string; code: string; matrixCode: string; name: string; description?: string; material?: ProductMaterial | null; sizeGroup: ProductSizeGroup; active: boolean; variants: Variant[]; images: ProductImage[]; plantTypes: PlantTypeOption[] };
 type EditProductForm = ProductPrices & { matrixCode: string; name: string; description?: string; material?: ProductMaterial | null; sizeGroup?: ProductSizeGroup; plantTypeIds?: string[]; active: boolean };
@@ -144,7 +144,7 @@ export function ProductsWorkspace({ permissions, canCreate, canManageImages, clo
         name: addingProduct.name,
         unitId: defaultStockItem?.unitId,
         minimumStock: defaultStockItem?.minimumStock,
-        combinations: addingProduct.variants.map(({ size, color, secondaryColor, insertCode }) => ({ sizeId: size.id, colorId: color.id, secondaryColorId: secondaryColor?.id, insertCode })),
+        combinations: addingProduct.variants.map(({ size, color, secondaryColor, insertCode, heelPolished }) => ({ sizeId: size.id, colorId: color.id, secondaryColorId: secondaryColor?.id, insertCode, heelPolished })),
       }}
     /> : null}
     <Modal className="compact-form-modal" title={`Editar ${editingProduct?.code ?? "producto"}`} open={Boolean(editingProduct)} onCancel={() => setEditingProduct(undefined)} onOk={() => editForm.submit()} okText="Guardar cambios" confirmLoading={updateProduct.isPending} width={720} destroyOnHidden>
