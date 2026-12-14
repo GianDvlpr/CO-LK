@@ -82,6 +82,15 @@ describe("import workbooks", () => {
     }
   });
 
+  it("formatea el precio unitario de Pedidos con cinco decimales", async () => {
+    const bytes = await createWorkbook("orders");
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(Buffer.from(bytes as ArrayBuffer) as unknown as Parameters<typeof workbook.xlsx.load>[0]);
+    const columnIndex = workbookSpecs.orders.sheets[0]!.columns.indexOf("precio_neto_unitario") + 1;
+
+    expect(workbook.getWorksheet("Pedidos")?.getColumn(columnIndex).numFmt).toBe("0.00000");
+  });
+
   it("genera fórmulas de insumos amigables con una fila por componente", async () => {
     const bytes = await createWorkbook("inventory-formulas", {
       FórmulasInsumos: [

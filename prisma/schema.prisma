@@ -1495,7 +1495,7 @@ model SaleLine {
   saleId           String         @map("sale_id") @db.Uuid
   productVariantId String         @map("product_variant_id") @db.Uuid
   quantity         Decimal        @db.Decimal(18, 6)
-  unitPrice        Decimal        @map("unit_price") @db.Decimal(18, 4)
+  unitPrice        Decimal        @map("unit_price") @db.Decimal(18, 5)
   sale             Sale           @relation(fields: [saleId], references: [id], onDelete: Cascade)
   productVariant   ProductVariant @relation(fields: [productVariantId], references: [id])
 
@@ -1580,7 +1580,7 @@ model SalesOrderLine {
   toeInsertItemId   String?          @map("toe_insert_item_id") @db.Uuid
   heelInsertItemId  String?          @map("heel_insert_item_id") @db.Uuid
   quantity          Decimal          @db.Decimal(18, 6)
-  unitPrice         Decimal          @default(0) @map("unit_price") @db.Decimal(18, 4)
+  unitPrice         Decimal          @default(0) @map("unit_price") @db.Decimal(18, 5)
   salesOrder        SalesOrder       @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
   productVariant    ProductVariant   @relation(fields: [productVariantId], references: [id])
   productionOrder   ProductionOrder? @relation(fields: [productionOrderId], references: [id])

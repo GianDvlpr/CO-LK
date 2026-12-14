@@ -22,6 +22,8 @@ La misma hoja también incluye un ejemplo concreto por cada campo (códigos, fec
 
 Los demás campos pueden quedar vacíos. Algunos reciben valores predeterminados: IGV configurable por empresa (18 % por defecto), tipo de cambio 1, stock mínimo 0, activo `SI`, modo de lote `NONE` y secuencias automáticas cuando corresponde. En Recetas, `tipo_resultado` admite `PRODUCCION` o `ALMACEN`; `resultado_codigo` contiene el código del producto final o del insumo elaborado. Se usa una fila por ingrediente. La merma real se registra al ejecutar la receta, no al definirla en Excel.
 
+En Pedidos, `precio_neto_unitario` admite y conserva 5 decimales. Los subtotales, el IGV y los totales se presentan con 2 decimales.
+
 En Compras ya no se solicita la tasa de IGV por línea: la importación usa el IGV configurado en Catálogos → Configuración general. Los archivos anteriores que todavía traen la columna `IGV (%)` siguen siendo válidos; esa columna se ignora.
 
 En Almacén, `proveedor_nombre` y `moneda` son opcionales. Si se informan, `proveedor_nombre` hace match contra un proveedor activo ignorando mayúsculas, tildes y espacios repetidos, y `moneda` acepta el código o nombre de una moneda registrada. El proveedor del ítem es solo una referencia predeterminada; cada compra define obligatoriamente su propio proveedor y moneda.
