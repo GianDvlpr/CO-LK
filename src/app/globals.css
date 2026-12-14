@@ -948,8 +948,13 @@ a {
   grid-column: 1 / -1;
 }
 
+.compact-form-modal {
+  top: 24px;
+  padding-bottom: 24px;
+}
+
 .compact-form-modal .ant-modal-body {
-  max-height: min(72vh, 760px);
+  max-height: calc(100vh - 172px);
   padding-inline-end: 4px;
   overflow-x: hidden;
   overflow-y: auto;

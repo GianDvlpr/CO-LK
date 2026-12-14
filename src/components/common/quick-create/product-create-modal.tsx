@@ -69,7 +69,7 @@ export function ProductCreateModal({ open, onCancel, onCreated, product, canCrea
   return <>
     <Modal className="compact-form-modal" title={product ? `Agregar variantes · ${product.name}` : "Nuevo producto"} open={open}
       onCancel={() => { setOptionType(undefined); form.resetFields(); onCancel(); }} onOk={() => form.submit()} okText={product ? "Agregar variantes" : "Crear producto"}
-      confirmLoading={save.isPending} width={900} destroyOnHidden>
+      confirmLoading={save.isPending} width={1080} destroyOnHidden>
       {options.error ? <Alert type="error" showIcon message={options.error.message} style={{ marginBottom: 16 }} /> : null}
       {options.isSuccess && (!sizes.length || !colors.length) ? <Alert type="warning" showIcon message="Registra al menos una talla y un color antes de generar variantes." style={{ marginBottom: 16 }} /> : null}
       <Form name={product ? "add-product-variants" : "create-product"} form={form} layout="vertical" onFinish={(values) => save.mutate(values)}
