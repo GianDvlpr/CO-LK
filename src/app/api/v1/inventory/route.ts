@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { componentMaterialSchema } from "@/modules/products/application/material-schema";
 import { prisma } from "@/lib/database/prisma";
 import { apiError, apiSuccess } from "@/lib/http/api-response";
 import { AuthError } from "@/modules/auth/application/auth-errors";
@@ -13,7 +14,7 @@ const createSchema = z.object({
   name: z.string().trim().min(1).max(150),
   abbreviation: z.string().trim().max(30).optional().or(z.literal("")),
   type: z.enum(["RAW_MATERIAL", "COMPONENT", "INTERMEDIATE", "WASTE", "FINISHED_PRODUCT"]),
-  componentMaterial: z.enum(["PVC", "TR", "PU", "EVA"]).nullable().optional(),
+  componentMaterial: componentMaterialSchema.nullable().optional(),
   unitId: z.uuid(),
   supplierId: z.uuid().nullable().optional(),
   currencyId: z.uuid().nullable().optional(),

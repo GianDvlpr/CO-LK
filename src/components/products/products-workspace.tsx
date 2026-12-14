@@ -2,7 +2,7 @@
 
 import { TableAction } from "@/components/common/table-action";
 import { apiJson as api } from "@/components/common/quick-create/api";
-import { productMaterialOptions, type ProductMaterial } from "@/modules/products/domain/product-material";
+import { materialLabel, normalizeMaterialCode, productMaterialOptions, type ProductMaterial } from "@/modules/products/domain/product-material";
 import { DeleteOutlined, EditOutlined, PictureOutlined, PlusOutlined, PoweroffOutlined, ReloadOutlined, UploadOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Avatar, Button, Card, Checkbox, Empty, Form, Image, Input, Modal, Popconfirm, Select, Space, Tag, Tooltip, Typography, Upload } from "antd";
@@ -23,9 +23,9 @@ import type { PlantTypeOption } from "@/modules/products/domain/plant-types";
 import { sizeGroupLabel, sizeGroupOptions, type ProductSizeGroup } from "@/modules/products/domain/size-groups";
 import { productSizeGroups } from "@/modules/products/domain/variant-combinations";
 
-type Variant = { id: string; sku: string; active: boolean; insertCode?: string | null; heelPolished?: boolean; displayName?: string | null; size: ProductSize; color: ProductColor; secondaryColor?: ProductColor | null; inventoryItem: { type: string; unitId: string; minimumStock: string; unit: { symbol: string }; balances: { onHandQuantity: string }[] } };
+type Variant = { id: string; sku: string; active: boolean; insertCode?: string | null; heelPolished?: boolean; presentationCode?: string | null; displayName?: string | null; size: ProductSize; color: ProductColor; secondaryColor?: ProductColor | null; inventoryItem: { type: string; unitId: string; minimumStock: string; unit: { symbol: string }; balances: { onHandQuantity: string }[] } };
 type ProductImage = { id: string; secureUrl: string; fileName: string; mimeType: string; sizeBytes: number; sortOrder: number };
-type Product = ProductPrices & { id: string; code: string; matrixCode: string; name: string; description?: string; material?: ProductMaterial | null; sizeGroup: ProductSizeGroup; active: boolean; variants: Variant[]; images: ProductImage[]; plantTypes: PlantTypeOption[] };
+type Product = ProductPrices & { id: string; code: string; matrixCode: string; name: string; description?: string; material?: ProductMaterial | "PVC" | null; sizeGroup: ProductSizeGroup; active: boolean; variants: Variant[]; images: ProductImage[]; plantTypes: PlantTypeOption[] };
 type EditProductForm = ProductPrices & { matrixCode: string; name: string; description?: string; material?: ProductMaterial | null; sizeGroup?: ProductSizeGroup; plantTypeIds?: string[]; active: boolean };
 type DeleteResult = { id: string; outcome: "DELETED" };
 
@@ -67,7 +67,7 @@ export function ProductsWorkspace({ permissions, canCreate, canManageImages, clo
     setEditingProduct(row);
     editForm.setFieldsValue({
       wholesalePrice: row.wholesalePrice, semiWholesalePrice: row.semiWholesalePrice, retailPrice: row.retailPrice,
-      matrixCode: row.matrixCode, name: row.name, description: row.description, material: row.material,
+      matrixCode: row.matrixCode, name: row.name, description: row.description, material: row.material ? normalizeMaterialCode(row.material) : row.material,
       plantTypeIds: row.plantTypes?.map(({ id }) => id) ?? [],
       sizeGroup: groups.length === 1 ? groups[0] : undefined, active: row.active,
     });
@@ -104,7 +104,7 @@ export function ProductsWorkspace({ permissions, canCreate, canManageImages, clo
         {row.plantTypes.map(({ id, name }) => <Tag key={id}>{name}</Tag>)}
       </Space></div> : null}
     </> },
-    { title: "Material", dataIndex: "material", width: 110, render: (value) => value ? <Tag color="cyan">{value}</Tag> : "—" },
+    { title: "Material", dataIndex: "material", width: 110, render: (value) => value ? <Tag color="cyan">{materialLabel(value)}</Tag> : "—" },
     { title: "Grupos de tallas", width: 140, render: (_, row) => <Space size={[0, 4]} wrap>
       {productSizeGroups(row.variants.map(({ size }) => size), row.sizeGroup).map((group) =>
         <Tag key={group} color={group === "STANDARD" ? "orange" : "blue"}>{group === "STANDARD" ? "Estándar" : sizeGroupLabel(group)}</Tag>)}
@@ -144,7 +144,7 @@ export function ProductsWorkspace({ permissions, canCreate, canManageImages, clo
         name: addingProduct.name,
         unitId: defaultStockItem?.unitId,
         minimumStock: defaultStockItem?.minimumStock,
-        combinations: addingProduct.variants.map(({ size, color, secondaryColor, insertCode, heelPolished }) => ({ sizeId: size.id, colorId: color.id, secondaryColorId: secondaryColor?.id, insertCode, heelPolished })),
+        combinations: addingProduct.variants.map(({ size, color, secondaryColor, insertCode, heelPolished, presentationCode }) => ({ sizeId: size.id, colorId: color.id, secondaryColorId: secondaryColor?.id, insertCode, heelPolished, presentationCode })),
       }}
     /> : null}
     <Modal className="compact-form-modal" title={`Editar ${editingProduct?.code ?? "producto"}`} open={Boolean(editingProduct)} onCancel={() => setEditingProduct(undefined)} onOk={() => editForm.submit()} okText="Guardar cambios" confirmLoading={updateProduct.isPending} width={720} destroyOnHidden>

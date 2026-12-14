@@ -5,7 +5,7 @@ import { Button, Card, Form, Input, InputNumber, Select, Space, Typography } fro
 import { TableAction } from "@/components/common/table-action";
 import { sizeGroupOptions, type ProductSizeGroup } from "@/modules/products/domain/size-groups";
 import type { PlantTypeOption } from "@/modules/products/domain/plant-types";
-import { normalizeProductInsertCode, productInsertCodePattern } from "@/modules/products/domain/product-sku";
+import { normalizeVariantCode, productVariantCodePattern } from "@/modules/products/domain/product-sku";
 import { buildVariantCombinations, sizesInRange, variantCombinationKey, type SizeRange, type VariantCombination } from "@/modules/products/domain/variant-combinations";
 
 export type ProductSize = { id: string; code: string; name: string; group: ProductSizeGroup; numericValue?: number | null; _count?: { variants: number } };
@@ -100,7 +100,7 @@ export function ProductVariantFields({ sizes, colors, existing = [] }: {
               <Select aria-label="Color C2 opcional" allowClear showSearch optionFilterProp="label" options={colorOptions.map((option) => ({ ...option, disabled: range?.colorIds?.includes(option.value) }))} />
             </Form.Item>
             <Form.Item name={[field.name, "insertCode"]} label="Código de inserto opcional"
-              normalize={normalizeProductInsertCode} rules={[{ pattern: productInsertCodePattern, message: "Usa hasta 16 letras o números." }]}>
+              normalize={normalizeVariantCode} rules={[{ pattern: productVariantCodePattern, message: "Usa hasta 16 letras o números." }]}>
               <Input maxLength={16} />
             </Form.Item>
           </div>

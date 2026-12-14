@@ -1,15 +1,17 @@
 import { footwearSizeGroups, type FootwearSizeGroup, type ProductSizeGroup } from "./size-groups";
-import { normalizeProductInsertCode } from "./product-sku";
+import { normalizeVariantCode } from "./product-sku";
 
-export type VariantCombination = { sizeId: string; colorId: string; secondaryColorId?: string | null; insertCode?: string | null; heelPolished?: boolean; displayName?: string | null };
+export type VariantCombination = { sizeId: string; colorId: string; secondaryColorId?: string | null; insertCode?: string | null; heelPolished?: boolean; presentationCode?: string | null; displayName?: string | null };
 
 export type SizeRange = { group: FootwearSizeGroup; from: number; to: number };
 
 type CatalogSize = { id: string; group: ProductSizeGroup; numericValue?: number | null };
 
 export function variantCombinationKey(variant: VariantCombination) {
-  const parts = [variant.sizeId, variant.colorId, variant.secondaryColorId ?? "", normalizeProductInsertCode(variant.insertCode) ?? ""];
+  const parts = [variant.sizeId, variant.colorId, variant.secondaryColorId ?? "", normalizeVariantCode(variant.insertCode) ?? ""];
   if (variant.heelPolished) parts.push("PUL");
+  const presentationCode = normalizeVariantCode(variant.presentationCode);
+  if (presentationCode) parts.push("PRES", presentationCode);
   return parts.join(":");
 }
 
@@ -30,7 +32,7 @@ export function buildVariantCombinations(
       for (const colorId of selection.colorIds ?? []) {
         const variant = {
           sizeId: size.id, colorId, secondaryColorId: selection.secondaryColorId,
-          ...(selection.insertCode?.trim() ? { insertCode: normalizeProductInsertCode(selection.insertCode) } : {}),
+          ...(selection.insertCode?.trim() ? { insertCode: normalizeVariantCode(selection.insertCode) } : {}),
         };
         combinations.set(variantCombinationKey(variant), variant);
       }

@@ -28,7 +28,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       const product = await tx.product.findFirst({
         where: { id, companyId: user.companyId },
         include: { variants: { select: {
-          sizeId: true, colorId: true, secondaryColorId: true, insertCode: true, heelPolished: true, inventoryItem: { select: { type: true } },
+          sizeId: true, colorId: true, secondaryColorId: true, insertCode: true, heelPolished: true, presentationCode: true, inventoryItem: { select: { type: true } },
         } } },
       });
       if (!product) return { kind: "missing" } as const;

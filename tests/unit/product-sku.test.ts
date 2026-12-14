@@ -4,6 +4,14 @@ import { buildVariantCombinations, variantCombinationKey } from "@/modules/produ
 import { buildGroupedSizeCode, groupedSizeSortOrder, parseGroupedSizeCode, sizeGroupLabel, sizeGroupOptions } from "@/modules/products/domain/size-groups";
 
 describe("SKU de productos", () => {
+  it("distingue presentaciones con la misma matriz, talla y color", () => {
+    const base = { matrixCode: "A0830T", primaryColorCode: "NEG", sizeCode: "C38" };
+    expect(buildProductSku({ ...base, presentationCode: " cerdob " })).toBe("A0830T-NEG-C38-PRES-CERDOB");
+    expect(buildProductSku(base)).toBe("A0830T-NEG-C38");
+    expect(variantCombinationKey({ sizeId: "38", colorId: "neg", presentationCode: "CERDOB" }))
+      .not.toBe(variantCombinationKey({ sizeId: "38", colorId: "neg" }));
+  });
+
   it("genera SKU monocolor con matriz, color y talla", () => {
     expect(buildProductSku({ matrixCode: "I0034", primaryColorCode: "NEG", sizeCode: "D39" })).toBe("I0034-NEG-D39");
   });

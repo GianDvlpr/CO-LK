@@ -1,10 +1,26 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { apiJson } from "@/components/common/quick-create/api";
 import { productWriteError } from "@/modules/products/application/product-write-error";
+import { componentMaterialSchema, productMaterialSchema } from "@/modules/products/application/material-schema";
+import { componentMaterialOptions, productMaterialOptions } from "@/modules/products/domain/product-material";
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("errores al guardar productos", () => {
+  it("guarda el material legado PVC como Expanso en productos y componentes", () => {
+    expect(productMaterialSchema.parse("PVC")).toBe("EXP");
+    expect(componentMaterialSchema.parse("PVC")).toBe("EXP");
+    expect(productMaterialSchema.parse("EXP")).toBe("EXP");
+    expect(componentMaterialSchema.safeParse("RB").success).toBe(false);
+  });
+
+  it("ofrece Exp con el código EXP en ambos selectores de material", () => {
+    for (const options of [productMaterialOptions, componentMaterialOptions]) {
+      expect(options).toContainEqual({ label: "Exp", value: "EXP" });
+      expect(options.map(({ value }) => value)).not.toContain("PVC");
+    }
+  });
+
   it.each(["RB", "EXP"])("identifica el enum desactualizado al intentar guardar %s y devuelve JSON", async (material) => {
     const response = productWriteError(new Error(`invalid input value for enum "ComponentMaterial": "${material}"`), "create");
     expect(response.status).toBe(503);

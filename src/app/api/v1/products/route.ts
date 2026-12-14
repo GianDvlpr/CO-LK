@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { productPriceFields } from "@/modules/products/application/price-schema";
 import { productWriteError } from "@/modules/products/application/product-write-error";
-import { productMaterials } from "@/modules/products/domain/product-material";
+import { productMaterialSchema } from "@/modules/products/application/material-schema";
 import { z } from "zod";
 import { prisma } from "@/lib/database/prisma";
 import { apiError, apiSuccess } from "@/lib/http/api-response";
@@ -19,7 +19,7 @@ import { plantTypeIdsSchema, plantTypeReferences, plantTypeSelect } from "@/modu
 const createSchema = z.object({
   ...productPriceFields,
   matrixCode: z.string().trim().min(1).max(50), name: z.string().trim().min(1).max(150), description: z.string().trim().max(500).optional(),
-  material: z.enum(productMaterials).nullable().optional(),
+  material: productMaterialSchema.nullable().optional(),
   plantTypeIds: plantTypeIdsSchema,
   sizeGroup: z.enum(footwearSizeGroups).optional(),
   ...variantStockFields,

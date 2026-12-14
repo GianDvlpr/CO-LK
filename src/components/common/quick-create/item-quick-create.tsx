@@ -5,11 +5,12 @@ import { Alert, Form, Input, InputNumber, Modal, Segmented, Select } from "antd"
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { apiJson } from "./api";
+import { componentMaterials, componentMaterialOptions } from "@/modules/products/domain/product-material";
 import { QUANTITY_PRECISION } from "@/lib/format/number";
 
 export type QuickItemType = "RAW_MATERIAL" | "COMPONENT" | "INTERMEDIATE" | "WASTE";
 export type QuickCreatedItem = { id: string; code: string; name: string };
-type ItemForm = { name: string; abbreviation?: string; type: QuickItemType; componentMaterial?: "PVC" | "TR" | "PU" | "EVA"; unitId: string; lotTrackingMode: "NONE" | "OPTIONAL" | "REQUIRED"; minimumStock: number; supplierId?: string; currencyId?: string; defaultWarehouseId?: string; referenceTaxRate?: number };
+type ItemForm = { name: string; abbreviation?: string; type: QuickItemType; componentMaterial?: typeof componentMaterials[number]; unitId: string; lotTrackingMode: "NONE" | "OPTIONAL" | "REQUIRED"; minimumStock: number; supplierId?: string; currencyId?: string; defaultWarehouseId?: string; referenceTaxRate?: number };
 type Options = {
   units: { id: string; code: string; name: string; symbol: string }[];
   warehouses: { id: string; code: string; name: string }[];
@@ -59,7 +60,7 @@ export function ItemQuickCreateModal({ open, defaultType, allowedTypes = ["RAW_M
         <Form.Item name="name" label="Nombre" rules={[{ required: true }]}><Input maxLength={150} /></Form.Item>
         <Form.Item name="abbreviation" label="Sigla (opcional)"><Input maxLength={30} /></Form.Item>
         {allowedTypes.length > 1 ? <Form.Item name="type" label="Tipo" rules={[{ required: true }]}><Select options={allowedTypes.map((value) => ({ value, label: typeLabels[value] }))} /></Form.Item> : <Form.Item name="type" hidden><Input /></Form.Item>}
-        {type === "COMPONENT" ? <Form.Item name="componentMaterial" label="Material" tooltip="Opcional"><Select allowClear placeholder="Sin especificar" options={["PVC", "TR", "PU", "EVA"].map((value) => ({ value, label: value }))} /></Form.Item> : null}
+        {type === "COMPONENT" ? <Form.Item name="componentMaterial" label="Material" tooltip="Opcional"><Select allowClear placeholder="Sin especificar" options={componentMaterialOptions} /></Form.Item> : null}
         <Form.Item name="unitId" label="Unidad" rules={[{ required: true }]}><Select showSearch optionFilterProp="label" options={options.data?.units.map((unit) => ({ value: unit.id, label: `${unit.code} · ${unit.name} (${unit.symbol})` }))} /></Form.Item>
         <Form.Item name="lotTrackingMode" label="Control por lote" rules={[{ required: true }]}><Select options={[{ value: "NONE", label: "No controla lote" }, { value: "OPTIONAL", label: "Lote opcional" }, { value: "REQUIRED", label: "Lote obligatorio" }]} /></Form.Item>
         <Form.Item name="minimumStock" label="Stock mínimo" rules={[{ required: true }]}><InputNumber min={0} precision={QUANTITY_PRECISION} style={{ width: "100%" }} /></Form.Item>

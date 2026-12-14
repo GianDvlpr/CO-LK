@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { productPriceFields } from "@/modules/products/application/price-schema";
 import { productWriteError } from "@/modules/products/application/product-write-error";
-import { productMaterials } from "@/modules/products/domain/product-material";
+import { productMaterialSchema } from "@/modules/products/application/material-schema";
 import { z } from "zod";
 import { destroyInventoryImage, destroyProductImage } from "@/lib/cloudinary/server";
 import { prisma } from "@/lib/database/prisma";
@@ -26,7 +26,7 @@ const schema = z.object({
   matrixCode: z.string().trim().min(1).max(50),
   name: z.string().trim().min(1).max(150),
   description: z.string().trim().max(500).optional(),
-  material: z.enum(productMaterials).nullable().optional(),
+  material: productMaterialSchema.nullable().optional(),
   plantTypeIds: plantTypeIdsSchema,
   sizeGroup: z.enum([...footwearSizeGroups, "STANDARD"]).optional(),
   active: z.boolean(),
@@ -71,7 +71,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       for (const variant of product.variants) {
         const effectiveSize = sizeGroupChanged ? targetSizeByNumber.get(variant.size.numericValue) : variant.size;
         if (!effectiveSize) throw new Error("PRODUCT_SIZE_GROUP_INCOMPLETE");
-        const sku = buildProductSku({ matrixCode, primaryColorCode: variant.color.code, secondaryColorCode: variant.secondaryColor?.code, sizeCode: effectiveSize.code, insertCode: variant.insertCode, heelPolished: variant.heelPolished });
+        const sku = buildProductSku({ matrixCode, primaryColorCode: variant.color.code, secondaryColorCode: variant.secondaryColor?.code, sizeCode: effectiveSize.code, insertCode: variant.insertCode, heelPolished: variant.heelPolished, presentationCode: variant.presentationCode });
         const colorLabel = productVariantColorLabel(variant.color.name, variant.secondaryColor?.name);
         if (variant.inventoryItem.type === "FINISHED_PRODUCT") {
           await tx.inventoryItem.update({ where: { id: variant.inventoryItemId }, data: { code: sku, name: variant.displayName ?? `${parsed.data.name} · ${effectiveSize.name} · ${colorLabel}`, componentMaterial: parsed.data.material ?? null, ...(activeChanged ? { active: parsed.data.active } : {}) } });

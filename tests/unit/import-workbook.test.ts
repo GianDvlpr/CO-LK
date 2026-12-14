@@ -17,8 +17,8 @@ describe("import workbooks", () => {
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(Buffer.from(bytes as ArrayBuffer) as unknown as Parameters<typeof workbook.xlsx.load>[0]);
     const sheet = workbook.getWorksheet("Productos")!;
-    expect(sheet.getCell(2, columns.indexOf("material") + 1).dataValidation.formulae).toEqual(['"PVC,TR,PU,EVA,RB,EXP"']);
-    sheet.spliceColumns(columns.indexOf("precio_mayorista") + 1, 7);
+    expect(sheet.getCell(2, columns.indexOf("material") + 1).dataValidation.formulae).toEqual(['"EXP,TR,PU,EVA,RB"']);
+    sheet.spliceColumns(columns.indexOf("precio_mayorista") + 1, 8);
     const legacy = await validateWorkbook("products", await workbook.xlsx.writeBuffer() as ArrayBuffer);
     expect(legacy.errors).toEqual([]);
     expect(legacy.totalRows).toBe(1);
@@ -143,7 +143,7 @@ describe("import workbooks", () => {
     expect(items?.getRow(1).values).toContain("Tipo de presentación");
     expect(items?.getRow(1).values).toContain("Contenido por presentación");
     expect(items?.getRow(1).values).toContain("Material del componente");
-    expect(items?.getCell("W2").dataValidation.formulae).toEqual(['"PVC,TR,PU,EVA"']);
+    expect(items?.getCell("W2").dataValidation.formulae).toEqual(['"EXP,TR,PU,EVA"']);
     expect(items?.getRow(1).values).not.toContain("Costo unitario (PEN)");
     expect(items?.getRow(1).values).not.toContain("Código anterior");
     expect(items?.getRow(1).values).not.toContain("accion");
@@ -174,7 +174,7 @@ describe("import workbooks", () => {
     await reordered.xlsx.load(Buffer.from(bytes as ArrayBuffer) as unknown as Parameters<typeof reordered.xlsx.load>[0]);
     const products = reordered.getWorksheet("Productos")!;
     expect(products.getRow(1).values).toContain("Material");
-    expect(products.getCell("P2").dataValidation.formulae).toEqual(['"PVC,TR,PU,EVA,RB,EXP"']);
+    expect(products.getCell("P2").dataValidation.formulae).toEqual(['"EXP,TR,PU,EVA,RB"']);
     for (const rowNumber of [1, 2]) {
       const first = products.getCell(rowNumber, 1).value;
       products.getCell(rowNumber, 1).value = products.getCell(rowNumber, 2).value;

@@ -2,12 +2,12 @@ import { Prisma } from "@prisma/client";
 import Decimal from "decimal.js";
 import { itemTypeChangeIssue } from "@/modules/inventory/domain/item-type-change";
 import { validPrice, type ProductPrices } from "@/modules/products/domain/customer-pricing";
-import { componentMaterials, isProductMaterial } from "@/modules/products/domain/product-material";
+import { componentMaterials, isProductMaterial, normalizeMaterialCode } from "@/modules/products/domain/product-material";
 import { calculateMovingAverage } from "@/modules/inventory/domain/calculate-moving-average";
 import { calculatePurchaseLine } from "@/modules/purchases/domain/calculate-purchase-line";
 import { nextBusinessCode } from "@/lib/database/business-code";
 import { isBlankNumericCell } from "@/modules/imports/domain/numeric-cell";
-import { buildProductSku, normalizeMatrixCode, normalizeProductInsertCode, productInsertCodePattern, productVariantColorLabel } from "@/modules/products/domain/product-sku";
+import { buildProductSku, normalizeMatrixCode, normalizeVariantCode, productVariantCodePattern, productVariantColorLabel } from "@/modules/products/domain/product-sku";
 import { parseGroupedSizeCode } from "@/modules/products/domain/size-groups";
 import { normalizePlantTypeName } from "@/modules/products/domain/plant-types";
 import { createsInventoryFormulaCycle } from "@/modules/inventory/domain/inventory-formula-cycle";
@@ -117,12 +117,12 @@ async function importInventory(tx: Prisma.TransactionClient, data: ImportData, c
     }
     const typeIssue = existing && itemTypeChangeIssue(existing.type, type);
     if (typeIssue) throw new ImportApplicationError(typeIssue.code, typeIssue.message, row.rowNumber, "tipo_item");
-    const componentMaterialText = text(row, "material_componente").toUpperCase();
+    const componentMaterialText = normalizeMaterialCode(text(row, "material_componente").toUpperCase());
     const allowedMaterials = type === "FINISHED_PRODUCT" ? isProductMaterial(componentMaterialText) : componentMaterials.some((material) => material === componentMaterialText);
     if (componentMaterialText && !allowedMaterials) throw new ImportApplicationError("INVALID_TYPE", "El material no es válido para este tipo de ítem.", row.rowNumber, "material_componente");
-    if (componentMaterialText && type === "FINISHED_PRODUCT" && componentMaterialText !== existing?.componentMaterial) throw new ImportApplicationError("INVALID_TYPE", "El material del producto terminado se modifica desde Productos.", row.rowNumber, "material_componente");
+    if (componentMaterialText && type === "FINISHED_PRODUCT" && componentMaterialText !== normalizeMaterialCode(existing?.componentMaterial ?? "")) throw new ImportApplicationError("INVALID_TYPE", "El material del producto terminado se modifica desde Productos.", row.rowNumber, "material_componente");
     if (componentMaterialText && type !== "COMPONENT" && type !== "FINISHED_PRODUCT") throw new ImportApplicationError("INVALID_TYPE", "material_componente solo aplica a ítems de tipo COMPONENTE.", row.rowNumber, "material_componente");
-    const componentMaterial = type === "COMPONENT" ? (componentMaterialText || existing?.componentMaterial || null) as "PVC" | "TR" | "PU" | "EVA" | null : null;
+    const componentMaterial = type === "COMPONENT" ? (componentMaterialText || normalizeMaterialCode(existing?.componentMaterial ?? "") || null) as typeof componentMaterials[number] | null : null;
     const modeLot = (text(row, "modo_lote") || "NONE").toUpperCase();
     if (!( ["NONE", "OPTIONAL", "REQUIRED"] as string[]).includes(modeLot)) throw new ImportApplicationError("INVALID_LOT_MODE", "modo_lote no es válido.", row.rowNumber, "modo_lote");
     const supplierName = text(row, "proveedor_nombre");
@@ -232,11 +232,11 @@ async function importProducts(tx: Prisma.TransactionClient, data: ImportData, co
       .map((item) => parseGroupedSizeCode(text(item, "talla")))
       .filter((item): item is NonNullable<typeof item> => item !== null);
     if (!existing && groupedSizes.length !== productRows.length) throw new ImportApplicationError("SIZE_GROUP_REQUIRED", "Los productos nuevos deben usar códigos de talla agrupados como B20, N22, J35, D39 o C40.", row.rowNumber, "talla");
-    const requestedMaterials = [...new Set(productRows.map((item) => text(item, "material").toUpperCase()).filter(Boolean))];
+    const requestedMaterials = [...new Set(productRows.map((item) => normalizeMaterialCode(text(item, "material").toUpperCase())).filter(Boolean))];
     const requestedMaterial = requestedMaterials.at(0);
-    if (requestedMaterial !== undefined && !isProductMaterial(requestedMaterial)) throw new ImportApplicationError("INVALID_TYPE", "El material debe ser PVC, TR, PU, EVA, RB o EXP (expanso).", row.rowNumber, "material");
+    if (requestedMaterial !== undefined && !isProductMaterial(requestedMaterial)) throw new ImportApplicationError("INVALID_TYPE", "El material debe ser EXP (Expanso), TR, PU, EVA o RB.", row.rowNumber, "material");
     if (requestedMaterials.length > 1) throw new ImportApplicationError("MATERIAL_CONFLICT", "Todas las variantes del producto deben usar el mismo material.", row.rowNumber, "material");
-    const material = requestedMaterial ?? existing?.material ?? null;
+    const material = requestedMaterial ?? (existing?.material ? normalizeMaterialCode(existing.material) : null);
     let typeNames: string[] | undefined;
     for (const detail of productRows) {
       const cell = text(detail, "tipos_planta");
@@ -294,8 +294,8 @@ async function importProducts(tx: Prisma.TransactionClient, data: ImportData, co
       ]);
       if (!size || !color || !unit || (text(variantRow, "color_secundario") && !secondaryColor)) throw new ImportApplicationError("INVALID_REFERENCE", "Talla, color o unidad inexistente.", variantRow.rowNumber);
       if (secondaryColor?.id === color.id) throw new ImportApplicationError("INVALID_COLOR_PAIR", "C1 y C2 deben ser colores diferentes.", variantRow.rowNumber, "color_secundario");
-      const requestedInsert = normalizeProductInsertCode(text(variantRow, "inserto_variante"));
-      if (requestedInsert && !productInsertCodePattern.test(requestedInsert)) throw new ImportApplicationError("INVALID_INSERT_CODE", "El código de inserto admite hasta 16 letras o números.", variantRow.rowNumber, "inserto_variante");
+      const requestedInsert = normalizeVariantCode(text(variantRow, "inserto_variante"));
+      if (requestedInsert && !productVariantCodePattern.test(requestedInsert)) throw new ImportApplicationError("INVALID_INSERT_CODE", "El código de inserto admite hasta 16 letras o números.", variantRow.rowNumber, "inserto_variante");
       const requestedName = text(variantRow, "nombre_variante");
       if (requestedName.length > 255) throw new ImportApplicationError("INVALID_VARIANT_NAME", "El nombre de la variante admite hasta 255 caracteres.", variantRow.rowNumber, "nombre_variante");
       const skuFields = { matrixCode, primaryColorCode: color.code, secondaryColorCode: secondaryColor?.code, sizeCode: size.code };
@@ -303,17 +303,20 @@ async function importProducts(tx: Prisma.TransactionClient, data: ImportData, co
       const suppliedVariant = suppliedSku ? await tx.productVariant.findUnique({ where: { sku: suppliedSku }, include: { inventoryItem: true } }) : null;
       const insertCode = requestedInsert ?? suppliedVariant?.insertCode ?? null;
       const heelPolished = boolean(variantRow, "pulido_talon", suppliedVariant?.heelPolished ?? false);
-      const sku = buildProductSku({ ...skuFields, insertCode, heelPolished });
+      const requestedPresentation = normalizeVariantCode(text(variantRow, "presentacion_variante"));
+      if (requestedPresentation && !productVariantCodePattern.test(requestedPresentation)) throw new ImportApplicationError("INVALID_PRESENTATION_CODE", "El código de presentación admite hasta 16 letras o números.", variantRow.rowNumber, "presentacion_variante");
+      const presentationCode = requestedPresentation ?? suppliedVariant?.presentationCode ?? null;
+      const sku = buildProductSku({ ...skuFields, insertCode, heelPolished, presentationCode });
       const existingVariant = suppliedVariant ?? await tx.productVariant.findUnique({ where: { sku }, include: { inventoryItem: true } });
-      if (!existingVariant && !insertCode && !heelPolished && suppliedSku && await tx.productVariant.count({
-        where: { productId: product.id, sizeId: size.id, colorId: color.id, secondaryColorId: secondaryColor?.id ?? null, OR: [{ insertCode: { not: null } }, { heelPolished: true }] },
-      })) throw new ImportApplicationError("SKU_CONFLICT", "La variante tiene opciones de inserto o pulido. Usa el SKU actual o completa esos campos.", variantRow.rowNumber, "sku");
+      if (!existingVariant && !insertCode && !heelPolished && !presentationCode && suppliedSku && await tx.productVariant.count({
+        where: { productId: product.id, sizeId: size.id, colorId: color.id, secondaryColorId: secondaryColor?.id ?? null, OR: [{ insertCode: { not: null } }, { heelPolished: true }, { presentationCode: { not: null } }] },
+      })) throw new ImportApplicationError("SKU_CONFLICT", "La variante tiene opciones de inserto, pulido o presentación. Usa el SKU actual o completa esos campos.", variantRow.rowNumber, "sku");
       if (mode === "ONLY_NEW" && existingVariant) { skipped(result); continue; }
       const active = boolean(variantRow, "variante_activa");
       const minimumStock = number(variantRow, "stock_minimo", 0).toString();
       const displayName = requestedName || existingVariant?.displayName || null;
       const itemName = displayName ?? `${product.name} · ${size.name} · ${productVariantColorLabel(color.name, secondaryColor?.name)}`;
-      const variantData = { sizeId: size.id, colorId: color.id, secondaryColorId: secondaryColor?.id ?? null, insertCode, heelPolished, displayName, sku, active };
+      const variantData = { sizeId: size.id, colorId: color.id, secondaryColorId: secondaryColor?.id ?? null, insertCode, heelPolished, presentationCode, displayName, sku, active };
       if (existingVariant) {
         if (existingVariant.inventoryItem.companyId !== companyId) throw new ImportApplicationError("FORBIDDEN", "El SKU pertenece a otra empresa.", variantRow.rowNumber);
         if (existingVariant.productId !== product.id) throw new ImportApplicationError("SKU_CONFLICT", "El SKU pertenece a otro producto.", variantRow.rowNumber, "sku");

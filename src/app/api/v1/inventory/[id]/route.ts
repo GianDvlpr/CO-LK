@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { componentMaterialSchema } from "@/modules/products/application/material-schema";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/database/prisma";
 import { apiError, apiSuccess } from "@/lib/http/api-response";
@@ -10,7 +11,7 @@ import { normalizeDefaultPresentation, type DefaultPresentationValues } from "@/
 import { itemTypeChangeIssue } from "@/modules/inventory/domain/item-type-change";
 import { destroyInventoryImage } from "@/lib/cloudinary/server";
 
-const schema = z.object({ type: z.enum(["RAW_MATERIAL", "COMPONENT", "INTERMEDIATE", "WASTE", "FINISHED_PRODUCT"]), componentMaterial: z.enum(["PVC", "TR", "PU", "EVA"]).nullable().optional(), name: z.string().trim().min(1).max(150), abbreviation: z.string().trim().max(30).optional().or(z.literal("")), unitId: z.uuid(), supplierId: z.uuid().nullable().optional(), currencyId: z.uuid().nullable().optional(), minimumStock: z.union([z.string(), z.number()]), lotTrackingMode: z.enum(["NONE", "OPTIONAL", "REQUIRED"]), active: z.boolean().default(true), supplierProductCode: z.string().trim().max(100).nullable().optional(), referenceNetPrice: z.union([z.string(), z.number()]).nullable().optional(), referenceTaxRate: z.union([z.string(), z.number()]).nullable().optional(), defaultPresentationType: z.string().trim().max(50).nullable().optional(), defaultPresentationContent: z.union([z.string(), z.number()]).nullable().optional(), defaultWarehouseId: z.uuid().nullable().optional() });
+const schema = z.object({ type: z.enum(["RAW_MATERIAL", "COMPONENT", "INTERMEDIATE", "WASTE", "FINISHED_PRODUCT"]), componentMaterial: componentMaterialSchema.nullable().optional(), name: z.string().trim().min(1).max(150), abbreviation: z.string().trim().max(30).optional().or(z.literal("")), unitId: z.uuid(), supplierId: z.uuid().nullable().optional(), currencyId: z.uuid().nullable().optional(), minimumStock: z.union([z.string(), z.number()]), lotTrackingMode: z.enum(["NONE", "OPTIONAL", "REQUIRED"]), active: z.boolean().default(true), supplierProductCode: z.string().trim().max(100).nullable().optional(), referenceNetPrice: z.union([z.string(), z.number()]).nullable().optional(), referenceTaxRate: z.union([z.string(), z.number()]).nullable().optional(), defaultPresentationType: z.string().trim().max(50).nullable().optional(), defaultPresentationContent: z.union([z.string(), z.number()]).nullable().optional(), defaultWarehouseId: z.uuid().nullable().optional() });
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
     requireSameOrigin(request); const user = await requirePermission("inventory.create_item"); const parsed = schema.safeParse(await request.json().catch(() => null));

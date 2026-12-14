@@ -16,7 +16,7 @@ Actualizado el 12/12/2026.
 - Temas persistentes por usuario con modo claro/oscuro y paletas verde, morado, rosado o violeta; la selección adapta navegación, superficies, controles y gráficos, y se conserva entre dispositivos.
 - Plantillas Excel de Compras, Almacén, Recetas, Pedidos y Productos.
 - Proyecto Neon vinculado a la rama `production`, variables locales descargadas y MCP configurado.
-- El 12/12/2026 se verificó que Neon `production` quedó al día hasta `20261212170000_product_variant_heel_polish`. El catálogo inicial de 17 tipos de planta quedó registrado en ambas empresas.
+- El 12/12/2026 se verificó que Neon `production` quedó al día hasta `20261214120000_product_variant_presentation`. El catálogo inicial de 17 tipos de planta quedó registrado en ambas empresas.
 - Clientes Pusher de navegador y servidor; clave pública y cluster configurados.
 - Esquema Prisma inicial validado con compras, inventario/kardex, productos, recetas, producción, pedidos, usuarios, RBAC, importaciones, auditoría, notificaciones y outbox.
 - Migración SQL inicial generada por el motor de Prisma.
@@ -37,7 +37,7 @@ Actualizado el 12/12/2026.
 - Acciones de creación ubicadas en el encabezado de sus respectivas tablas para mantener el contexto visual del módulo.
 - Pantalla operativa de Compras conectada a API: listado, alta multilínea, presentaciones, lotes, cálculo de IGV/total y aprobación.
 - Endpoint protegido de opciones de Compras para proveedores, almacenes, monedas, materias primas y componentes.
-- Módulo operativo de Almacén: listado valorizado, disponibilidad, stock mínimo, alta de materias primas/componentes/mermas, material base opcional `PVC`/`TR`/`PU`/`EVA` para componentes, proveedor y moneda de referencia opcionales, y configuración de lotes. Cada compra conserva proveedor y moneda obligatorios en su encabezado.
+- Módulo operativo de Almacén: listado valorizado, disponibilidad, stock mínimo, alta de materias primas/componentes/mermas, material base opcional `EXP`/`TR`/`PU`/`EVA` para componentes, proveedor y moneda de referencia opcionales, y configuración de lotes. Cada compra conserva proveedor y moneda obligatorios en su encabezado.
 - La tabla de Almacén combina búsqueda libre con filtros por tipo de ítem, proveedor, sector y unidad; permite limpiar todos los criterios y conserva un diseño adaptable a móvil.
 - Mapa visual de almacenes con React Flow: sectores posicionables libremente, zoom, desplazamiento y minimapa; los almacenes se pueden desactivar solo si no tienen stock y eliminar solo si no tienen movimientos ni documentos.
 - Códigos de negocio autogenerados, inmutables y seguros ante concurrencia para Compras, Almacén (`MP`/`COMP`/`IE`/`MER`/`PT`), Recetas, Producción, Maquinaria, Pedidos, Pick & Pack, Proveedores y Clientes; los correlativos anuales se reinician por empresa y año, y los continuos no reutilizan números.
@@ -46,7 +46,7 @@ Actualizado el 12/12/2026.
 - Kardex valorizado con filtros por ítem y almacén, lote, cantidades, costos, valor y saldo posterior a cada movimiento.
 - Ítems de Almacén con código de producto del proveedor y costo de referencia opcional (precio neto, IGV y costo total calculado), administrables desde el modal y desde Excel sin afectar la valorización.
 - El tipo de un ítem puede corregirse en la edición entre materia prima, componente, insumo elaborado y merma; los productos terminados quedan bloqueados porque se gestionan desde Productos.
-- Los productos terminados admiten material base opcional `PVC`, `TR`, `PU`, `EVA`, caucho `RB` o expanso `EXP`. El valor se sincroniza con todas sus variantes de inventario y con Excel. El código `EXP` requiere la migración `20261212160000_finished_product_expanso`.
+- Los productos terminados admiten material base opcional `TR`, `PU`, `EVA`, caucho `RB` o Expanso `EXP`. El valor se sincroniza con todas sus variantes de inventario y con Excel. El código `EXP` requiere la migración `20261212160000_finished_product_expanso`.
 - Los ítems de Almacén pueden eliminarse solo si nunca tuvieron stock, movimientos ni referencias; en caso contrario se desactivan.
 - El saldo inicial admite referencia opcional y la genera automáticamente como SALDO-AAAA-######.
 - El IGV de una línea de compra y del costo de referencia del ítem se elige como Con IGV (tasa de la empresa) o Sin IGV (0 %), también al crear el ítem al vuelo desde otros módulos.

@@ -89,11 +89,11 @@ Tipos de ítem:
 
 - `RAW_MATERIAL`: insumo comprado o consumido.
 - `COMPONENT`: pieza comprada que se incorpora al producto según el pedido, por ejemplo cerco, vira o inserto. No forma parte de la formulación.
-- Un componente puede registrar opcionalmente su material base: `PVC`, `TR`, `PU` o `EVA`. Es un dato descriptivo; no consume ni relaciona automáticamente una materia prima.
+- Un componente puede registrar opcionalmente su material base: `EXP`, `TR`, `PU` o `EVA`. El código legado `PVC` se guarda como `EXP`. Es un dato descriptivo; no consume ni relaciona automáticamente una materia prima.
 - `INTERMEDIATE`: insumo elaborado internamente.
 - `WASTE`: merma o sobrante físico recuperable, medible, almacenado y potencialmente reutilizable.
 - `FINISHED_PRODUCT`: existencia creada desde una variante de Productos.
-- Un producto terminado puede registrar opcionalmente un material base (`PVC`, `TR`, `PU`, `EVA`, caucho `RB` o expanso `EXP`). El material pertenece al producto y se replica en todas sus variantes de inventario.
+- Un producto terminado puede registrar opcionalmente un material base (`TR`, `PU`, `EVA`, caucho `RB` o Expanso `EXP`). El material pertenece al producto y se replica en todas sus variantes de inventario.
 
 Referencias de abastecimiento:
 
@@ -157,7 +157,7 @@ El kardex es inmutable. Correcciones contables deben realizarse mediante movimie
 - Para un producto de un solo grupo, Editar permite reclasificar sus tallas numéricas si todas existen en el grupo de destino. La reclasificación conserva el número, cambia la referencia de talla y regenera SKU e ítem terminado dentro de una transacción.
 - Cliente, marca, cerco, vira e ítems de inserto de punta y talón se seleccionan en el pedido.
 - Máximo dos colores. C2 indica una suela bicolor, no una cantidad adicional de pares.
-- SKU: `MATRIZ-C1[-C2]-TALLA[-INS-INSERTO][-PUL]`, por ejemplo `I0034-NEG-D39` o `A1056T-TOF-C39-INS-MAR`. El inserto opcional pertenece a la variante y distingue combinaciones de la misma talla y colores. El sufijo `-PUL` distingue variantes con pulido de talón. El acabado se detalla en la descripción del producto. El nombre propio de la variante, si existe, se muestra en Productos y se conserva al editar el modelo.
+- SKU: `MATRIZ-C1[-C2]-TALLA[-INS-INSERTO][-PUL][-PRES-PRESENTACIÓN]`, por ejemplo `I0034-NEG-D39` o `A1056T-TOF-C39-INS-MAR`. El inserto opcional pertenece a la variante y distingue combinaciones de la misma talla y colores. Las presentaciones comerciales de una matriz pueden tener SKU independientes con el sufijo `-PRES-` y su código. El sufijo `-PUL` distingue variantes con pulido de talón. El acabado se detalla en la descripción del producto. El nombre propio de la variante, si existe, se muestra en Productos y se conserva al editar el modelo.
 - Los productos terminados se crean desde Productos, no manualmente desde Almacén.
 - Un ítem `INTERMEDIATE` que también se vende puede publicarse como producto. La variante comercial debe apuntar al mismo `InventoryItem`: no se cambia su tipo, unidad ni código de almacén y no se duplica el stock.
 - Un producto o una variante solo se elimina físicamente cuando nunca tuvo recetas, stock, movimientos, pedidos, cotizaciones, ventas, producción ni otras referencias. Si ya tiene historial, debe inactivarse para conservar la trazabilidad.

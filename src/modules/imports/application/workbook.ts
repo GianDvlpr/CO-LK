@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import { isBlankNumericCell, isNumericCell } from "../domain/numeric-cell";
-import { productMaterials } from "@/modules/products/domain/product-material";
+import { componentMaterials, productMaterials } from "@/modules/products/domain/product-material";
 
 export const importModules = ["purchases", "inventory", "inventory-formulas", "recipes", "products", "orders"] as const;
 export type ImportModule = (typeof importModules)[number];
@@ -57,7 +57,7 @@ export const workbookSpecs: Record<ImportModule, ModuleSpec> = {
   products: {
     label: "Productos", permission: "products.read", file: "productos",
     sheets: [
-      { name: "Productos", columns: ["referencia_carga", "producto_codigo", "codigo_matriz", "nombre", "categoria", "descripcion", "producto_activo", "sku", "talla", "color", "color_secundario", "unidad", "stock_minimo", "precio_venta", "variante_activa", "material", "precio_mayorista", "precio_semimayorista", "precio_minorista", "tipos_planta", "inserto_variante", "nombre_variante", "pulido_talon"], required: ["referencia_carga", "codigo_matriz", "nombre", "talla", "color", "unidad"], uniqueBy: [["sku"], ["codigo_matriz", "talla", "color", "color_secundario", "inserto_variante", "pulido_talon"]], optionalHeaders: ["material", "precio_mayorista", "precio_semimayorista", "precio_minorista", "tipos_planta", "inserto_variante", "nombre_variante", "pulido_talon"], numeric: ["stock_minimo", "precio_mayorista", "precio_semimayorista", "precio_minorista"] },
+      { name: "Productos", columns: ["referencia_carga", "producto_codigo", "codigo_matriz", "nombre", "categoria", "descripcion", "producto_activo", "sku", "talla", "color", "color_secundario", "unidad", "stock_minimo", "precio_venta", "variante_activa", "material", "precio_mayorista", "precio_semimayorista", "precio_minorista", "tipos_planta", "inserto_variante", "nombre_variante", "pulido_talon", "presentacion_variante"], required: ["referencia_carga", "codigo_matriz", "nombre", "talla", "color", "unidad"], uniqueBy: [["sku"], ["codigo_matriz", "talla", "color", "color_secundario", "inserto_variante", "pulido_talon", "presentacion_variante"]], optionalHeaders: ["material", "precio_mayorista", "precio_semimayorista", "precio_minorista", "tipos_planta", "inserto_variante", "nombre_variante", "pulido_talon", "presentacion_variante"], numeric: ["stock_minimo", "precio_mayorista", "precio_semimayorista", "precio_minorista"] },
     ],
   },
   orders: {
@@ -83,14 +83,14 @@ function exampleValue(column: string): string | number {
     cantidad_presentaciones: 25, tipo_presentacion: "SACO", contenido_por_presentacion: 20, unidad_contenido: "KG",
     cantidad_base: 500, precio_neto_unidad_base: 4.5, tasa_igv: 18, precio_unitario_con_igv: 5.31,
     subtotal_neto: 2250, igv: 405, total_linea: 2655, codigo: "(se genera)", sigla: "PVC", nombre: "PVC", proveedor_nombre: "Polímeros Andinos SAC",
-    tipo_item: "MATERIA_PRIMA", material_componente: "PVC", unidad_base: "KG", modo_lote: "OPTIONAL", almacen_codigo: "PRINCIPAL",
+    tipo_item: "MATERIA_PRIMA", material_componente: "EXP", unidad_base: "KG", modo_lote: "OPTIONAL", almacen_codigo: "PRINCIPAL",
     stock_minimo: 10, activo: "SI", producto_activo: "SI", variante_activa: "SI", stock_inicial: 100, fecha_inicial: "2026-10-13", item_codigo: "MP-000001", lote: "LOTE-2026-01", fecha: "2026-10-13",
     cantidad: 100, costo_unitario_pen: 4.5, receta_codigo: "(se genera)", tipo_resultado: "ALMACEN", resultado_codigo: "IE-000001", producto_codigo: "(se genera)",
     costo_manual: 25.5,
     codigo_producto_proveedor: "PVC-450S", precio_neto: 4.5, costo_total: 5.31,
     variante_sku: "ZAP-001-NEG-D40", version: 1, rendimiento: 1, unidad_salida: "PAR",
     unidad: "KG", categoria: "Calzado", tipos_planta: "CASUAL; URBANO", descripcion: "Suela urbana", codigo_matriz: "I0034", sku: "(se genera)",
-    talla: "D39", color: "NEG", color_secundario: "ROJ", material: "PVC", precio_venta: 120, precio_mayorista: 8, precio_semimayorista: 10, precio_minorista: 12, numero_pedido: "(se genera)", cliente_codigo: "CLI-000001", marca_cliente: "Paso Firme",
+    talla: "D39", color: "NEG", color_secundario: "ROJ", material: "EXP", precio_venta: 120, precio_mayorista: 8, precio_semimayorista: 10, precio_minorista: 12, numero_pedido: "(se genera)", cliente_codigo: "CLI-000001", marca_cliente: "Paso Firme",
     cerco_codigo: "COMP-000001", inserto_punta_codigo: "COMP-000003", inserto_talon_codigo: "COMP-000002",
     fecha_requerida: "2026-10-20", precio_neto_unitario: 100,
     formula_codigo: "(se genera)", nombre_formula: "Compuesto PVC negro", insumo_resultante_codigo: "IE-000001", componente_codigo: "MP-000001", cantidad_componente: 80,
@@ -139,8 +139,8 @@ const columnDescriptions: Record<string, string> = {
   sigla: "Abreviatura usada para identificar rápidamente el material, por ejemplo PVC, TR, RB o EVA.",
   nombre: "Nombre descriptivo del ítem o producto.",
   tipo_item: "Clasificación: MATERIA_PRIMA para insumos transformados, COMPONENTE para piezas incorporadas al pedido, INSUMO_ELABORADO para mezclas internas, MERMA para sobrantes y PRODUCTO_TERMINADO para variantes de Productos.",
-  material_componente: "Material base opcional del componente (PVC, TR, PU o EVA). En productos terminados es informativo y se mantiene desde Productos.",
-  material: "Material base opcional del producto terminado. Usa PVC, TR, PU, EVA, RB o EXP (expanso).",
+  material_componente: "Material base opcional del componente (EXP, TR, PU o EVA). En productos terminados es informativo y se mantiene desde Productos.",
+  material: "Material base opcional del producto terminado. Usa EXP (Expanso), TR, PU, EVA o RB. Los archivos anteriores pueden usar PVC para Expanso.",
   formula_codigo: "Código oficial de la fórmula. Déjalo vacío para crearla; conserva el código del reporte para registrar una nueva versión.",
   nombre_formula: "Nombre reconocible de la mezcla o insumo elaborado.",
   insumo_resultante_codigo: "Código del ítem de tipo INSUMO_ELABORADO que se obtendrá al ejecutar la transformación.",
@@ -175,6 +175,7 @@ const columnDescriptions: Record<string, string> = {
   unidad_salida: "Unidad del rendimiento de la receta, por ejemplo PAR o UND.",
   unidad: "Unidad de medida de la cantidad del ingrediente o de la variante, según la hoja.",
   categoria: "Categoría comercial informativa de los archivos anteriores.",
+  presentacion_variante: "Código opcional para distinguir presentaciones de la misma talla y colores. Una celda vacía conserva el valor al actualizar por SKU.",
   pulido_talon: "Indica SI para acabado con pulido de talón o NO para una variante sin pulido. Una celda vacía conserva el valor al actualizar por SKU.",
   inserto_variante: "Código opcional de hasta 16 letras o números. Distingue variantes con la misma talla y colores.",
   nombre_variante: "Nombre opcional de la variante. Conserva el nombre existente si se deja vacío.",
@@ -292,6 +293,7 @@ const friendlyLabels: Record<string, string> = {
   tipos_planta: "Tipos de planta",
   inserto_variante: "Inserto de variante",
   pulido_talon: "Pulido de talón",
+  presentacion_variante: "Código de presentación",
   nombre_variante: "Nombre de variante",
   descripcion: "Descripción",
   sku: "SKU",
@@ -405,7 +407,7 @@ export async function createWorkbook(module: ImportModule, data: WorkbookData = 
       ["Listas registradas", "En Almacén, proveedor y moneda son opcionales. Si los informas, selecciona el proveedor por nombre, la moneda por código y el almacén por código."],
       ["Coincidencia de proveedor", "El proveedor predeterminado se busca por nombre ignorando mayúsculas, tildes y espacios repetidos. La compra puede registrarse posteriormente con cualquier proveedor."],
       ["Componentes", "Usa tipo COMPONENTE para cercos, viras e insertos que se incorporan al producto según el pedido; no forman parte de la formulación."],
-      ["Material del componente", "En los COMPONENTES puedes indicar opcionalmente PVC, TR, PU o EVA. Es un dato descriptivo y no descuenta materia prima."],
+      ["Material del componente", "En los COMPONENTES puedes indicar opcionalmente EXP, TR, PU o EVA. Es un dato descriptivo y no descuenta materia prima."],
       ["Insumos elaborados", "Usa tipo INSUMO_ELABORADO para resultados fabricados internamente; luego define A + B → C en la plantilla Fórmulas de insumos."],
       ["Costo de referencia", "El código de producto del proveedor, el precio neto y el IGV son datos de referencia del ítem. El IGV es un porcentaje y el costo total se recalcula como precio neto × (1 + IGV/100)."],
       ["Presentación habitual", "Tipo de presentación y Contenido por presentación son opcionales, pero deben completarse juntos. Permiten mostrar equivalencias como 3 bolsas completas + 20 KG remanentes; no alteran el stock base ni el kardex."],
@@ -530,9 +532,9 @@ export async function createWorkbook(module: ImportModule, data: WorkbookData = 
         const lastRow = Math.max(1001, sheet.rowCount + 100);
         for (let rowNumber = 2; rowNumber <= lastRow; rowNumber += 1) {
           sheet.getCell(rowNumber, index + 1).dataValidation = {
-            type: "list", allowBlank: true, formulae: ['"PVC,TR,PU,EVA"'], showInputMessage: true,
-            promptTitle: "Material del componente", prompt: "Opcional. Selecciona PVC, TR, PU o EVA solo para COMPONENTES.",
-            showErrorMessage: true, errorStyle: "stop", errorTitle: "Material no válido", error: "Selecciona PVC, TR, PU o EVA.",
+            type: "list", allowBlank: true, formulae: ['"' + componentMaterials.join(",") + '"'], showInputMessage: true,
+            promptTitle: "Material del componente", prompt: "Opcional. Selecciona EXP, TR, PU o EVA solo para COMPONENTES.",
+            showErrorMessage: true, errorStyle: "stop", errorTitle: "Material no válido", error: "Selecciona EXP, TR, PU o EVA.",
           };
         }
       }
@@ -541,8 +543,8 @@ export async function createWorkbook(module: ImportModule, data: WorkbookData = 
         for (let rowNumber = 2; rowNumber <= lastRow; rowNumber += 1) {
           sheet.getCell(rowNumber, index + 1).dataValidation = {
             type: "list", allowBlank: true, formulae: ['"' + productMaterials.join(",") + '"'], showInputMessage: true,
-            promptTitle: "Material", prompt: "Opcional. Selecciona PVC, TR, PU, EVA, RB o EXP (expanso).",
-            showErrorMessage: true, errorStyle: "stop", errorTitle: "Material no válido", error: "Selecciona PVC, TR, PU, EVA, RB o EXP.",
+            promptTitle: "Material", prompt: "Opcional. Selecciona EXP (Expanso), TR, PU, EVA o RB.",
+            showErrorMessage: true, errorStyle: "stop", errorTitle: "Material no válido", error: "Selecciona EXP, TR, PU, EVA o RB.",
           };
         }
       }
@@ -666,13 +668,15 @@ export async function validateWorkbook(module: ImportModule, bytes: ArrayBuffer)
       const signature = JSON.stringify(record);
       sheetSpec.uniqueBy.forEach((fields, uniqueIndex) => {
         const productCombination = sheetSpec.name === "Productos" && fields.includes("codigo_matriz");
-        if (fields.some((field) => !record[field] && !(productCombination && ["color_secundario", "inserto_variante", "pulido_talon"].includes(field)))) return;
+        if (fields.some((field) => !record[field] && !(productCombination && ["color_secundario", "inserto_variante", "pulido_talon", "presentacion_variante"].includes(field)))) return;
         const key = fields.map((field) => {
           if (field === "pulido_talon") {
             const sku = record.sku?.toUpperCase() ?? "";
-            const polishedSku = sku.endsWith("-PUL") && !sku.endsWith("-INS-PUL");
+            const baseSku = sku.replace(/-PRES-[A-Z0-9]+$/, "");
+            const polishedSku = baseSku.endsWith("-PUL") && !baseSku.endsWith("-INS-PUL");
             return polish === "SI" || polish === "SÍ" || (!polish && polishedSku) ? "SI" : "NO";
           }
+          if (field === "presentacion_variante" && !record[field]) return /-PRES-([A-Z0-9]+)$/.exec(record.sku?.toUpperCase() ?? "")?.[1] ?? "";
           return (record[field] ?? "").trim().toUpperCase();
         }).join("\u001F");
         const first = uniqueValues[uniqueIndex].get(key);
