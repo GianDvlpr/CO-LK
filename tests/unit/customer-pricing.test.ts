@@ -7,13 +7,13 @@ import { productPriceFields } from "@/modules/products/application/price-schema"
 import { suggestedPrice } from "@/modules/products/domain/customer-pricing";
 
 describe("tarifas por tipo de cliente", () => {
-  const product = { wholesalePrice: "10.05", semiWholesalePrice: "14.50", retailPrice: "20" };
+  const product = { wholesalePrice: "10.12345", semiWholesalePrice: "14.50", retailPrice: "20" };
 
   it("selecciona la tarifa del cliente y redondea en la moneda del documento", () => {
-    expect(suggestedPrice("WHOLESALE", product, 1)).toBe(10.05);
+    expect(suggestedPrice("WHOLESALE", product, 1)).toBe(10.12345);
     expect(suggestedPrice("SEMI_WHOLESALE", product, 1)).toBe(14.5);
     expect(suggestedPrice("RETAIL", product, 1)).toBe(20);
-    expect(suggestedPrice("WHOLESALE", product, "2")).toBe(5.03);
+    expect(suggestedPrice("WHOLESALE", product, "2")).toBe(5.06173);
   });
 
   it("distingue un precio cero de una tarifa o un tipo de cambio pendientes", () => {
@@ -34,7 +34,8 @@ describe("tarifas por tipo de cliente", () => {
     const schema = z.object(productPriceFields);
     expect(schema.parse({})).toEqual({});
     expect(schema.parse({ wholesalePrice: 0, retailPrice: null })).toEqual({ wholesalePrice: "0", retailPrice: null });
-    for (const value of ["-1", "10.001", "1000000000000", "texto"]) {
+    expect(schema.parse({ wholesalePrice: "10.12345" })).toEqual({ wholesalePrice: "10.12345" });
+    for (const value of ["-1", "10.123456", "1000000000000", "texto"]) {
       expect(schema.safeParse({ wholesalePrice: value }).success).toBe(false);
     }
     expect(catalogUpdateSchema.safeParse({ name: "Cliente", priceTier: "SEMI_WHOLESALE" }).success).toBe(true);

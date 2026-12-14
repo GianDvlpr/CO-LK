@@ -372,8 +372,8 @@ const integerColumns = new Set(["secuencia_recepcion", "linea_numero", "lote_lin
 const quantityColumns = new Set(["contenido_por_presentacion", "cantidad_base", "stock_minimo", "stock_inicial", "rendimiento", "cantidad", "cantidad_componente"]);
 const unitCostColumns = new Set(["tipo_cambio_pen", "costo_unitario_pen", "precio_neto_unidad_base", "precio_unitario_con_igv", "precio_neto", "costo_total"]);
 const percentageColumns = new Set(["tasa_igv"]);
-const commercialUnitPriceColumns = new Set(["precio_neto_unitario"]);
-const moneyColumns = new Set(["precio_mayorista", "precio_semimayorista", "precio_minorista", "subtotal_neto", "igv", "total_linea", "costo_manual", "precio_venta"]);
+const commercialUnitPriceColumns = new Set(["precio_neto_unitario", "precio_mayorista", "precio_semimayorista", "precio_minorista", "precio_venta"]);
+const moneyColumns = new Set(["subtotal_neto", "igv", "total_linea", "costo_manual"]);
 
 function excelNumberFormat(column: string) {
   if (integerColumns.has(column)) return "0";
@@ -401,7 +401,7 @@ export async function createWorkbook(module: ImportModule, data: WorkbookData = 
     ["Modo al importar", fileKind === "REPORT" ? "SOLO_NUEVOS: los registros existentes se omiten y nunca se actualizan." : "Un código vacío crea un registro; un código existente actualiza el registro correspondiente."],
     ["Uso", "No cambie los nombres de las hojas ni los encabezados. Complete una fila por registro y conserve los códigos tal como aparecen en el sistema."],
     ["Carga", "El sistema valida estructura y campos obligatorios antes de permitir la confirmación."],
-    ["Decimales", "Cantidades físicas: hasta 3 decimales. Importes: 2 decimales. El precio unitario de Pedidos: 5 decimales. Otros costos unitarios y tipos de cambio: hasta 3. Porcentajes: hasta 2. No agregues símbolos de moneda en las celdas numéricas."],
+    ["Decimales", "Cantidades físicas: hasta 3 decimales. Importes y totales: 2 decimales. Precios unitarios de venta: 5 decimales. Otros costos unitarios y tipos de cambio: hasta 3. Porcentajes: hasta 2. No agregues símbolos de moneda en las celdas numéricas."],
     ["Estructura", "Cada módulo utiliza una sola hoja de datos. Cuando un documento, producto o receta ocupa varias filas, repite sus datos principales y utiliza la misma Referencia temporal."],
     ["Códigos automáticos", "La Referencia temporal enlaza las hojas del archivo y no se guarda como código. Deja vacío el código principal al crear: el sistema lo generará. Los reportes sí incluyen el código para reconocer registros existentes."],
     ["Concepto: Referencia temporal", "Es una etiqueta temporal creada por ti para unir una fila principal con sus filas de detalle en el mismo archivo. Repite el mismo valor en la columna Referencia correspondiente de la hoja de detalle. No se guarda como código oficial."],

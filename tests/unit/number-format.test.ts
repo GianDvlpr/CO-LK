@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatMoney, formatPercentage, formatQuantity, formatRate, formatUnitCost } from "@/lib/format/number";
+import { formatMoney, formatPercentage, formatQuantity, formatRate, formatUnitCost, formatUnitPrice } from "@/lib/format/number";
 
 describe("formato numérico visible", () => {
   it("muestra cantidades con hasta tres decimales y sin ceros sobrantes", () => {
@@ -17,5 +17,10 @@ describe("formato numérico visible", () => {
     expect(formatMoney("25.5")).toBe("25.50");
     expect(formatPercentage("18.0000")).toBe("18");
     expect(formatPercentage("2.555")).toBe("2.56");
+  });
+
+  it("muestra cinco decimales en precios unitarios de venta", () => {
+    expect(formatUnitPrice("8.47458")).toBe("8.47458");
+    expect(formatUnitPrice("10")).toBe("10.00000");
   });
 });

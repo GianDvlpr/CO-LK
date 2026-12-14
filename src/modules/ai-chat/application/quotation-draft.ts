@@ -182,7 +182,7 @@ export async function prepareQuotationDraft(database: PrismaClient, companyId: s
       size: variant.size.name,
       colors: [variant.color.name, variant.secondaryColor?.name].filter(Boolean).join(" / "),
       quantity: quantity.toString(),
-      unitPrice: unitPrice.toFixed(2),
+      unitPrice: unitPrice.toFixed(5),
     });
   }
   if (issues.length) return invalid(issues);

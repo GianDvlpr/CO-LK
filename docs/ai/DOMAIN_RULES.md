@@ -13,7 +13,7 @@ Este documento resume el comportamiento que no debe cambiarse accidentalmente. A
 - Pusher comunica cambios; PostgreSQL conserva el estado real.
 - Fechas operativas se muestran en español y contexto de Perú. Persistir instantes como `DateTime`; las fechas puras usan columnas `Date` cuando el modelo lo define.
 - Las cantidades físicas (kg, litros, unidades fraccionables, stock, rendimiento y merma) se ingresan y muestran con hasta 3 decimales, sin completar ceros innecesarios. Las cantidades discretas, como pares, presentaciones o turnos, son enteras.
-- Los importes monetarios y totales se muestran con 2 decimales. Los precios unitarios de pedidos y ventas conservan y muestran 5 decimales; los demás costos unitarios y tipos de cambio se muestran con hasta 3 decimales; porcentajes, con hasta 2.
+- Los importes monetarios y totales se muestran con 2 decimales. Las tarifas de Productos y los precios unitarios de cotizaciones, pedidos, ventas y comprobantes conservan y muestran 5 decimales; los demás costos unitarios y tipos de cambio se muestran con hasta 3 decimales; porcentajes, con hasta 2.
 - La precisión visible no reduce la precisión almacenada ni la usada en cálculos: cantidades, costos, tasas, IGV y valorizaciones continúan operándose con `Decimal`. Una integración fiscal puede conservar internamente la precisión adicional exigida por su proveedor.
 
 ## 2. Usuarios, roles y sesiones

@@ -39,8 +39,8 @@ describe("prepareQuotationDraft", () => {
       product: { matrixCode: "I0034" },
       totals: { subtotal: "50.00", tax: "9.00", total: "59.00" },
       lines: [
-        { productVariantId: "variant-39", quantity: "2", unitPrice: "10.00" },
-        { productVariantId: "variant-40", quantity: "3", unitPrice: "10.00" },
+        { productVariantId: "variant-39", quantity: "2", unitPrice: "10.00000" },
+        { productVariantId: "variant-40", quantity: "3", unitPrice: "10.00000" },
       ],
     });
   });

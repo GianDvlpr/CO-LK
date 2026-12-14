@@ -22,7 +22,7 @@ Actualizado el 12/12/2026.
 - Migración SQL inicial generada por el motor de Prisma.
 - Migración inicial aplicada en Neon y seed idempotente ejecutado para empresa, unidades, monedas, almacén, permisos, roles `SUPERADMIN`/`ADMIN` y sus cuentas iniciales.
 - Primera regla de dominio de Compras: presentación × contenido, subtotal, IGV y total con decimales exactos.
-- Criterio numérico uniforme en formularios, tablas, PDF y Excel: cantidades físicas con hasta 3 decimales, importes con 2, precios unitarios de pedidos y ventas con 5, otros costos unitarios y tasas con hasta 3, sin reducir la precisión interna de cálculo.
+- Criterio numérico uniforme en formularios, tablas, PDF y Excel: cantidades físicas con hasta 3 decimales, importes y totales con 2, tarifas de productos y precios unitarios de cotizaciones, pedidos, ventas y comprobantes con 5, otros costos unitarios y tasas con hasta 3, sin reducir la precisión fiscal interna.
 - Caso de uso de creación de compra pendiente con validación de referencias, documentos duplicados, líneas y asignación de lotes.
 - Caso de uso de aprobación transaccional: bloqueo concurrente, costo con IGV convertido a PEN, saldo global y por lote, promedio ponderado móvil, kardex valorizado, auditoría y evento outbox.
 - Secuencia monotónica de contabilización y saldos con cantidad física, reservada, valor y costo promedio por ítem/almacén.

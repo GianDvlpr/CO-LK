@@ -103,7 +103,7 @@ function BillingItems() {
       <Form.Item name={[field.name, "descripcion"]} label="Descripción" rules={required}><Input /></Form.Item>
       <Form.Item name={[field.name, "cantidad"]} label="Cantidad" rules={required}><InputNumber min={0.001} precision={3} style={{ width: "100%" }} /></Form.Item>
       <Form.Item name={[field.name, "unidad"]} label="Unidad" rules={required}><Select options={units} /></Form.Item>
-      <Form.Item name={[field.name, "precio_unitario"]} label="Precio unitario con IGV" rules={required}><InputNumber min={0.01} precision={4} style={{ width: "100%" }} /></Form.Item>
+      <Form.Item name={[field.name, "precio_unitario"]} label="Precio unitario con IGV" rules={required}><InputNumber min={0.00001} precision={5} step={0.00001} style={{ width: "100%" }} /></Form.Item>
       <Form.Item name={[field.name, "tip_afe_igv"]} label="Afectación IGV" rules={required}><Select options={[{ value: "10", label: "Gravado" }, { value: "20", label: "Exonerado" }, { value: "30", label: "Inafecto" }, { value: "40", label: "Exportación" }]} /></Form.Item>
     </div></Card>)}
     <Button icon={<PlusOutlined />} onClick={() => add({ unidad: "NIU", cantidad: 1, tip_afe_igv: "10" })}>Agregar concepto</Button>
@@ -251,7 +251,7 @@ function PurchaseSettlementFields() {
       {fields.map((field, index) => <Card size="small" key={field.key} title={`Bien ${index + 1}`} extra={fields.length > 1 ? <Button danger type="text" icon={<DeleteOutlined />} onClick={() => remove(field.name)}>Quitar</Button> : null}><div className="purchase-form-grid">
         <Form.Item name={[field.name, "descripcion"]} label="Descripción" rules={required}><Input /></Form.Item>
         <Form.Item name={[field.name, "cantidad"]} label="Cantidad" rules={required}><InputNumber min={0.001} precision={3} style={{ width: "100%" }} /></Form.Item>
-        <Form.Item name={[field.name, "valor_unitario"]} label="Valor unitario" rules={required}><InputNumber min={0.01} precision={4} style={{ width: "100%" }} /></Form.Item>
+        <Form.Item name={[field.name, "valor_unitario"]} label="Valor unitario" rules={required}><InputNumber min={0.00001} precision={5} step={0.00001} style={{ width: "100%" }} /></Form.Item>
         <Form.Item name={[field.name, "unidad"]} label="Unidad" rules={required}><Select options={units} /></Form.Item>
         <Form.Item name={[field.name, "cod_producto_sunat"]} label="Código producto SUNAT"><Input /></Form.Item>
         <Form.Item name={[field.name, "tip_afe_igv"]} label="Afectación IGV" rules={required}><Select options={[{ value: "10", label: "Gravado" }, { value: "20", label: "Exonerado" }, { value: "30", label: "Inafecto" }]} /></Form.Item>

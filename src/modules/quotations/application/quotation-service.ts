@@ -159,7 +159,7 @@ export async function convertQuotationToOrder(database: PrismaClient, command: {
         requestedAt,
         promisedAt: quotation.promisedAt,
         notes: [`Generado desde ${quotation.number}.`, quotation.notes].filter(Boolean).join(" "),
-        lines: { create: quotation.lines.map((line) => ({ productVariantId: line.productVariantId, quantity: line.quantity, unitPrice: new Decimal(line.unitPrice.toString()).mul(quotation.exchangeRate.toString()).mul(factor).toDecimalPlaces(4) })) },
+        lines: { create: quotation.lines.map((line) => ({ productVariantId: line.productVariantId, quantity: line.quantity, unitPrice: new Decimal(line.unitPrice.toString()).mul(quotation.exchangeRate.toString()).mul(factor).toDecimalPlaces(5) })) },
       },
     });
     await tx.quotation.update({ where: { id: quotation.id }, data: { status: "CONVERTED", salesOrderId: order.id } });

@@ -1,6 +1,6 @@
 import Decimal from "decimal.js";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
-import { formatMoney, formatPercentage, formatQuantity, formatRate } from "@/lib/format/number";
+import { formatMoney, formatPercentage, formatQuantity, formatRate, formatUnitPrice } from "@/lib/format/number";
 import { sanitizeWinAnsi } from "@/lib/pdf/winansi";
 import { paymentSummary, saleTotals } from "@/modules/sales/domain/sale-calculations";
 
@@ -82,7 +82,7 @@ export async function buildSalePdf(record: SalePdfData) {
   record.lines.forEach((line) => {
     if (top < 170) { nextPage(); tableHeader(); }
     const colors = [line.productVariant.color.name, line.productVariant.secondaryColor?.name].filter(Boolean).join(" / ");
-    const values = [line.productVariant.sku, `${line.productVariant.product.name} · Talla ${line.productVariant.size.name} · ${colors}`, formatQuantity(String(line.quantity)), `${record.currency.symbol} ${formatMoney(String(line.unitPrice))}`, `${record.currency.symbol} ${formatMoney(new Decimal(String(line.quantity)).mul(String(line.unitPrice)))}`];
+    const values = [line.productVariant.sku, `${line.productVariant.product.name} · Talla ${line.productVariant.size.name} · ${colors}`, formatQuantity(String(line.quantity)), `${record.currency.symbol} ${formatUnitPrice(String(line.unitPrice))}`, `${record.currency.symbol} ${formatMoney(new Decimal(String(line.quantity)).mul(String(line.unitPrice)))}`];
     columns.forEach((columnWidth, index) => cell(page, font, bold, { x: margin + columns.slice(0, index).reduce((sum, value) => sum + value, 0), top, width: columnWidth, height: 24, text: values[index], align: index >= 2 ? "right" : "left", size: 7 }));
     top -= 24;
   });

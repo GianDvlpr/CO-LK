@@ -6,6 +6,7 @@ import { Alert, Button, Card, Descriptions, Drawer, Empty, Form, Input, InputNum
 import dayjs from "dayjs";
 import { useState } from "react";
 import { toast } from "sonner";
+import { formatUnitPrice } from "@/lib/format/number";
 
 type Detail = { document: { id: string; kind: string; status: string; number?: string; series?: string; correlativo?: string; remoteId: string; createdAt: string; sale?: { number: string; customer: { name: string } } | null }; remote: Record<string, unknown> };
 type Payment = { id: number; metodo: string; monto: number; referencia?: string; monto_recibido?: number; vuelto?: number; notas?: string; creado_en?: string };
@@ -42,23 +43,26 @@ function title(key: string) {
   return labels[key] ?? key.replaceAll("_", " ").replace(/^./, (value) => value.toUpperCase());
 }
 
-function scalar(value: unknown) {
+function scalar(value: unknown, key?: string) {
   if (value === null || value === undefined || value === "") return "—";
   if (typeof value === "boolean") return value ? "Sí" : "No";
+  if (["precio_unitario", "valor_unitario"].includes(key ?? "") && (typeof value === "number" || typeof value === "string")) {
+    try { return formatUnitPrice(value); } catch { return String(value); }
+  }
   if (typeof value === "number") return new Intl.NumberFormat("es-PE", { maximumFractionDigits: 3 }).format(value);
   return String(value);
 }
 
 function ObjectSection({ name, value }: { name: string; value: Record<string, unknown> }) {
   const entries = Object.entries(value).filter(([, item]) => item === null || ["string", "number", "boolean"].includes(typeof item));
-  return <Card size="small" title={title(name)}><Descriptions size="small" bordered column={{ xs: 1, sm: 2 }} items={entries.map(([key, item]) => ({ key, label: title(key), children: scalar(item) }))} /></Card>;
+  return <Card size="small" title={title(name)}><Descriptions size="small" bordered column={{ xs: 1, sm: 2 }} items={entries.map(([key, item]) => ({ key, label: title(key), children: scalar(item, key) }))} /></Card>;
 }
 
 function ArraySection({ name, value }: { name: string; value: unknown[] }) {
   if (!value.length) return null;
   const rows = value.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object" && !Array.isArray(item));
   const keys = [...new Set(rows.flatMap((row) => Object.keys(row).filter((key) => row[key] === null || ["string", "number", "boolean"].includes(typeof row[key]))))].slice(0, 8);
-  return <Card size="small" title={title(name)}><Table size="small" rowKey={(_, index) => String(index)} pagination={false} scroll={{ x: 650 }} dataSource={rows} columns={keys.map((key) => ({ title: title(key), dataIndex: key, render: scalar }))} /></Card>;
+  return <Card size="small" title={title(name)}><Table size="small" rowKey={(_, index) => String(index)} pagination={false} scroll={{ x: 650 }} dataSource={rows} columns={keys.map((key) => ({ title: title(key), dataIndex: key, render: (value) => scalar(value, key) }))} /></Card>;
 }
 
 function PaymentManagement({ documentId, canManage }: { documentId: string; canManage: boolean }) {
@@ -83,8 +87,8 @@ function PaymentManagement({ documentId, canManage }: { documentId: string; canM
     <Table<Payment> size="small" rowKey="id" loading={payments.isLoading} pagination={false} dataSource={payments.data?.pagos ?? []} locale={{ emptyText: <Empty description="No hay pagos registrados" /> }} columns={[
       { title: "Fecha", dataIndex: "creado_en", render: (value) => value ? dayjs(value).format("DD/MM/YYYY HH:mm") : "—" },
       { title: "Método", dataIndex: "metodo", render: (value) => title(value) },
-      { title: "Referencia", dataIndex: "referencia", render: scalar },
-      { title: "Monto", dataIndex: "monto", align: "right", render: scalar },
+      { title: "Referencia", dataIndex: "referencia", render: (value) => scalar(value) },
+      { title: "Monto", dataIndex: "monto", align: "right", render: (value) => scalar(value) },
       { title: "", width: 50, render: (_, item) => canManage ? <Button danger type="text" icon={<DeleteOutlined />} loading={remove.isPending && remove.variables === item.id} onClick={() => Modal.confirm({ title: "¿Eliminar este pago?", okButtonProps: { danger: true }, okText: "Eliminar", cancelText: "Cancelar", onOk: () => remove.mutateAsync(item.id) })} /> : null },
     ]} />
     <Modal title="Registrar pago" open={open} onCancel={() => setOpen(false)} onOk={() => form.submit()} confirmLoading={create.isPending} okText="Registrar">
@@ -139,7 +143,7 @@ export function ElectronicDocumentDetail({ documentId, open, onClose, canManageP
   const officialCpeKinds = ["INVOICE", "RECEIPT", "PURCHASE_SETTLEMENT", "CREDIT_NOTE", "DEBIT_NOTE"];
   return <Drawer title={detail.data?.document.number ?? "Detalle del documento"} width={920} open={open} onClose={onClose} extra={<Button icon={<ReloadOutlined />} onClick={() => detail.refetch()}>Actualizar</Button>}>
     {detail.isLoading ? <Spin /> : detail.error ? <Alert type="error" showIcon message={detail.error.message} /> : detail.data ? <Space direction="vertical" size="middle" style={{ width: "100%" }}>
-      <Card size="small" title="Documento"><Descriptions bordered size="small" column={{ xs: 1, sm: 2 }} items={scalarEntries.map(([key, value]) => ({ key, label: title(key), children: scalar(value) }))} /></Card>
+      <Card size="small" title="Documento"><Descriptions bordered size="small" column={{ xs: 1, sm: 2 }} items={scalarEntries.map(([key, value]) => ({ key, label: title(key), children: scalar(value, key) }))} /></Card>
       {objectEntries.map(([name, value]) => <ObjectSection key={name} name={name} value={value} />)}
       {arrayEntries.filter(([name]) => name !== "pagos").map(([name, value]) => <ArraySection key={name} name={name} value={value} />)}
       {officialCpeKinds.includes(detail.data.document.kind) ? <OfficialCpeValidation key={detail.data.document.id} documentId={detail.data.document.id} /> : null}

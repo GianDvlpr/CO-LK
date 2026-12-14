@@ -91,6 +91,18 @@ describe("import workbooks", () => {
     expect(workbook.getWorksheet("Pedidos")?.getColumn(columnIndex).numFmt).toBe("0.00000");
   });
 
+  it("formatea las tarifas de venta de Productos con cinco decimales", async () => {
+    const bytes = await createWorkbook("products");
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(Buffer.from(bytes as ArrayBuffer) as unknown as Parameters<typeof workbook.xlsx.load>[0]);
+    const columns = workbookSpecs.products.sheets[0]!.columns;
+    const sheet = workbook.getWorksheet("Productos")!;
+
+    for (const field of ["precio_mayorista", "precio_semimayorista", "precio_minorista"]) {
+      expect(sheet.getColumn(columns.indexOf(field) + 1).numFmt).toBe("0.00000");
+    }
+  });
+
   it("genera fórmulas de insumos amigables con una fila por componente", async () => {
     const bytes = await createWorkbook("inventory-formulas", {
       FórmulasInsumos: [

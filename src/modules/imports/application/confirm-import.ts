@@ -262,7 +262,7 @@ async function importProducts(tx: Prisma.TransactionClient, data: ImportData, co
         const raw = text(detail, column);
         if (isBlankNumericCell(raw)) continue;
         const price = number(detail, column).toString();
-        if (!validPrice.test(price)) throw new ImportApplicationError("INVALID_PRICE", "Ingresa un precio no negativo con hasta dos decimales.", detail.rowNumber, column);
+        if (!validPrice.test(price)) throw new ImportApplicationError("INVALID_PRICE", "Ingresa un precio no negativo con hasta cinco decimales.", detail.rowNumber, column);
         if (prices[field] !== undefined && prices[field] !== price) throw new ImportApplicationError("PRICE_CONFLICT", "Las variantes de un producto deben compartir la misma tarifa.", detail.rowNumber, column);
         prices[field] = price;
       }

@@ -928,9 +928,9 @@ model Attachment {
 }
 
 model Product {
-  wholesalePrice     Decimal? @map("wholesale_price") @db.Decimal(14, 2)
-  semiWholesalePrice Decimal? @map("semi_wholesale_price") @db.Decimal(14, 2)
-  retailPrice        Decimal? @map("retail_price") @db.Decimal(14, 2)
+  wholesalePrice     Decimal? @map("wholesale_price") @db.Decimal(17, 5)
+  semiWholesalePrice Decimal? @map("semi_wholesale_price") @db.Decimal(17, 5)
+  retailPrice        Decimal? @map("retail_price") @db.Decimal(17, 5)
   id          String           @id @default(uuid()) @db.Uuid
   companyId   String           @map("company_id") @db.Uuid
   code        String
@@ -1365,7 +1365,7 @@ model QuotationLine {
   quotationId      String         @map("quotation_id") @db.Uuid
   productVariantId String         @map("product_variant_id") @db.Uuid
   quantity         Decimal        @db.Decimal(18, 6)
-  unitPrice        Decimal        @map("unit_price") @db.Decimal(18, 4)
+  unitPrice        Decimal        @map("unit_price") @db.Decimal(18, 5)
   quotation        Quotation      @relation(fields: [quotationId], references: [id], onDelete: Cascade)
   productVariant   ProductVariant @relation(fields: [productVariantId], references: [id])
 
