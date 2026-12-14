@@ -1,0 +1,64 @@
+import type { PrismaClient } from "@prisma/client";
+import { describe, expect, it } from "vitest";
+import { prepareQuotationDraft } from "@/modules/ai-chat/application/quotation-draft";
+
+function databaseWithVariants(variants: Array<Record<string, unknown>>) {
+  return {
+    company: { findUnique: async () => ({ igvRate: "18" }) },
+    customer: { findMany: async () => [{ id: "customer-1", code: "CLI-000001", name: "Clientes varios", priceTier: "SEMI_WHOLESALE" }] },
+    currency: { findMany: async () => [{ id: "currency-1", code: "PEN", symbol: "S/", isBase: true, exchangeRates: [] }] },
+    product: { findMany: async () => [{
+      id: "product-1",
+      code: "PROD-2026-000001",
+      matrixCode: "I0034",
+      name: "Suela urbana",
+      wholesalePrice: "8",
+      semiWholesalePrice: "10",
+      retailPrice: "12",
+      variants,
+    }] },
+  } as unknown as PrismaClient;
+}
+
+describe("prepareQuotationDraft", () => {
+  it("prepara una cotización con el cliente, matriz, tallas y tarifa registrados", async () => {
+    const database = databaseWithVariants([
+      { id: "variant-39", sku: "I0034-NEG-D39", size: { code: "D39", name: "39" }, color: { code: "NEG", name: "Negro" }, secondaryColor: null },
+      { id: "variant-40", sku: "I0034-NEG-D40", size: { code: "D40", name: "40" }, color: { code: "NEG", name: "Negro" }, secondaryColor: null },
+    ]);
+
+    const result = await prepareQuotationDraft(database, "company-1", {
+      customerName: "clientes varios",
+      matrixCode: "I-0034",
+      lines: [{ size: "D39", quantity: 2 }, { size: "D40", quantity: 3 }],
+    });
+
+    expect(result.ready).toBe(true);
+    expect(result.draft).toMatchObject({
+      customer: { id: "customer-1", name: "Clientes varios" },
+      product: { matrixCode: "I0034" },
+      totals: { subtotal: "50.00", tax: "9.00", total: "59.00" },
+      lines: [
+        { productVariantId: "variant-39", quantity: "2", unitPrice: "10.00" },
+        { productVariantId: "variant-40", quantity: "3", unitPrice: "10.00" },
+      ],
+    });
+  });
+
+  it("no elige arbitrariamente entre variantes de la misma talla", async () => {
+    const database = databaseWithVariants([
+      { id: "variant-black", sku: "I0034-NEG-D40", size: { code: "D40", name: "40" }, color: { code: "NEG", name: "Negro" }, secondaryColor: null },
+      { id: "variant-brown", sku: "I0034-MAR-D40", size: { code: "D40", name: "40" }, color: { code: "MAR", name: "Marrón" }, secondaryColor: null },
+    ]);
+
+    const result = await prepareQuotationDraft(database, "company-1", {
+      customerName: "Clientes varios",
+      matrixCode: "I0034",
+      lines: [{ size: "D40", quantity: 10 }],
+    });
+
+    expect(result.ready).toBe(false);
+    expect(result.issues[0]).toContain("Indica el SKU o color");
+    expect(result.draft).toBeUndefined();
+  });
+});

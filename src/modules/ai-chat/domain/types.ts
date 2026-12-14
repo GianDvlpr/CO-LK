@@ -25,4 +25,29 @@ export type AiToolExecutor = (name: string, input: unknown) => Promise<unknown>;
 export type AiChatResult = {
   answer: string;
   toolsUsed: string[];
+  quotationDraft?: AiQuotationDraft;
+};
+
+export type AiQuotationDraft = {
+  customer: { id: string; code: string; name: string };
+  currency: { id: string; code: string; symbol: string };
+  product: { code: string; matrixCode: string; name: string };
+  issueDate: string;
+  validUntil: string;
+  exchangeRate: string;
+  discountRate: string;
+  taxRate: string;
+  lines: Array<{
+    productVariantId: string;
+    sku: string;
+    size: string;
+    colors: string;
+    quantity: string;
+    unitPrice: string;
+  }>;
+  totals: {
+    subtotal: string;
+    tax: string;
+    total: string;
+  };
 };

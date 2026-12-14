@@ -3,6 +3,7 @@ import Decimal from "decimal.js";
 import { z } from "zod";
 import { paymentSummary, saleTotals } from "@/modules/sales/domain/sale-calculations";
 import { searchFunctionalKnowledge } from "@/modules/ai-chat/application/knowledge-search";
+import { prepareQuotationDraft } from "@/modules/ai-chat/application/quotation-draft";
 import { searchArchivedElectronicDocuments } from "@/modules/electronic-billing/application/electronic-document-service";
 import type { AiToolDefinition } from "@/modules/ai-chat/domain/types";
 
@@ -50,6 +51,40 @@ const commonDateProperties = {
 };
 
 export const aiToolDefinitions: AiToolDefinition[] = [
+  {
+    name: "prepare_quotation",
+    description: "Prepara una vista previa de cotización a partir de un cliente registrado, una matriz y cantidades por talla. Contrasta cliente, matriz, variantes, moneda y precios. No crea ningún registro: si la propuesta queda lista, la interfaz pedirá confirmación explícita al usuario.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        customerName: { type: "string", description: "Nombre o razón social del cliente. 'Clientes varios' es válido solo si existe como cliente activo." },
+        matrixCode: { type: "string", description: "Código de matriz del producto." },
+        currencyCode: { type: "string", description: "Código de moneda de tres letras. Omítelo para usar la moneda base." },
+        validDays: { type: "integer", minimum: 1, maximum: 90, default: 15 },
+        discountRate: { type: "number", description: "Porcentaje de descuento; por defecto 0." },
+        lines: {
+          type: "array",
+          minItems: 1,
+          maxItems: 100,
+          items: {
+            type: "object",
+            properties: {
+              size: { type: "string", description: "Talla con su grupo cuando se conozca, por ejemplo D39, C40, J35 o N22." },
+              quantity: { type: "number", exclusiveMinimum: 0, description: "Cantidad solicitada para la talla." },
+              sku: { type: "string", description: "SKU exacto, útil cuando existen varias variantes de la misma talla." },
+              primaryColor: { type: "string", description: "Color principal para desambiguar variantes." },
+              secondaryColor: { type: "string", description: "Color secundario para desambiguar variantes bicolor." },
+              unitPrice: { type: "number", minimum: 0, description: "Precio unitario neto opcional. Si se omite, se usa la tarifa del cliente." },
+            },
+            required: ["size", "quantity"],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ["customerName", "matrixCode", "lines"],
+      additionalProperties: false,
+    },
+  },
   {
     name: "search_knowledge",
     description: "Busca en la documentación funcional vigente de LKINNOVA. Úsala para preguntas sobre procedimientos, permisos, reglas de negocio, estados, importaciones y uso de módulos. No la uses para obtener datos transaccionales actuales.",
@@ -153,6 +188,8 @@ function saleFinancials(sale: {
 }
 
 export async function executeAiTool(database: PrismaClient, companyId: string, name: string, input: unknown) {
+  if (name === "prepare_quotation") return prepareQuotationDraft(database, companyId, input);
+
   if (name === "search_knowledge") {
     const parsed = searchKnowledgeSchema.parse(input);
     const results = searchFunctionalKnowledge(parsed.query, parsed.limit);

@@ -252,6 +252,9 @@ DRAFT → SENT → APPROVED → CONVERTED
 - Usa código automático `COT-AAAA-######`, cliente, moneda, tipo de cambio, vigencia, descuento, IGV y condiciones comerciales.
 - No reserva stock, no genera producción y no crea movimientos de kardex.
 - El PDF conserva la moneda y los importes de la cotización.
+- El asistente IA puede preparar una cotización desde un mensaje que indique cliente, matriz y cantidades por talla. Contrasta únicamente clientes, productos, variantes, monedas y tarifas activas de la empresa de la sesión; `Clientes varios` debe existir como cliente activo y nunca se crea implícitamente.
+- Si una talla puede corresponder a varios grupos, colores o SKU, el asistente no elige por aproximación: solicita el grupo de talla, color o SKU necesario. Los precios se obtienen de la tarifa del cliente, salvo que el usuario indique expresamente un precio unitario.
+- La herramienta de IA solo genera una vista previa. La cotización se registra como `DRAFT` después de que el usuario pulse **Confirmar y crear cotización**, y la escritura vuelve a validar permiso `quotations.create`, origen, cliente, moneda y variantes mediante el flujo normal de Cotizaciones.
 - Solo una cotización aprobada puede convertirse una vez en Pedido.
 - La conversión crea un Pedido en borrador; si la moneda no es PEN, convierte el precio neto descontado a soles con el tipo de cambio guardado.
 - La reserva de stock ocurre después, cuando se confirma el Pedido.

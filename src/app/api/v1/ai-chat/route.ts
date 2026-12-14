@@ -20,6 +20,7 @@ export async function POST(request: Request) {
       companyId: user.companyId,
       userId: user.id,
       isSuperadmin: user.roles.includes("SUPERADMIN"),
+      canCreateQuotation: user.permissions.includes("quotations.create"),
     }, parsed.data);
 
     await prisma.auditLog.create({ data: {

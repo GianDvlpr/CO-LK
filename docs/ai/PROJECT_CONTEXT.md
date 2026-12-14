@@ -215,7 +215,7 @@ El sistema ya implementa:
 - producción por pedido, talla, color, formulaciones C1/C2, máquina, turnos, componentes, reserva, consumo, merma real al cierre y entrada terminada;
 - Excel y PDF de la orden de producción;
 - cotizaciones con PDF, aprobación y conversión a pedido; pedidos manuales o desde foto de producción ya fabricada, Pick & Pack, despacho y ventas con pagos parciales;
-- facturación electrónica SUNAT y asistente IA flotante para consultar, sin modificar, datos comerciales y documentación funcional citada;
+- facturación electrónica SUNAT y asistente IA flotante para consultar datos comerciales y documentación funcional citada; además prepara cotizaciones por cliente, matriz y talla, que solo se crean como borrador tras confirmación explícita del usuario;
 - maquinaria y mantenimientos;
 - analítica, calendario, Kanban, biblioteca de pizarras compartidas y notificaciones;
 - plantillas, reportes e importaciones Excel para Compras, Almacén, Recetas, Productos y Pedidos.

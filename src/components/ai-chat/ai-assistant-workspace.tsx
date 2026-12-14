@@ -1,19 +1,27 @@
 "use client";
 
 import {
+  CheckOutlined,
   CloseOutlined,
   DeleteOutlined,
   RobotOutlined,
   SendOutlined,
   UserOutlined,
 } from "@ant-design/icons";
-import { Alert, Avatar, Button, Card, Empty, Input, Select, Space, Spin, Tag, Tooltip, Typography } from "antd";
+import { useQueryClient } from "@tanstack/react-query";
+import { Alert, Avatar, Button, Card, Empty, Input, Modal, Select, Space, Spin, Tag, Tooltip, Typography } from "antd";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ModuleHeadingIntro } from "@/components/common/module-heading-intro";
-import type { AiChatMessage, AiModelOption } from "@/modules/ai-chat/domain/types";
+import type { AiChatMessage, AiChatResult, AiModelOption, AiQuotationDraft } from "@/modules/ai-chat/domain/types";
 
-type DisplayMessage = AiChatMessage & { id: string; error?: boolean };
+type DisplayMessage = AiChatMessage & {
+  id: string;
+  error?: boolean;
+  quotationDraft?: AiQuotationDraft;
+  quotationStatus?: "ready" | "creating" | "created";
+  quotationNumber?: string;
+};
 
 const suggestedQuestions = [
   "¿Cuánto vendimos este mes?",
@@ -30,6 +38,7 @@ const suggestedQuestions = [
   "¿Cómo guardo el XML de una factura en el servidor?",
   "¿Cómo consulto el estado de un comprobante SUNAT?",
   "¿Cuál es el flujo para emitir una factura?",
+  "Genera una cotización para Clientes varios de la matriz I0034: D39 20 pares y D40 30 pares.",
 ] as const;
 
 function pickSuggestedQuestions() {
@@ -50,10 +59,34 @@ async function requestAnswer(selection: AiModelOption, messages: AiChatMessage[]
   const payload = await response.json().catch(() => null);
   if (!response.ok) throw new Error(payload?.error?.message ?? "El servicio de IA no devolvió una respuesta válida.");
   if (!payload?.data?.answer) throw new Error("El servicio de IA respondió sin contenido.");
-  return payload.data as { answer: string; toolsUsed: string[] };
+  return payload.data as AiChatResult;
+}
+
+async function createQuotation(draft: AiQuotationDraft) {
+  const response = await fetch("/api/v1/quotations", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      customerId: draft.customer.id,
+      currencyId: draft.currency.id,
+      issueDate: draft.issueDate,
+      validUntil: draft.validUntil,
+      exchangeRate: draft.exchangeRate,
+      discountRate: draft.discountRate,
+      lines: draft.lines.map((line) => ({
+        productVariantId: line.productVariantId,
+        quantity: line.quantity,
+        unitPrice: line.unitPrice,
+      })),
+    }),
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(payload?.error?.message ?? "No se pudo crear la cotización.");
+  return payload.data as { id: string; number: string };
 }
 
 function useAiConversation(availableModels: AiModelOption[]) {
+  const queryClient = useQueryClient();
   const [modelKey, setModelKey] = useState(availableModels[0]?.key ?? "");
   const [messages, setMessages] = useState<DisplayMessage[]>([]);
   const [draft, setDraft] = useState("");
@@ -86,7 +119,13 @@ function useAiConversation(availableModels: AiModelOption[]) {
       const result = await requestAnswer(selection, nextMessages);
       setMessages((current) => [
         ...current,
-        { id: crypto.randomUUID(), role: "assistant", content: result.answer },
+        {
+          id: crypto.randomUUID(),
+          role: "assistant",
+          content: result.answer,
+          quotationDraft: result.quotationDraft,
+          quotationStatus: result.quotationDraft ? "ready" : undefined,
+        },
       ]);
     } catch (error) {
       const message = error instanceof Error ? error.message : "No se pudo consultar al asistente.";
@@ -100,8 +139,34 @@ function useAiConversation(availableModels: AiModelOption[]) {
     }
   };
 
+  const confirmQuotation = (messageId: string, quotationDraft: AiQuotationDraft) => {
+    Modal.confirm({
+      title: "¿Crear esta cotización?",
+      content: `Se registrará como borrador para ${quotationDraft.customer.name} por ${quotationDraft.currency.symbol} ${quotationDraft.totals.total}.`,
+      okText: "Crear cotización",
+      cancelText: "Seguir revisando",
+      onOk: async () => {
+        setMessages((current) => current.map((message) => message.id === messageId ? { ...message, quotationStatus: "creating" } : message));
+        try {
+          const quotation = await createQuotation(quotationDraft);
+          setMessages((current) => current.map((message) => message.id === messageId
+            ? { ...message, quotationStatus: "created", quotationNumber: quotation.number }
+            : message));
+          await queryClient.invalidateQueries({ queryKey: ["quotations"] });
+          toast.success(`Cotización ${quotation.number} creada como borrador.`);
+        } catch (error) {
+          setMessages((current) => current.map((message) => message.id === messageId ? { ...message, quotationStatus: "ready" } : message));
+          const errorMessage = error instanceof Error ? error.message : "No se pudo crear la cotización.";
+          toast.error(errorMessage);
+          throw error;
+        }
+      },
+    });
+  };
+
   return {
     changeModel,
+    confirmQuotation,
     configured,
     draft,
     loading,
@@ -190,6 +255,12 @@ function ConversationMessages({
       <div className="ai-chat-bubble">
         <Typography.Text strong>{message.role === "user" ? "Tú" : conversation.providerLabel}</Typography.Text>
         <Typography.Paragraph>{message.content}</Typography.Paragraph>
+        {message.quotationDraft ? <QuotationDraftCard
+          draft={message.quotationDraft}
+          status={message.quotationStatus ?? "ready"}
+          quotationNumber={message.quotationNumber}
+          onConfirm={() => conversation.confirmQuotation(message.id, message.quotationDraft!)}
+        /> : null}
       </div>
     </div>)}
     {conversation.loading ? <div className="ai-chat-message ai-chat-message-assistant">
@@ -198,6 +269,43 @@ function ConversationMessages({
         <Spin size="small" /> <Typography.Text type="secondary">Consultando información autorizada…</Typography.Text>
       </div>
     </div> : null}
+  </div>;
+}
+
+function QuotationDraftCard({
+  draft,
+  status,
+  quotationNumber,
+  onConfirm,
+}: {
+  draft: AiQuotationDraft;
+  status: "ready" | "creating" | "created";
+  quotationNumber?: string;
+  onConfirm: () => void;
+}) {
+  return <div className="ai-chat-quotation-draft">
+    <div className="ai-chat-quotation-heading">
+      <strong>Vista previa de cotización</strong>
+      <Tag color={status === "created" ? "green" : "blue"}>{status === "created" ? quotationNumber ?? "Creada" : "Sin crear"}</Tag>
+    </div>
+    <dl>
+      <div><dt>Cliente</dt><dd>{draft.customer.code} · {draft.customer.name}</dd></div>
+      <div><dt>Matriz</dt><dd>{draft.product.matrixCode} · {draft.product.name}</dd></div>
+      <div><dt>Vigencia</dt><dd>{draft.issueDate} al {draft.validUntil}</dd></div>
+    </dl>
+    <div className="ai-chat-quotation-lines">
+      {draft.lines.map((line) => <div key={line.productVariantId}>
+        <span>{line.sku} · Talla {line.size}</span>
+        <strong>{line.quantity} × {draft.currency.symbol} {line.unitPrice}</strong>
+      </div>)}
+    </div>
+    <div className="ai-chat-quotation-total">
+      <span>Total con IGV</span>
+      <strong>{draft.currency.symbol} {draft.totals.total}</strong>
+    </div>
+    {status === "created"
+      ? <Typography.Text type="success">La cotización fue registrada como borrador.</Typography.Text>
+      : <Button type="primary" size="small" icon={<CheckOutlined />} loading={status === "creating"} onClick={onConfirm}>Confirmar y crear cotización</Button>}
   </div>;
 }
 
@@ -242,7 +350,7 @@ export function AiAssistantWorkspace({ availableModels }: { availableModels: AiM
 
   return <div className="ai-assistant-page">
     <div className="page-heading">
-      <ModuleHeadingIntro title="Asistente IA" eyebrow="Comercial" description="Consulta ventas, facturas, boletas, documentos y guías." />
+      <ModuleHeadingIntro title="Asistente IA" eyebrow="Comercial" description="Consulta información y prepara cotizaciones para confirmarlas desde el chat." />
       <Space wrap className="module-actions">
         <ModelSelect availableModels={availableModels} conversation={conversation} />
         <Button icon={<DeleteOutlined />} disabled={!conversation.messages.length || conversation.loading} onClick={resetConversation}>
@@ -302,7 +410,7 @@ export function AiAssistantWidget({ availableModels }: { availableModels: AiMode
     <div className="ai-chat-widget-header">
       <div className="ai-chat-widget-title">
         <span className="ai-chat-widget-logo"><RobotOutlined /></span>
-        <span><strong>Asistente IA</strong><small>Ventas, documentos y guías</small></span>
+        <span><strong>Asistente IA</strong><small>Consultas y cotizaciones</small></span>
       </div>
       <Space size={2}>
         <Tooltip title="Nueva conversación">
@@ -333,6 +441,6 @@ export function AiAssistantWidget({ availableModels }: { availableModels: AiMode
 
     <ConversationMessages conversation={conversation} suggestions={suggestions} compact />
     <ChatComposer conversation={conversation} compact />
-    <div className="ai-chat-widget-footnote">Puede consultar datos autorizados y documentación funcional.</div>
+    <div className="ai-chat-widget-footnote">Consulta datos autorizados y crea cotizaciones solo después de tu confirmación.</div>
   </aside>;
 }
