@@ -268,6 +268,7 @@ DRAFT → CONFIRMED → IN_PRODUCTION/READY → DISPATCHED
 
 - Confirmar reserva producto terminado disponible.
 - En el pedido manual, el formulario muestra **Observaciones** debajo de la lista de productos solicitados.
+- En el pedido manual se puede agregar una variante individual o seleccionar una combinación de producto, color, acabado y grupo para incorporar un rango inclusivo de tallas. Cada talla se convierte en una línea independiente para registrar su propia cantidad, precio y componentes; nunca se mezclan grupos como Dama y Caballero aunque compartan número.
 - Un faltante puede atenderse mediante Producción.
 - Cada línea de pedido puede vincularse a una sola orden de producción, pero una orden de producción puede atender varios pedidos.
 - El flujo excepcional **Desde foto fabricada** recibe una imagen manuscrita y usa OpenAI/ChatGPT o Anthropic/Claude para proponer cliente, fecha, material, código del producto o matriz, referencia de producción y cantidades por talla. Cerco y unicolor/bicolor se extraen solo cuando aparecen; su ausencia no debe inventarse ni bloquear el registro.
