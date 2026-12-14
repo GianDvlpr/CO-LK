@@ -19,6 +19,7 @@ import { ProductCreateModal } from "@/components/common/quick-create/product-cre
 import { formatQuantity } from "@/lib/format/number";
 import { AdvancedFilterField, AdvancedFiltersDrawer } from "@/components/common/advanced-filters-drawer";
 import { OrderImageImportModal } from "@/components/orders/order-image-import-modal";
+import { OrderRangeQuantitiesModal, type RangeQuantityRow } from "@/components/orders/order-range-quantities-modal";
 import { sizeGroupLabel, type ProductSizeGroup } from "@/modules/products/domain/size-groups";
 import { orderVariantRangeGroupKey, sortOrderRangeVariants, variantsInInclusiveRange } from "@/modules/orders/domain/order-variant-range";
 
@@ -67,6 +68,8 @@ export function OrdersWorkspace({ permissions }: { permissions: string[] }) {
   const [customerFilter, setCustomerFilter] = useState<string>();
   const [editing, setEditing] = useState<Order>();
   const [quickRange, setQuickRange] = useState<QuickRange>({});
+  const [rangeModalOpen, setRangeModalOpen] = useState(false);
+  const [rangeRows, setRangeRows] = useState<RangeQuantityRow[]>([]);
   const [form] = Form.useForm<OrderForm>();
   const selectedCustomerId = Form.useWatch("customerId", form);
   const orders = useQuery({ queryKey: ["orders"], queryFn: () => api<{ items: Order[] }>("/api/v1/orders") });
@@ -98,6 +101,17 @@ export function OrdersWorkspace({ permissions }: { permissions: string[] }) {
       const tier = newTier ?? options.data?.customers.find((item) => item.id === customerId)?.priceTier;
       form.setFieldValue(["lines", index, "unitPrice"], suggestedPrice(tier, product, 1));
     });
+  };
+  const applyRangeRows = (rows: RangeQuantityRow[]) => {
+    const currentLines = (form.getFieldValue("lines") ?? []) as Partial<OrderForm["lines"][number]>[];
+    const added = rows.filter((row) => !row.disabled);
+    form.setFieldValue("lines", [
+      ...currentLines.filter((line) => line.productVariantId),
+      ...added.map((row) => ({ productVariantId: row.variantId, quantity: row.quantity, unitPrice: row.unitPrice })),
+    ]);
+    if (added.length) toast.success(`${added.length} talla${added.length === 1 ? "" : "s"} agregada${added.length === 1 ? "" : "s"}.`);
+    setQuickRange({});
+    setRangeModalOpen(false);
   };
   const openCreate = () => { setEditing(undefined); setQuickRange({}); form.resetFields(); form.setFieldsValue({ requestedAt: dayjs(), lines: [{ quantity: 1, unitPrice: 0 }] }); setOpen(true); };
   const openEdit = (order: Order) => { setEditing(order); setQuickRange({}); form.setFieldsValue({ customerId: options.data?.customers.find((item) => item.code === order.customer.code)?.id, customerBrandId: order.customerBrand?.id, requestedAt: dayjs(order.requestedAt), promisedAt: order.promisedAt ? dayjs(order.promisedAt) : undefined, notes: order.notes, lines: order.lines.map((line) => ({ productVariantId: options.data?.variants.find((item) => item.sku === line.productVariant.sku)?.id ?? "", fenceItemId: line.fenceItem?.id, toeInsertItemId: line.toeInsertItem?.id, heelInsertItemId: line.heelInsertItem?.id, quantity: Number(line.quantity), unitPrice: Number(line.unitPrice) })) }); setOpen(true); };
@@ -183,16 +197,14 @@ export function OrdersWorkspace({ permissions }: { permissions: string[] }) {
                 onClick={() => {
                   if (!selectedVariantGroup || !quickRange.fromVariantId || !quickRange.toVariantId) return;
                   const currentLines = (form.getFieldValue("lines") ?? []) as Partial<OrderForm["lines"][number]>[];
-                  const existingIds = new Set(currentLines.map((line) => line.productVariantId).filter((id): id is string => Boolean(id)));
-                  const variants = variantsInInclusiveRange(selectedVariantGroup.variants, quickRange.fromVariantId, quickRange.toVariantId).filter((variant) => !existingIds.has(variant.id));
-                  if (!variants.length) { toast.info("Las tallas seleccionadas ya están agregadas al pedido."); return; }
+                  const variants = variantsInInclusiveRange(selectedVariantGroup.variants, quickRange.fromVariantId, quickRange.toVariantId);
                   const customerId = form.getFieldValue("customerId");
-                  form.setFieldValue("lines", [
-                    ...currentLines.filter((line) => line.productVariantId),
-                    ...variants.map((variant) => ({ productVariantId: variant.id, quantity: 1, unitPrice: priceFor(customerId, variant.id) })),
-                  ]);
-                  toast.success(`${variants.length} talla${variants.length === 1 ? "" : "s"} agregada${variants.length === 1 ? "" : "s"}.`);
-                  setQuickRange({});
+                  setRangeRows(variants.map((variant) => {
+                    const existing = currentLines.find((line) => line.productVariantId === variant.id);
+                    if (existing) return { variantId: variant.id, sku: variant.sku, sizeCode: variant.size.code, quantity: Number(existing.quantity ?? 0), unitPrice: Number(existing.unitPrice ?? 0), disabled: true };
+                    return { variantId: variant.id, sku: variant.sku, sizeCode: variant.size.code, quantity: 1, unitPrice: priceFor(customerId, variant.id) ?? 0, disabled: false };
+                  }));
+                  setRangeModalOpen(true);
                 }}
               >Agregar rango</Button>
             </div>
@@ -224,6 +236,7 @@ export function OrdersWorkspace({ permissions }: { permissions: string[] }) {
         <Form.Item name="notes" label="Observaciones" style={{ marginTop: 16 }}><Input.TextArea rows={2} /></Form.Item>
       </Form>
     </Modal>
+    <OrderRangeQuantitiesModal open={rangeModalOpen} rows={rangeRows} onCancel={() => setRangeModalOpen(false)} onOk={applyRangeRows} />
     <ContactQuickCreateModal kind="CUSTOMER" open={quickCustomerOpen} onCancel={() => setQuickCustomerOpen(false)} onCreated={(customer) => { form.setFieldValue("customerId", customer.id); changeCustomer(customer.id, customer.priceTier); setQuickCustomerOpen(false); }} />
     <ProductCreateModal open={quickProductOpen} onCancel={() => setQuickProductOpen(false)} onCreated={() => setQuickProductOpen(false)} />
     <OrderImageImportModal open={imageImportOpen} onCancel={() => setImageImportOpen(false)} customers={options.data?.customers ?? []} currencies={options.data?.currencies ?? []} componentItems={options.data?.componentItems ?? []} providers={options.data?.imageImport.providers ?? []} variants={options.data?.variants ?? []} />
