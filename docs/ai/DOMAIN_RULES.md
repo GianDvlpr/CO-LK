@@ -267,6 +267,7 @@ DRAFT → CONFIRMED → IN_PRODUCTION/READY → DISPATCHED
 ```
 
 - Confirmar reserva producto terminado disponible.
+- Cada pedido indica un modo de atención: **Desde stock** o **Para producir**. Al confirmar, el modo Desde stock valida y reserva las existencias disponibles del almacén principal; el modo Para producir no valida ni reserva stock y el pedido queda `CONFIRMED` para vincularse a una o más órdenes de Producción, donde la selección de formulaciones y la programación continúan como de costumbre. El despacho de un pedido Para producir descuenta del kardex el stock ingresado por Producción sin exigir reserva previa, y su Pick & Pack usa el almacén principal.
 - En el pedido manual, el formulario muestra **Observaciones** debajo de la lista de productos solicitados.
 - En el pedido manual se puede agregar una variante individual o seleccionar una combinación de producto, color, acabado y grupo para incorporar un rango inclusivo de tallas. Cada talla se convierte en una línea independiente para registrar su propia cantidad, precio y componentes; nunca se mezclan grupos como Dama y Caballero aunque compartan número.
 - Un faltante puede atenderse mediante Producción.

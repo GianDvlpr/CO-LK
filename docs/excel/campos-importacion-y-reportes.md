@@ -24,6 +24,8 @@ Los demás campos pueden quedar vacíos. Algunos reciben valores predeterminados
 
 En Productos, `precio_mayorista`, `precio_semimayorista` y `precio_minorista`, y en Pedidos, `precio_neto_unitario`, admiten y conservan 5 decimales. Los subtotales, el IGV y los totales se presentan con 2 decimales.
 
+En Pedidos, la columna opcional `atencion` admite `STOCK` o `PRODUCCION`; vacía equivale a `STOCK`.
+
 En Compras ya no se solicita la tasa de IGV por línea: la importación usa el IGV configurado en Catálogos → Configuración general. Los archivos anteriores que todavía traen la columna `IGV (%)` siguen siendo válidos; esa columna se ignora.
 
 En Almacén, `proveedor_nombre` y `moneda` son opcionales. Si se informan, `proveedor_nombre` hace match contra un proveedor activo ignorando mayúsculas, tildes y espacios repetidos, y `moneda` acepta el código o nombre de una moneda registrada. El proveedor del ítem es solo una referencia predeterminada; cada compra define obligatoriamente su propio proveedor y moneda.
@@ -64,7 +66,7 @@ Esta sección aclara qué columnas son solo informativas y cuáles tienen un tra
 - En Productos, `material` es opcional y acepta `TR`, `PU`, `EVA`, caucho `RB` o Expanso `EXP`. Si un archivo anterior usa `PVC`, se guarda como `EXP`. Se aplica a todas las variantes del producto terminado. `precio_mayorista`, `precio_semimayorista` y `precio_minorista` son tarifas netas opcionales en soles, conservan 5 decimales y siguen disponibles en la plantilla y el reporte. Una celda vacía conserva el precio anterior y las variantes de un mismo producto deben coincidir en las tarifas informadas. Para quitar una tarifa, borra el importe en **Productos → Editar → Precios unitarios sin IGV (S/)**. `categoria` y `precio_venta` son informativas. Cliente, marca, cerco e ítems de inserto de punta y talón se seleccionan en el pedido.
 - En Productos, `talla` usa el código completo registrado en **Datos maestros → Catálogos → Tallas**. Bebé usa el prefijo `B` y tiene las tallas iniciales `B20` a `B26`. El prefijo distingue hormas con el mismo número, como `B26` y `N26`. `color` (C1) y `color_secundario` (C2 opcional) usan códigos distintos del catálogo **Colores** cuando se completan ambos.
 - La columna opcional **Tipos de planta** (`tipos_planta`) usa nombres del catálogo de la empresa. Para varios tipos, sepáralos con punto y coma, por ejemplo `CASUAL; URBANO`. Las filas del mismo producto que informen tipos deben indicar la misma selección. Si la columna está vacía o ausente, se conservan los tipos que ya tiene el producto. Para quitar todos los tipos, usa **Editar producto**.
-- Pedidos: `marca_cliente` es opcional y debe pertenecer al cliente. `cerco_codigo`, `inserto_punta_codigo` e `inserto_talon_codigo` son adiciones opcionales por línea y deben referenciar ítems activos de tipo `COMPONENTE` en Almacén. `moneda`, `tipo_cambio_pen`, `estado`, `tasa_igv`, `subtotal_neto`, `igv` y `total_linea` son informativas. El pedido importado queda en borrador.
+- Pedidos: `marca_cliente` es opcional y debe pertenecer al cliente. `cerco_codigo`, `inserto_punta_codigo` e `inserto_talon_codigo` son adiciones opcionales por línea y deben referenciar ítems activos de tipo `COMPONENTE` en Almacén. `moneda`, `tipo_cambio_pen`, `estado`, `tasa_igv`, `subtotal_neto`, `igv` y `total_linea` son informativas. La columna opcional `atencion` acepta `STOCK` o `PRODUCCION` (vacía equivale a `STOCK`). El pedido importado queda en borrador.
 
 ## Prevención de duplicados y modo “Solo nuevos”
 

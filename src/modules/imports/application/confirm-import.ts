@@ -458,6 +458,8 @@ async function importOrders(tx: Prisma.TransactionClient, data: ImportData, comp
     if (suppliedNumber) throw new ImportApplicationError("NOT_FOUND", `El pedido ${suppliedNumber} no existe; deja la celda vacía para crear un pedido.`, row.rowNumber, "numero_pedido");
     const requestedAt = date(row, "fecha");
     const orderNumber = suppliedNumber || await nextBusinessCode(tx, companyId, "SALES_ORDER", requestedAt);
+    const attention = text(row, "atencion").trim().toUpperCase();
+    if (attention && attention !== "STOCK" && attention !== "PRODUCCION") throw new ImportApplicationError("INVALID_REFERENCE", "La atención debe ser STOCK o PRODUCCION; vacío equivale a STOCK.", row.rowNumber, "atencion");
     const customer = await tx.customer.findUnique({ where: { companyId_code: { companyId, code: text(row, "cliente_codigo") } } });
     if (!customer || !customer.active) throw new ImportApplicationError("INVALID_REFERENCE", "El cliente no existe o está inactivo.", row.rowNumber, "cliente_codigo");
     const rawBrandName = detailRows.map((item) => text(item, "marca_cliente")).find(Boolean) ?? "";
@@ -480,7 +482,7 @@ async function importOrders(tx: Prisma.TransactionClient, data: ImportData, comp
       };
       lines.push({ productVariantId: variant.id, fenceItemId: await component("cerco_codigo"), toeInsertItemId: await component("inserto_punta_codigo"), heelInsertItemId: await component("inserto_talon_codigo"), quantity: positive(detail, "cantidad").toString(), unitPrice: positive(detail, "precio_neto_unitario").toString() });
     }
-    await tx.salesOrder.create({ data: { companyId, customerId: customer.id, customerBrandId: customerBrand?.id ?? null, number: orderNumber, status: "DRAFT", requestedAt, promisedAt: date(row, "fecha_requerida", true), notes: text(row, "observaciones") || null, lines: { create: lines } } });
+    await tx.salesOrder.create({ data: { companyId, customerId: customer.id, customerBrandId: customerBrand?.id ?? null, number: orderNumber, status: "DRAFT", fulfillment: attention === "PRODUCCION" ? "TO_PRODUCE" : "FROM_STOCK", requestedAt, promisedAt: date(row, "fecha_requerida", true), notes: text(row, "observaciones") || null, lines: { create: lines } } });
     created(result);
   }
 }

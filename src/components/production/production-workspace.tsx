@@ -11,9 +11,9 @@ import type { FormInstance } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import dayjs, { type Dayjs } from "dayjs";
 import Decimal from "decimal.js";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { ModuleHeadingIntro } from "@/components/common/module-heading-intro";
 import { ResponsiveTable as Table } from "@/components/common/responsive-table";
@@ -232,9 +232,11 @@ function orderToSheet(order: Order, variants: Variant[]): SheetValues {
 export function ProductionWorkspace({ permissions }: { permissions: string[] }) {
   const searchParams = useSearchParams();
   const requestedRecipeVersionId = searchParams.get("recipeVersionId") ?? undefined;
+  const requestedSalesOrderId = searchParams.get("salesOrderId") ?? undefined;
   const requestedIntermediate = searchParams.get("target") === "INTERMEDIATE";
   const queryClient = useQueryClient();
-  const [open, setOpen] = useState(Boolean(requestedRecipeVersionId) && !requestedIntermediate);
+  const router = useRouter();
+  const [open, setOpen] = useState(Boolean(requestedRecipeVersionId || requestedSalesOrderId) && !requestedIntermediate);
   const [intermediateOpen, setIntermediateOpen] = useState(Boolean(requestedRecipeVersionId) && requestedIntermediate);
   const [editOrder, setEditOrder] = useState<Order>();
   const [completeOrder, setCompleteOrder] = useState<Order>();
@@ -283,16 +285,18 @@ export function ProductionWorkspace({ permissions }: { permissions: string[] }) 
   const plannedRecipeConsumption = calculatePlannedRecipeConsumption(plannedPairs, [selectedRecipe, secondaryRecipe]);
   const refresh = async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ["production"] }), queryClient.invalidateQueries({ queryKey: ["inventory"] }), queryClient.invalidateQueries({ queryKey: ["kardex"] }), queryClient.invalidateQueries({ queryKey: ["calendar"] }), queryClient.invalidateQueries({ queryKey: ["orders"] })]); };
 
-  const create = useMutation({ mutationFn: (values: FormValues) => api("/api/v1/production", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...sheetPayload(values), warehouseId: values.warehouseId, recipeVersionId: values.recipeVersionId, secondaryRecipeVersionId: values.secondaryRecipeVersionId, salesOrderIds: values.salesOrderIds ?? [], materialItemId: values.materialItemId, machineId: values.machineId, priority: values.priority, plannedAt: values.plannedAt?.format("YYYY-MM-DD") }) }), onSuccess: async () => { toast.success("Orden creada en estado pendiente."); setOpen(false); form.resetFields(); await refresh(); }, onError: (error) => toast.error(error.message) });
+  const create = useMutation({ mutationFn: (values: FormValues) => api("/api/v1/production", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...sheetPayload(values), warehouseId: values.warehouseId, recipeVersionId: values.recipeVersionId, secondaryRecipeVersionId: values.secondaryRecipeVersionId, salesOrderIds: values.salesOrderIds ?? [], materialItemId: values.materialItemId, machineId: values.machineId, priority: values.priority, plannedAt: values.plannedAt?.format("YYYY-MM-DD") }) }), onSuccess: async () => { toast.success("Orden creada en estado pendiente."); setOpen(false); form.resetFields(); if (requestedSalesOrderId) router.replace("/dashboard/production"); await refresh(); }, onError: (error) => toast.error(error.message) });
   const createIntermediate = useMutation({ mutationFn: (values: IntermediateFormValues) => api("/api/v1/production", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...values, targetType: "INTERMEDIATE", plannedAt: values.plannedAt?.format("YYYY-MM-DD") }) }), onSuccess: async () => { toast.success("Orden de insumo elaborado creada en estado pendiente."); setIntermediateOpen(false); intermediateForm.resetFields(); await refresh(); }, onError: (error) => toast.error(error.message) });
   const update = useMutation({ mutationFn: ({ id, values }: { id: string; values: SheetValues }) => api(`/api/v1/production/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(sheetPayload(values)) }), onSuccess: async () => { toast.success("Orden de producción actualizada."); setEditOrder(undefined); editForm.resetFields(); await refresh(); }, onError: (error) => toast.error(error.message) });
   const transition = useMutation({ mutationFn: ({ id, action, body }: { id: string; action: string; body?: object }) => api(`/api/v1/production/${id}/${action}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) }), onSuccess: async (_, variables) => { toast.success(variables.action === "release" ? "Materiales reservados." : variables.action === "start" ? "Orden iniciada y materiales descontados." : "Producción finalizada e ingresada al almacén."); setCompleteOrder(undefined); completeForm.resetFields(); await refresh(); }, onError: (error) => toast.error(error.message) });
   const startFromBoard = useMutation({ mutationFn: async (order: Order) => { if (order.status === "DRAFT") await api(`/api/v1/production/${order.id}/release`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }); return api(`/api/v1/production/${order.id}/start`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }); }, onSuccess: async () => { toast.success("Orden iniciada y materiales descontados del kardex."); await refresh(); }, onError: (error) => toast.error(error.message) });
 
-  const loadSalesOrders = (salesOrderIds: string[]) => {
-    if (!salesOrderIds.length || !selectedRecipe) return form.setFieldsValue({ sizeProgram: [], productionTurns: [], components: [], customerBrandId: undefined, modelLogo: undefined });
+  const loadSalesOrders = (salesOrderIds: string[], nextRecipeVersionId?: string) => {
+    const activeRecipe = options.data?.recipes.find((recipe) => recipe.versions[0]?.id === (nextRecipeVersionId ?? recipeVersionId));
+    if (!salesOrderIds.length || !activeRecipe) return form.setFieldsValue({ sizeProgram: [], productionTurns: [], components: [], customerBrandId: undefined, modelLogo: undefined });
+    const activeVariants = options.data?.variants.filter((variant) => variant.product.id === activeRecipe.product.id) ?? [];
     const selectedOrders = options.data?.salesOrders.filter((item) => salesOrderIds.includes(item.id)) ?? [];
-    const candidates = selectedOrders.flatMap((salesOrder) => salesOrder.lines.map((line) => ({ salesOrder, line, variant: allowedVariants.find((variant) => variant.id === line.productVariantId) }))).filter((item): item is { salesOrder: Options["salesOrders"][number]; line: Options["salesOrders"][number]["lines"][number]; variant: Variant } => Boolean(item.variant));
+    const candidates = selectedOrders.flatMap((salesOrder) => salesOrder.lines.map((line) => ({ salesOrder, line, variant: activeVariants.find((variant) => variant.id === line.productVariantId) }))).filter((item): item is { salesOrder: Options["salesOrders"][number]; line: Options["salesOrders"][number]["lines"][number]; variant: Variant } => Boolean(item.variant));
     if (!candidates.length) return toast.error("El pedido no tiene variantes del producto seleccionado.");
     const first = candidates[0];
     const signature = (item: typeof first) => [colorPair(item.variant), item.salesOrder.customerBrandId ?? "", item.line.fenceItemId ?? "", item.line.toeInsertItemId ?? "", item.line.heelInsertItemId ?? ""].join("|");
@@ -313,6 +317,16 @@ export function ProductionWorkspace({ permissions }: { permissions: string[] }) 
     const selectedBrand = options.data?.customerBrands.find((brand) => brand.id === first.salesOrder.customerBrandId);
     form.setFieldsValue({ sizeProgram: Array.from(grouped.values()).sort((a, b) => Number(a.size) - Number(b.size)), productionTurns: [], components, customerBrandId: first.salesOrder.customerBrandId ?? undefined, modelLogo: selectedBrand?.name });
     if (compatible.length !== candidates.length) toast.info("Las líneas con otra combinación de color, marca o adiciones deberán producirse en otra orden.");
+  };
+
+  const appliedPreselection = useRef(false);
+  const onRecipeChange = (nextRecipeVersionId: string) => {
+    form.setFieldsValue({ secondaryRecipeVersionId: undefined, salesOrderIds: [], sizeProgram: [], productionTurns: [], customerBrandId: undefined });
+    if (requestedSalesOrderId && !appliedPreselection.current) {
+      form.setFieldValue("salesOrderIds", [requestedSalesOrderId]);
+      loadSalesOrders([requestedSalesOrderId], nextRecipeVersionId);
+      appliedPreselection.current = true;
+    }
   };
 
   const openCompletion = (order: Order) => {
@@ -375,15 +389,16 @@ export function ProductionWorkspace({ permissions }: { permissions: string[] }) 
 
     <Modal className="compact-form-modal" title="Nueva orden de producción" open={open} onCancel={() => setOpen(false)} onOk={() => form.submit()} okText="Crear orden pendiente" confirmLoading={create.isPending} width={1180} destroyOnHidden>
       <Form form={form} layout="vertical" onFinish={(values) => create.mutate(values)} initialValues={{ recipeVersionId: requestedRecipeVersionId, priority: 2, plannedAt: dayjs(), sizeProgram: [], productionTurns: [], components: [], dailyProduction: [] }}>
+        {requestedSalesOrderId && !recipeVersionId ? <Alert type="info" showIcon message={`Pedido preseleccionado: ${options.data?.salesOrders.find((order) => order.id === requestedSalesOrderId)?.number ?? ""}`} description="Elige la formulación C1 y el pedido se vinculará automáticamente." style={{ marginBottom: 12 }} /> : null}
         <Divider titlePlacement="left">Orden y formulaciones</Divider>
         <div className="purchase-form-grid">
           <Form.Item name="warehouseId" label="Almacén" rules={[{ required: true }]}><CreatableSelect createLabel="Nuevo almacén" createDisabled={!permissions.includes("catalogs.manage")} onCreate={() => setQuickWarehouseOpen(true)} showSearch optionFilterProp="label" options={options.data?.warehouses.map((item) => ({ value: item.id, label: `${item.code} · ${item.name}` }))} /></Form.Item>
           <Form.Item name="plannedAt" label="Fecha programada" rules={[{ required: true }]}><DatePicker style={{ width: "100%" }} /></Form.Item>
           <Form.Item name="priority" label="Prioridad" rules={[{ required: true }]}><Select options={[1, 2, 3].map((value) => ({ value, label: `Prioridad ${value}` }))} /></Form.Item>
           <Form.Item name="machineId" label="Máquina"><CreatableSelect createLabel="Nueva máquina" createDisabled={!permissions.includes("machinery.create")} onCreate={() => setQuickMachineOpen(true)} allowClear showSearch optionFilterProp="label" options={options.data?.machines.map((machine) => ({ value: machine.id, label: `${machine.code} · ${machine.name}${machine.status === "MAINTENANCE" ? " · En mantenimiento" : ""}` }))} /></Form.Item>
-          <Form.Item name="recipeVersionId" label="Formulación C1" rules={[{ required: true }]}><Select showSearch optionFilterProp="label" onChange={() => form.setFieldsValue({ secondaryRecipeVersionId: undefined, salesOrderIds: [], sizeProgram: [], productionTurns: [], customerBrandId: undefined })} options={options.data?.recipes.filter((recipe) => recipe.versions[0]).map((recipe) => ({ value: recipe.versions[0].id, label: `${recipe.code} · ${recipe.name} · ${recipe.versions[0].yieldQuantity} pares` }))} /></Form.Item>
+          <Form.Item name="recipeVersionId" label="Formulación C1" rules={[{ required: true }]}><Select showSearch optionFilterProp="label" onChange={onRecipeChange} options={options.data?.recipes.filter((recipe) => recipe.versions[0]).map((recipe) => ({ value: recipe.versions[0].id, label: `${recipe.code} · ${recipe.name} · ${recipe.versions[0].yieldQuantity} pares` }))} /></Form.Item>
           <Form.Item name="secondaryRecipeVersionId" label="Formulación C2"><Select allowClear showSearch optionFilterProp="label" options={options.data?.recipes.filter((recipe) => recipe.productId === selectedRecipe?.productId && recipe.versions[0]?.id !== recipeVersionId).map((recipe) => ({ value: recipe.versions[0].id, label: `${recipe.code} · ${recipe.name} · ${recipe.versions[0].yieldQuantity} pares` }))} /></Form.Item>
-          <Form.Item name="salesOrderIds" label="Pedidos" tooltip="Pedidos de cliente vinculados a la orden; puedes seleccionar varios."><Select mode="multiple" maxTagCount="responsive" allowClear showSearch optionFilterProp="label" placeholder="Selecciona uno o varios pedidos" onChange={loadSalesOrders} options={options.data?.salesOrders.filter((order) => order.lines.some((line) => allowedVariants.some((variant) => variant.id === line.productVariantId))).map((order) => ({ value: order.id, label: `${order.number} · ${order.customer.name}${order.promisedAt ? ` · ${dayjs(order.promisedAt).format("DD/MM/YYYY")}` : ""}` }))} /></Form.Item>
+          <Form.Item name="salesOrderIds" label="Pedidos" tooltip="Pedidos de cliente vinculados a la orden; puedes seleccionar varios."><Select mode="multiple" maxTagCount="responsive" allowClear showSearch optionFilterProp="label" placeholder="Selecciona uno o varios pedidos" onChange={(value: string[]) => loadSalesOrders(value)} options={options.data?.salesOrders.filter((order) => order.lines.some((line) => allowedVariants.some((variant) => variant.id === line.productVariantId))).map((order) => ({ value: order.id, label: `${order.number} · ${order.customer.name}${order.promisedAt ? ` · ${dayjs(order.promisedAt).format("DD/MM/YYYY")}` : ""}` }))} /></Form.Item>
           <Form.Item name="materialItemId" label="Material"><CreatableSelect createLabel="Nuevo material" createDisabled={!permissions.includes("inventory.create_item")} onCreate={() => setQuickMaterialOpen(true)} allowClear showSearch optionFilterProp="label" options={options.data?.materials.map((item) => ({ value: item.id, label: `${item.code} · ${item.name}` }))} /></Form.Item>
         </div>
         {selectedRecipe ? <Alert

@@ -63,7 +63,7 @@ export const workbookSpecs: Record<ImportModule, ModuleSpec> = {
   orders: {
     label: "Pedidos", permission: "orders.read", file: "pedidos",
     sheets: [
-      { name: "Pedidos", columns: ["referencia_carga", "numero_pedido", "cliente_codigo", "marca_cliente", "fecha", "fecha_requerida", "moneda", "tipo_cambio_pen", "estado", "observaciones", "linea_numero", "sku", "cerco_codigo", "inserto_punta_codigo", "inserto_talon_codigo", "cantidad", "precio_neto_unitario", "tasa_igv", "subtotal_neto", "igv", "total_linea"], required: ["referencia_carga", "cliente_codigo", "fecha", "linea_numero", "sku", "cantidad", "precio_neto_unitario"], uniqueBy: [["referencia_carga", "sku"], ["referencia_carga", "linea_numero"], ["numero_pedido", "sku"], ["numero_pedido", "linea_numero"]], numeric: ["linea_numero", "cantidad", "precio_neto_unitario"] },
+      { name: "Pedidos", columns: ["referencia_carga", "numero_pedido", "cliente_codigo", "marca_cliente", "fecha", "fecha_requerida", "moneda", "tipo_cambio_pen", "estado", "atencion", "observaciones", "linea_numero", "sku", "cerco_codigo", "inserto_punta_codigo", "inserto_talon_codigo", "cantidad", "precio_neto_unitario", "tasa_igv", "subtotal_neto", "igv", "total_linea"], required: ["referencia_carga", "cliente_codigo", "fecha", "linea_numero", "sku", "cantidad", "precio_neto_unitario"], uniqueBy: [["referencia_carga", "sku"], ["referencia_carga", "linea_numero"], ["numero_pedido", "sku"], ["numero_pedido", "linea_numero"]], numeric: ["linea_numero", "cantidad", "precio_neto_unitario"], optionalHeaders: ["atencion"] },
     ],
   },
 };
@@ -92,7 +92,7 @@ function exampleValue(column: string): string | number {
     unidad: "KG", categoria: "Calzado", tipos_planta: "CASUAL; URBANO", descripcion: "Suela urbana", codigo_matriz: "I0034", sku: "(se genera)",
     talla: "D39", color: "NEG", color_secundario: "ROJ", material: "EXP", precio_venta: 120, precio_mayorista: 8, precio_semimayorista: 10, precio_minorista: 12, numero_pedido: "(se genera)", cliente_codigo: "CLI-000001", marca_cliente: "Paso Firme",
     cerco_codigo: "COMP-000001", inserto_punta_codigo: "COMP-000003", inserto_talon_codigo: "COMP-000002",
-    fecha_requerida: "2026-10-20", precio_neto_unitario: 100,
+    fecha_requerida: "2026-10-20", precio_neto_unitario: 100, atencion: "STOCK",
     formula_codigo: "(se genera)", nombre_formula: "Compuesto PVC negro", insumo_resultante_codigo: "IE-000001", componente_codigo: "MP-000001", cantidad_componente: 80,
   };
   return examples[column] ?? (column.includes("fecha") ? "2026-10-13" : column.includes("codigo") ? "COD-001" : "Ejemplo");
@@ -208,6 +208,7 @@ function describeColumn(sheet: string, column: string) {
     "Recetas.cantidad": "Cantidad del material necesaria para obtener el rendimiento indicado. Se interpreta en la unidad registrada para ese material (kg, L, und., etc.).",
     "Recetas.costo_manual": "Costo opcional de la receta ingresado por el usuario. El costo calculado se obtiene siempre en el sistema a partir de los materiales y no se importa.",
     "Pedidos.estado": "Estado del pedido, por ejemplo BORRADOR, CONFIRMADO, EN_PROCESO, ATENDIDO o CANCELADO.",
+    "Pedidos.atencion": "Modo de atención del pedido: STOCK se atiende desde existencias y PRODUCCION se produce al recibirlo. Vacío equivale a STOCK.",
   };
   return contextual[`${sheet}.${column}`] ?? columnDescriptions[column] ?? "Dato utilizado por el módulo para registrar o relacionar este campo.";
 }
@@ -306,6 +307,7 @@ const friendlyLabels: Record<string, string> = {
   cliente_codigo: "Código de cliente",
   marca_cliente: "Marca del cliente",
   fecha_requerida: "Fecha requerida",
+  atencion: "Atención",
   precio_neto_unitario: "Precio unitario sin IGV",
   cerco_codigo: "Código de cerco / vira",
   inserto_punta_codigo: "Código de inserto de punta",
@@ -557,6 +559,16 @@ export async function createWorkbook(module: ImportModule, data: WorkbookData = 
             type: "list", allowBlank: false, formulae: ['"PRODUCCION,ALMACEN"'], showInputMessage: true,
             promptTitle: "Destino de la receta", prompt: "PRODUCCION crea una orden; ALMACEN obtiene un insumo elaborado.",
             showErrorMessage: true, errorStyle: "stop", errorTitle: "Destino no válido", error: "Selecciona PRODUCCION o ALMACEN.",
+          };
+        }
+      }
+      if (column === "atencion" && sheetSpec.name === "Pedidos") {
+        const lastRow = Math.max(1001, sheet.rowCount + 100);
+        for (let rowNumber = 2; rowNumber <= lastRow; rowNumber += 1) {
+          sheet.getCell(rowNumber, index + 1).dataValidation = {
+            type: "list", allowBlank: true, formulae: ['"STOCK,PRODUCCION"'], showInputMessage: true,
+            promptTitle: "Atención del pedido", prompt: "STOCK se atiende desde existencias; PRODUCCION se produce al recibirlo. Vacío equivale a STOCK.",
+            showErrorMessage: true, errorStyle: "stop", errorTitle: "Atención no válida", error: "Selecciona STOCK o PRODUCCION.",
           };
         }
       }

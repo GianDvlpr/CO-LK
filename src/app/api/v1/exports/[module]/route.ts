@@ -48,7 +48,7 @@ async function reportData(module: keyof typeof workbookSpecs, companyId: string,
   }
   const items = await prisma.salesOrder.findMany({ where: { companyId, requestedAt: dateRange }, orderBy: { requestedAt: "desc" }, include: { customer: true, customerBrand: true, lines: { include: { productVariant: true, fenceItem: true, toeInsertItem: true, heelInsertItem: true } } } });
   return {
-    Pedidos: items.flatMap((item) => item.lines.map((line, index) => { const subtotal = Number(line.quantity) * Number(line.unitPrice); const tax = subtotal * 0.18; return [item.number, item.number, item.customer.code, item.customerBrand?.name ?? null, date(item.requestedAt), date(item.promisedAt), "PEN", 1, item.status, item.notes, index + 1, line.productVariant.sku, line.fenceItem?.code ?? null, line.toeInsertItem?.code ?? null, line.heelInsertItem?.code ?? null, Number(line.quantity), Number(line.unitPrice), 18, subtotal, tax, subtotal + tax]; })),
+    Pedidos: items.flatMap((item) => item.lines.map((line, index) => { const subtotal = Number(line.quantity) * Number(line.unitPrice); const tax = subtotal * 0.18; return [item.number, item.number, item.customer.code, item.customerBrand?.name ?? null, date(item.requestedAt), date(item.promisedAt), "PEN", 1, item.status, item.fulfillment === "TO_PRODUCE" ? "PRODUCCION" : "STOCK", item.notes, index + 1, line.productVariant.sku, line.fenceItem?.code ?? null, line.toeInsertItem?.code ?? null, line.heelInsertItem?.code ?? null, Number(line.quantity), Number(line.unitPrice), 18, subtotal, tax, subtotal + tax]; })),
   };
 }
 

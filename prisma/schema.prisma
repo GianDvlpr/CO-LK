@@ -129,6 +129,11 @@ enum SalesOrderOrigin {
   IMAGE_ALREADY_PRODUCED
 }
 
+enum SalesOrderFulfillment {
+  FROM_STOCK
+  TO_PRODUCE
+}
+
 enum SizeGroup {
   BABY
   CHILD
@@ -1398,6 +1403,7 @@ model SalesOrder {
   number           String
   status           SalesOrderStatus            @default(DRAFT)
   origin           SalesOrderOrigin            @default(MANUAL)
+  fulfillment      SalesOrderFulfillment       @default(FROM_STOCK)
   requestedAt      DateTime                    @map("requested_at") @db.Date
   promisedAt       DateTime?                   @map("promised_at") @db.Date
   notes            String?

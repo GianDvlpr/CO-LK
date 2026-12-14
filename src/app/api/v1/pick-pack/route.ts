@@ -58,16 +58,22 @@ export async function POST(request: Request) {
       if (!canPrepareSalesOrder(order.status)) throw new Error("ORDER_NOT_CONFIRMED");
       if (order.pickPackOrder) throw new Error("PICK_PACK_EXISTS");
       const reservation = await tx.stockReservation.findFirst({ where: { referenceType: "SALES_ORDER", referenceId: order.id, active: true }, select: { warehouseId: true } });
-      if (!reservation) throw new Error("RESERVATION_NOT_FOUND");
+      let warehouseId = reservation?.warehouseId;
+      if (!warehouseId) {
+        if (order.fulfillment !== "TO_PRODUCE") throw new Error("RESERVATION_NOT_FOUND");
+        const warehouse = await tx.warehouse.findFirst({ where: { companyId: user.companyId, active: true, code: "PRINCIPAL" } }) ?? await tx.warehouse.findFirst({ where: { companyId: user.companyId, active: true }, orderBy: { name: "asc" } });
+        if (!warehouse) throw new Error("WAREHOUSE_NOT_FOUND");
+        warehouseId = warehouse.id;
+      }
       const number = await nextBusinessCode(tx, user.companyId, "PICK_PACK");
-      const created = await tx.pickPackOrder.create({ data: { companyId: user.companyId, salesOrderId: order.id, warehouseId: reservation.warehouseId, number, priority: parsed.data.priority, notes: parsed.data.notes, lines: { create: order.lines.map((line) => ({ salesOrderLineId: line.id, requestedQuantity: line.quantity })) } }, include });
+      const created = await tx.pickPackOrder.create({ data: { companyId: user.companyId, salesOrderId: order.id, warehouseId, number, priority: parsed.data.priority, notes: parsed.data.notes, lines: { create: order.lines.map((line) => ({ salesOrderLineId: line.id, requestedQuantity: line.quantity })) } }, include });
       await tx.auditLog.create({ data: { companyId: user.companyId, userId: user.id, entity: "PickPackOrder", entityId: created.id, action: "CREATE", afterData: { number, salesOrderId: order.id } } });
       await tx.outboxEvent.create({ data: { companyId: user.companyId, topic: `private-company-${user.companyId}`, eventName: "pick_pack.created.v1", aggregateId: created.id, payload: { pickPackOrderId: created.id, number } } });
       return created;
     });
     return apiSuccess(result, 201);
   } catch (error) {
-    const messages: Record<string, [string, string, number]> = { ORDER_NOT_FOUND: ["ORDER_NOT_FOUND", "El pedido no existe.", 404], ORDER_NOT_CONFIRMED: ["ORDER_NOT_CONFIRMED", "Solo se puede preparar un pedido confirmado, en producción o listo.", 422], PICK_PACK_EXISTS: ["PICK_PACK_EXISTS", "El pedido ya tiene una orden de Pick & Pack.", 409], RESERVATION_NOT_FOUND: ["RESERVATION_NOT_FOUND", "El pedido no tiene stock reservado.", 422] };
+    const messages: Record<string, [string, string, number]> = { ORDER_NOT_FOUND: ["ORDER_NOT_FOUND", "El pedido no existe.", 404], ORDER_NOT_CONFIRMED: ["ORDER_NOT_CONFIRMED", "Solo se puede preparar un pedido confirmado, en producción o listo.", 422], PICK_PACK_EXISTS: ["PICK_PACK_EXISTS", "El pedido ya tiene una orden de Pick & Pack.", 409], RESERVATION_NOT_FOUND: ["RESERVATION_NOT_FOUND", "El pedido no tiene stock reservado.", 422], WAREHOUSE_NOT_FOUND: ["WAREHOUSE_NOT_FOUND", "No existe un almacén activo para preparar el pedido.", 422] };
     if (error instanceof Error && messages[error.message]) { const [code, message, status] = messages[error.message]; return apiError(code, message, status); }
     const response = known(error); if (response) return response; throw error;
   }
