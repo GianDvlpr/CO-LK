@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   getAiModelOptions,
+  mergeAiModelOptions,
   NVIDIA_BUILD_MODELS,
   readAiProviderConfig,
 } from "@/modules/ai-chat/infrastructure/config";
@@ -36,5 +37,19 @@ describe("configuración de modelos de IA", () => {
       model: allowedModel,
       apiKey: "nvidia-test",
     });
+  });
+
+  it("aplica altas y desactivaciones administradas sin exponer NVIDIA a otros roles", () => {
+    vi.stubEnv("OPENAI_API_KEY", "openai-test");
+    vi.stubEnv("NVIDIA_API_KEY", "nvidia-test");
+    const defaultOpenAi = getAiModelOptions(false).find((item) => item.provider === "openai")!;
+    const rows = [
+      { id: "disabled", provider: "openai", model: defaultOpenAi.model!, label: "OpenAI desactivado", active: false },
+      { id: "custom", provider: "openai", model: "gpt-custom", label: "Modelo personalizado", active: true },
+      { id: "nvidia", provider: "nvidia", model: "custom/nvidia", label: "NVIDIA personalizado", active: true },
+    ];
+
+    expect(mergeAiModelOptions(rows, false).map((item) => item.model)).toEqual(["gpt-custom"]);
+    expect(mergeAiModelOptions(rows, true)).toContainEqual(expect.objectContaining({ model: "custom/nvidia", provider: "nvidia" }));
   });
 });

@@ -6,7 +6,7 @@ import { aiToolDefinitions, executeAiTool } from "@/modules/ai-chat/application/
 import { isReadyQuotationPreparation } from "@/modules/ai-chat/application/quotation-draft";
 import type { AiChatRequest } from "@/modules/ai-chat/application/schemas";
 import type { AiChatResult } from "@/modules/ai-chat/domain/types";
-import { readAiProviderConfig } from "@/modules/ai-chat/infrastructure/config";
+import { readManagedAiProviderConfig } from "@/modules/ai-chat/infrastructure/config";
 import { chatWithAnthropic, chatWithOpenAi, chatWithOpenAiCompatible } from "@/modules/ai-chat/infrastructure/provider-client";
 
 function systemInstructions() {
@@ -56,7 +56,7 @@ export async function answerAiChat(
   if (request.provider === "nvidia" && !actor.isSuperadmin) {
     throw new AiChatError("AI_PROVIDER_FORBIDDEN", "Los modelos experimentales de NVIDIA están disponibles únicamente para SUPERADMIN.", 403);
   }
-  const config = readAiProviderConfig(request.provider, request.model, actor.isSuperadmin);
+  const config = await readManagedAiProviderConfig(database, actor.companyId, request.provider, request.model, actor.isSuperadmin);
   if (!config) {
     const providerName = request.provider === "openai"
       ? "OpenAI"

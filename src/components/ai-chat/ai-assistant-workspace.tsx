@@ -6,6 +6,7 @@ import {
   DeleteOutlined,
   RobotOutlined,
   SendOutlined,
+  SettingOutlined,
   UserOutlined,
 } from "@ant-design/icons";
 import { useQueryClient } from "@tanstack/react-query";
@@ -13,6 +14,7 @@ import { Alert, Avatar, Button, Card, Empty, Input, Modal, Select, Space, Spin, 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ModuleHeadingIntro } from "@/components/common/module-heading-intro";
+import { AiModelManager } from "@/components/ai-chat/ai-model-manager";
 import type { AiChatMessage, AiChatResult, AiModelOption, AiQuotationDraft } from "@/modules/ai-chat/domain/types";
 
 type DisplayMessage = AiChatMessage & {
@@ -91,7 +93,8 @@ function useAiConversation(availableModels: AiModelOption[]) {
   const [messages, setMessages] = useState<DisplayMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [loading, setLoading] = useState(false);
-  const selection = availableModels.find((model) => model.key === modelKey) ?? availableModels[0];
+  const effectiveModelKey = availableModels.some((model) => model.key === modelKey) ? modelKey : availableModels[0]?.key ?? "";
+  const selection = availableModels.find((model) => model.key === effectiveModelKey) ?? availableModels[0];
   const configured = Boolean(selection);
   const providerLabel = selection?.label ?? "Asistente IA";
   const apiMessages = useMemo(() => messages.map(({ role, content }) => ({ role, content })), [messages]);
@@ -172,7 +175,7 @@ function useAiConversation(availableModels: AiModelOption[]) {
     loading,
     messages,
     providerLabel,
-    modelKey,
+    modelKey: effectiveModelKey,
     reset,
     send,
     setDraft,
@@ -253,7 +256,7 @@ function ConversationMessages({
     >
       <Avatar size={compact ? "small" : "default"} icon={message.role === "user" ? <UserOutlined /> : <RobotOutlined />} />
       <div className="ai-chat-bubble">
-        <Typography.Text strong>{message.role === "user" ? "Tú" : conversation.providerLabel}</Typography.Text>
+        <Typography.Text className="ai-chat-message-author" strong>{message.role === "user" ? "Tú" : conversation.providerLabel}</Typography.Text>
         <Typography.Paragraph>{message.content}</Typography.Paragraph>
         {message.quotationDraft ? <QuotationDraftCard
           draft={message.quotationDraft}
@@ -368,10 +371,12 @@ export function AiAssistantWorkspace({ availableModels }: { availableModels: AiM
   </div>;
 }
 
-export function AiAssistantWidget({ availableModels }: { availableModels: AiModelOption[] }) {
+export function AiAssistantWidget({ availableModels, isSuperadmin = false }: { availableModels: AiModelOption[]; isSuperadmin?: boolean }) {
   const [open, setOpen] = useState(false);
+  const [managerOpen, setManagerOpen] = useState(false);
+  const [modelOptions, setModelOptions] = useState(availableModels);
   const [suggestions, setSuggestions] = useState<readonly string[]>(() => suggestedQuestions.slice(0, 2));
-  const conversation = useAiConversation(availableModels);
+  const conversation = useAiConversation(modelOptions);
 
   const openChat = () => {
     setSuggestions(pickSuggestedQuestions());
@@ -406,13 +411,17 @@ export function AiAssistantWidget({ availableModels }: { availableModels: AiMode
     </button>;
   }
 
-  return <aside id="ai-chat-widget" className="ai-chat-widget" aria-label="Asistente IA">
+  return <>
+  <aside id="ai-chat-widget" className="ai-chat-widget" aria-label="Asistente IA">
     <div className="ai-chat-widget-header">
       <div className="ai-chat-widget-title">
         <span className="ai-chat-widget-logo"><RobotOutlined /></span>
         <span><strong>Asistente IA</strong><small>Consultas y cotizaciones</small></span>
       </div>
       <Space size={2}>
+        {isSuperadmin ? <Tooltip title="Administrar modelos">
+          <Button type="text" icon={<SettingOutlined />} aria-label="Administrar modelos de IA" onClick={() => setManagerOpen(true)} />
+        </Tooltip> : null}
         <Tooltip title="Nueva conversación">
           <Button
             type="text"
@@ -429,7 +438,8 @@ export function AiAssistantWidget({ availableModels }: { availableModels: AiMode
     </div>
 
     <div className="ai-chat-widget-toolbar">
-      <ModelSelect availableModels={availableModels} conversation={conversation} compact />
+      <span className={`ai-chat-model-caption${conversation.configured ? "" : " ai-chat-model-caption-offline"}`}><small>Modelo activo</small><span><i /> {conversation.configured ? "Disponible" : "Sin configurar"}</span></span>
+      <ModelSelect availableModels={modelOptions} conversation={conversation} compact />
     </div>
 
     {!conversation.configured ? <Alert
@@ -442,5 +452,7 @@ export function AiAssistantWidget({ availableModels }: { availableModels: AiMode
     <ConversationMessages conversation={conversation} suggestions={suggestions} compact />
     <ChatComposer conversation={conversation} compact />
     <div className="ai-chat-widget-footnote">Consulta datos autorizados y crea cotizaciones solo después de tu confirmación.</div>
-  </aside>;
+  </aside>
+  <AiModelManager open={managerOpen} onClose={() => setManagerOpen(false)} onModelsChange={setModelOptions} />
+  </>;
 }

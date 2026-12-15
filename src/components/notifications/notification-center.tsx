@@ -1,8 +1,8 @@
 "use client";
 
-import { BellOutlined, CheckOutlined } from "@ant-design/icons";
+import { BellOutlined, CalendarOutlined, CheckCircleOutlined, CheckOutlined, DatabaseOutlined, ShoppingCartOutlined, ToolOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Badge, Button, Empty, List, Popover, Space, Spin, Typography } from "antd";
+import { Badge, Button, Empty, List, Popover, Spin, Typography } from "antd";
 import dayjs from "dayjs";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
@@ -13,6 +13,14 @@ import type { Channel } from "pusher-js";
 type NotificationItem = { id: string; type: string; title: string; message: string; readAt?: string; createdAt: string };
 type NotificationsResponse = { items: NotificationItem[]; unreadCount: number };
 type RealtimeEvent = { eventId: string; eventName: string; notification?: { title: string; message: string } | null };
+
+function notificationVisual(type: string) {
+  if (type.startsWith("PRODUCTION")) return { tone: "production", icon: <ToolOutlined /> };
+  if (type.startsWith("ORDER") || type.startsWith("PICK_PACK")) return { tone: "orders", icon: <ShoppingCartOutlined /> };
+  if (type.startsWith("INVENTORY") || type.startsWith("IMPORT")) return { tone: "inventory", icon: <DatabaseOutlined /> };
+  if (type.startsWith("CALENDAR")) return { tone: "calendar", icon: <CalendarOutlined /> };
+  return { tone: "success", icon: <CheckCircleOutlined /> };
+}
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
@@ -77,8 +85,24 @@ export function NotificationCenter({ companyId, permissions }: { companyId: stri
   }, [companyId, permissions, queryClient]);
 
   const content = <div className="notification-popover">
-    <div className="notification-heading"><div><strong>Notificaciones</strong><Typography.Text type="secondary">Actividad operativa reciente</Typography.Text></div>{notifications.data?.unreadCount ? <Button type="text" size="small" icon={<CheckOutlined />} loading={markAllRead.isPending} onClick={() => markAllRead.mutate()}>Marcar todas</Button> : null}</div>
-    {notifications.isLoading ? <div className="notification-loading"><Spin /></div> : notifications.data?.items.length ? <List dataSource={notifications.data.items} renderItem={(item) => <List.Item className={item.readAt ? "" : "notification-unread"} onClick={() => { if (!item.readAt) markRead.mutate(item.id); }}><List.Item.Meta title={<Space><span>{item.title}</span>{!item.readAt ? <Badge status="processing" /> : null}</Space>} description={<><div>{item.message}</div><small>{dayjs(item.createdAt).format("DD/MM/YYYY HH:mm")}</small></>} /></List.Item>} /> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No hay notificaciones" />}
+    <div className="notification-heading">
+      <div className="notification-heading-copy"><span className="notification-heading-icon"><BellOutlined /></span><div><strong>Notificaciones</strong><Typography.Text type="secondary">Actividad operativa reciente</Typography.Text></div></div>
+      {notifications.data?.unreadCount ? <Button type="text" size="small" icon={<CheckOutlined />} loading={markAllRead.isPending} onClick={() => markAllRead.mutate()}>Marcar todas</Button> : null}
+    </div>
+    <div className="notification-summary"><strong>{notifications.data?.unreadCount ?? 0}</strong><span>{notifications.data?.unreadCount === 1 ? "pendiente de revisar" : "pendientes de revisar"}</span></div>
+    {notifications.isLoading ? <div className="notification-loading"><Spin /></div> : notifications.data?.items.length ? <List dataSource={notifications.data.items} renderItem={(item) => {
+      const visual = notificationVisual(item.type);
+      return <List.Item className={item.readAt ? "notification-read" : "notification-unread"}>
+        <button type="button" className="notification-item-button" onClick={() => { if (!item.readAt) markRead.mutate(item.id); }}>
+          <span className={`notification-item-icon notification-item-icon-${visual.tone}`}>{visual.icon}</span>
+          <span className="notification-item-content">
+            <span className="notification-item-title"><strong>{item.title}</strong>{!item.readAt ? <i aria-label="Sin leer" /> : null}</span>
+            <span className="notification-item-message">{item.message}</span>
+            <small>{dayjs(item.createdAt).format("DD MMM · HH:mm")}</small>
+          </span>
+        </button>
+      </List.Item>;
+    }} /> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Todo al día: no hay notificaciones" />}
   </div>;
 
   return <Popover placement="bottomRight" trigger="click" content={content} arrow={false} classNames={{ root: "notification-overlay" }}><Badge count={notifications.data?.unreadCount ?? 0} overflowCount={99} size="small"><Button type="text" aria-label="Notificaciones" icon={<BellOutlined />} /></Badge></Popover>;

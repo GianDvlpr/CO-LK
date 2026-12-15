@@ -24,6 +24,7 @@ Este documento resume el comportamiento que no debe cambiarse accidentalmente. A
 - `SUPERADMIN` tiene todos los permisos. `ADMIN` no administra usuarios, roles ni sesiones.
 - Un usuario sin el rol `SUPERADMIN` no puede ver cuentas superadministradoras en el módulo Usuarios, recibir el rol `SUPERADMIN` entre las opciones disponibles, ni consultar o modificar esas cuentas mediante la API.
 - Un superadministrador puede restablecer la contraseña de otro usuario, pero no la propia mediante ese flujo.
+- Solo `SUPERADMIN` administra los modelos del Asistente IA. La configuración guarda proveedor, identificador, nombre visible y estado por empresa, nunca claves API. Un modelo inactivo no se ofrece en el chat y también se rechaza en el servidor; NVIDIA Build continúa siendo exclusivo de `SUPERADMIN`.
 - Desactivar un usuario revoca sus sesiones activas.
 - Cada usuario puede tener una foto de perfil opcional, almacenada en Cloudinary y gestionada por quien tenga `users.update`; se muestra en la barra superior y en el módulo Usuarios. Antes de subirla, la interfaz permite moverla y ajustar el zoom dentro de un recorte cuadrado; el resultado se normaliza a 512 × 512 px.
 - Cada cuenta conserva su propio tema. El usuario puede elegir modo claro u oscuro y las paletas verde, morado, rosado o violeta; el cambio se guarda en PostgreSQL y queda auditado como `UPDATE_THEME`.

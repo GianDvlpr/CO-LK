@@ -287,6 +287,7 @@ model Company {
   productCostStructures    ProductCostStructure[]
   productionOrders         ProductionOrder[]
   productionOperators      ProductionOperator[]
+  aiModelConfigurations    AiModelConfiguration[]
   customers                Customer[]
   quotations               Quotation[]
   salesOrders              SalesOrder[]
@@ -1199,6 +1200,22 @@ model ProductionOperator {
   @@unique([companyId, name])
   @@index([companyId, active, name])
   @@map("production_operators")
+}
+
+model AiModelConfiguration {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  provider  String   @db.VarChar(20)
+  model     String   @db.VarChar(200)
+  label     String   @db.VarChar(150)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, provider, model])
+  @@index([companyId, active, provider])
+  @@map("ai_model_configurations")
 }
 
 model Machine {

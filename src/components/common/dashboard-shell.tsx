@@ -334,7 +334,7 @@ export function DashboardShell({ children, user, availableAiModels }: DashboardS
           <main className="app-content">{children}</main>
         </Content>
       </Layout>
-      {user.permissions.includes("sales.read") ? <AiAssistantWidget availableModels={availableAiModels} /> : null}
+      {user.permissions.includes("sales.read") ? <AiAssistantWidget availableModels={availableAiModels} isSuperadmin={user.roles.includes("SUPERADMIN")} /> : null}
     </Layout>
   );
 }
