@@ -125,19 +125,25 @@ function calculatePlannedRecipeConsumption(plannedPairs: number, recipes: (Optio
   return Array.from(totals.values()).sort((left, right) => left.name.localeCompare(right.name));
 }
 
-function setVariantSnapshot(form: FormInstance, path: "sizeProgram" | "productionTurns", fieldName: number, variant: Variant, turnIndex?: number) {
-  const base: (string | number)[] = path === "sizeProgram" ? [path, fieldName] : [path, turnIndex!, "quantities", fieldName];
-  form.setFieldValue([...base, "sku"], variant.sku);
-  form.setFieldValue([...base, "size"], variant.size.name);
-  if (path === "sizeProgram") form.setFieldValue([...base, "color"], colorLabel(variant));
-}
-
 function ProductionDetailsFields({ form, variants, materials, customerBrands = [], structureLocked = false, canCreateItem = false }: { form: FormInstance; variants: Variant[]; materials: Options["materials"]; customerBrands?: BrandOption[]; structureLocked?: boolean; canCreateItem?: boolean }) {
   const program = (Form.useWatch("sizeProgram", form) ?? []) as SizeProgram[];
   const [quickComponentIndex, setQuickComponentIndex] = useState<number>();
+  const [anchorPair, setAnchorPair] = useState<string>();
   const firstVariant = variants.find((item) => item.id === program.find((item) => item?.productVariantId)?.productVariantId);
-  const compatibleVariants = firstVariant ? variants.filter((item) => colorPair(item) === colorPair(firstVariant)) : variants;
+  const pairOptions = Array.from(new Set(variants.map((item) => colorPair(item)))).map((pair) => {
+    const sample = variants.find((item) => colorPair(item) === pair)!;
+    return { value: pair, label: sample.secondaryColor ? `C1 ${sample.color.name} · C2 ${sample.secondaryColor.name}` : `C1 ${sample.color.name} · Monocolor` };
+  });
+  const activePair = firstVariant ? colorPair(firstVariant) : (anchorPair ?? pairOptions[0]?.value);
+  const gridVariants = variants.filter((item) => colorPair(item) === activePair).sort((left, right) => (left.size.sortOrder - right.size.sortOrder) || left.size.name.localeCompare(right.size.name, "es", { numeric: true }));
   const programmedVariants = program.map((item) => variants.find((variant) => variant.id === item?.productVariantId)).filter((item): item is Variant => Boolean(item));
+
+  function updateProgram(variant: Variant, pairs: number) {
+    const current = (form.getFieldValue("sizeProgram") ?? []) as SizeProgram[];
+    const rest = current.filter((item) => item?.productVariantId !== variant.id);
+    const next = pairs > 0 ? [...rest, { productVariantId: variant.id, sku: variant.sku, size: variant.size.name, color: colorLabel(variant), requestedPairs: pairs }] : rest;
+    form.setFieldValue("sizeProgram", next);
+  }
 
   return <>
     <Divider titlePlacement="left">Datos técnicos</Divider>
@@ -150,21 +156,22 @@ function ProductionDetailsFields({ form, variants, materials, customerBrands = [
 
     <Divider titlePlacement="left">Programación de pares por talla</Divider>
     {firstVariant ? <Alert type="info" showIcon message={`${firstVariant.product.matrixCode} · C1 ${firstVariant.color.name}${firstVariant.secondaryColor ? ` · C2 ${firstVariant.secondaryColor.name}` : " · Monocolor"}`} style={{ marginBottom: 12 }} /> : null}
-    <Form.List name="sizeProgram">
-      {(fields, { add, remove }) => <Space direction="vertical" style={{ width: "100%" }}>
-        {fields.map((field) => <div key={field.key} className="purchase-form-grid">
-          <Form.Item {...field} name={[field.name, "productVariantId"]} label="SKU / talla" rules={[{ required: true, message: "Selecciona una talla." }]}>
-            <Select disabled={structureLocked} showSearch optionFilterProp="label" onChange={(id) => { const variant = variants.find((item) => item.id === id); if (variant) setVariantSnapshot(form, "sizeProgram", field.name, variant); }} options={compatibleVariants.map((variant) => ({ value: variant.id, label: `${variant.sku} · Talla ${variant.size.name} · ${colorLabel(variant)}`, disabled: program.some((item, index) => index !== field.name && item?.productVariantId === variant.id) }))} />
-          </Form.Item>
-          <Form.Item {...field} name={[field.name, "sku"]} hidden><Input /></Form.Item>
-          <Form.Item {...field} name={[field.name, "size"]} hidden><Input /></Form.Item>
-          <Form.Item {...field} name={[field.name, "color"]} hidden><Input /></Form.Item>
-          <Form.Item {...field} name={[field.name, "requestedPairs"]} label="Pares a fabricar" rules={[{ required: true }]}><InputNumber disabled={structureLocked} min={1} precision={0} style={{ width: "100%" }} /></Form.Item>
-          {!structureLocked ? <Form.Item label=" "><Button danger type="text" icon={<DeleteOutlined />} onClick={() => remove(field.name)}>Quitar</Button></Form.Item> : null}
-        </div>)}
-        {!structureLocked ? <Button type="dashed" icon={<PlusOutlined />} disabled={!variants.length} onClick={() => add({ requestedPairs: 1 })}>Agregar talla</Button> : null}
-      </Space>}
-    </Form.List>
+    {pairOptions.length ? <>
+      <Form.Item label="Combinación de colores" style={{ maxWidth: 420 }} tooltip="El cuadro muestra las tallas de una sola combinación C1/C2 por orden.">
+        <Select disabled={structureLocked || Boolean(firstVariant)} value={activePair} onChange={setAnchorPair} options={pairOptions.map((option) => ({ ...option, label: option.label }))} />
+      </Form.Item>
+      <div className="size-grid-modal">
+        {gridVariants.map((variant) => {
+          const entry = program.find((item) => item?.productVariantId === variant.id);
+          const value = entry ? Number(entry.requestedPairs) : 0;
+          return <div key={variant.id} className="size-grid-cell">
+            <strong className="size-grid-size">Talla {variant.size.name}</strong>
+            <Typography.Text type="secondary" ellipsis={{ tooltip: variant.sku }} className="size-grid-sku">{variant.sku}</Typography.Text>
+            <InputNumber min={0} precision={0} disabled={structureLocked} value={value || undefined} onChange={(next) => updateProgram(variant, next ?? 0)} placeholder="0" aria-label={`Pares talla ${variant.size.name}`} style={{ width: "100%" }} />
+          </div>;
+        })}
+      </div>
+    </> : <Alert type="warning" showIcon message="No hay tallas disponibles para programar." />}
 
     <Divider titlePlacement="left">Componentes integrados</Divider>
     <Form.List name="components">
@@ -423,7 +430,7 @@ export function ProductionWorkspace({ permissions }: { permissions: string[] }) 
     </Card>
 
     <Modal className="compact-form-modal" title="Nueva orden de producción" open={open} onCancel={() => setOpen(false)} onOk={() => form.submit()} okText="Crear orden pendiente" confirmLoading={create.isPending} width={1180} destroyOnHidden>
-      <Form form={form} layout="vertical" onFinish={(values) => create.mutate(values)} initialValues={{ recipeVersionId: requestedRecipeVersionId, priority: 2, plannedAt: dayjs(), sizeProgram: [], productionTurns: [], components: [], dailyProduction: [] }}>
+      <Form form={form} layout="vertical" onFinish={(values) => { if (!plannedPairs) { toast.error("Programa al menos una talla con pares."); return; } create.mutate(values); }} initialValues={{ recipeVersionId: requestedRecipeVersionId, priority: 2, plannedAt: dayjs(), sizeProgram: [], productionTurns: [], components: [], dailyProduction: [] }}>
         {requestedSalesOrderId && !recipeVersionId && options.data?.recipes.length ? <Alert type="info" showIcon message={`Pedido preseleccionado: ${options.data?.salesOrders.find((order) => order.id === requestedSalesOrderId)?.number ?? ""}`} description="Elige la formulación C1 y el pedido se vinculará automáticamente; también puedes continuar sin formulación." style={{ marginBottom: 12 }} /> : null}
         {!options.data?.recipes.length ? <Alert type="warning" showIcon message="No hay formulaciones activas." description="Puedes crear la orden sin formulación y asignarla después en Editar; sin ella no podrás liberarla ni iniciarla." style={{ marginBottom: 12 }} /> : null}
         <Divider titlePlacement="left">Orden y formulaciones</Divider>
