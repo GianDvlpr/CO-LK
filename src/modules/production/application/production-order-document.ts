@@ -17,7 +17,7 @@ export type ProductionOrderDocumentData = {
     color: { code: string; name: string };
     secondaryColor: { code: string; name: string } | null;
   };
-  recipeVersion: { recipe: { code: string; name: string } };
+  recipeVersion: { recipe: { code: string; name: string } } | null;
   secondaryRecipeVersion: { recipe: { code: string; name: string } } | null;
   salesOrders: { salesOrder: { number: string } }[];
   materialItem: { code: string; name: string } | null;
@@ -79,7 +79,7 @@ export function componentRows(order: ProductionOrderDocumentData) {
     };
   });
   rows.push(
-    { label: "Formulación C1", code: `${order.recipeVersion.recipe.code} · ${order.recipeVersion.recipe.name}`, detail: order.productVariant.color.name },
+    { label: "Formulación C1", code: order.recipeVersion ? `${order.recipeVersion.recipe.code} · ${order.recipeVersion.recipe.name}` : "", detail: order.productVariant.color.name },
     { label: "Formulación C2", code: order.secondaryRecipeVersion ? `${order.secondaryRecipeVersion.recipe.code} · ${order.secondaryRecipeVersion.recipe.name}` : "", detail: order.productVariant.secondaryColor?.name ?? "" },
   );
   return rows;

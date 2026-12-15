@@ -1129,7 +1129,7 @@ model ProductionOrder {
   targetType               ProductionTargetType        @default(PRODUCT) @map("target_type")
   productVariantId         String?                     @map("product_variant_id") @db.Uuid
   outputItemId             String?                     @map("output_item_id") @db.Uuid
-  recipeVersionId          String                      @map("recipe_version_id") @db.Uuid
+  recipeVersionId          String?                     @map("recipe_version_id") @db.Uuid
   secondaryRecipeVersionId String?                     @map("secondary_recipe_version_id") @db.Uuid
   customerBrandId          String?                     @map("customer_brand_id") @db.Uuid
   materialItemId           String?                     @map("material_item_id") @db.Uuid
@@ -1169,7 +1169,7 @@ model ProductionOrder {
   warehouse                Warehouse                   @relation(fields: [warehouseId], references: [id])
   productVariant           ProductVariant?             @relation(fields: [productVariantId], references: [id])
   outputItem               InventoryItem?              @relation("ProductionOrderOutputItem", fields: [outputItemId], references: [id])
-  recipeVersion            RecipeVersion               @relation("PrimaryProductionRecipe", fields: [recipeVersionId], references: [id])
+  recipeVersion            RecipeVersion?              @relation("PrimaryProductionRecipe", fields: [recipeVersionId], references: [id])
   secondaryRecipeVersion   RecipeVersion?              @relation("SecondaryProductionRecipe", fields: [secondaryRecipeVersionId], references: [id])
   customerBrand            CustomerBrand?              @relation(fields: [customerBrandId], references: [id], onDelete: SetNull)
   salesOrders              ProductionOrderSalesOrder[]

@@ -962,6 +962,25 @@ a {
   font-size: 11px;
 }
 
+.order-for-production-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.order-for-production-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
 .order-size-summary {
   display: flex;
   flex-wrap: wrap;

@@ -1,5 +1,6 @@
 import Decimal from "decimal.js";
 import { Prisma } from "@prisma/client";
+import { z } from "zod";
 import { prisma } from "@/lib/database/prisma";
 import { apiError, apiSuccess } from "@/lib/http/api-response";
 import { AuthError } from "@/modules/auth/application/auth-errors";
@@ -18,19 +19,24 @@ function programKeys(value: unknown) {
   return value.filter((item): item is { productVariantId: string; requestedPairs: Decimal.Value } => Boolean(item && typeof item === "object" && "productVariantId" in item && "requestedPairs" in item)).map((item) => `${item.productVariantId}|${new Decimal(item.requestedPairs).toString()}`).sort();
 }
 
+const schema = productionSheetSchema.extend({
+  recipeVersionId: z.uuid().nullable().optional(),
+  secondaryRecipeVersionId: z.uuid().nullable().optional(),
+});
+
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
     requireSameOrigin(request);
     const user = await requirePermission("production.create");
-    const parsed = productionSheetSchema.safeParse(await request.json().catch(() => null));
+    const parsed = schema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return apiError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "La ficha contiene datos inválidos.", 400);
     const { id } = await context.params;
     const existing = await prisma.productionOrder.findFirst({
       where: { id, companyId: user.companyId },
       include: {
         productVariant: true,
-        recipeVersion: { include: { ingredients: true, costStructure: true } },
-        secondaryRecipeVersion: { include: { ingredients: true, costStructure: true } },
+        recipeVersion: { include: { recipe: true, ingredients: true, costStructure: true } },
+        secondaryRecipeVersion: { include: { recipe: true, ingredients: true, costStructure: true } },
         salesOrders: { include: { salesOrder: { include: { lines: true } } } },
         components: true,
       },
@@ -52,6 +58,22 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     ]);
     if (variants.length !== variantIds.length || componentItems.length !== componentIds.length) return apiError("PRODUCTION_INVALID_REFERENCE", "Una talla o componente ya no está disponible.", 422);
     if (variants.some((variant) => variant.colorId !== existingVariant.colorId || (variant.secondaryColorId ?? null) !== (existingVariant.secondaryColorId ?? null))) return apiError("PRODUCTION_INVALID_COLOR_PAIR", "Todas las tallas deben conservar la combinación C1/C2 de la orden.", 422);
+    const recipeChanged = parsed.data.recipeVersionId !== undefined || parsed.data.secondaryRecipeVersionId !== undefined;
+    if (recipeChanged && existing.status !== "DRAFT") return apiError("PRODUCTION_RECIPE_LOCKED", "La formulación solo puede cambiar mientras la orden está pendiente.", 422);
+    let primaryVersion = existing.recipeVersion;
+    let secondaryVersion = existing.secondaryRecipeVersion;
+    if (recipeChanged) {
+      const requestedPrimary = parsed.data.recipeVersionId ?? null;
+      const requestedSecondary = parsed.data.secondaryRecipeVersionId ?? null;
+      primaryVersion = requestedPrimary ? await prisma.recipeVersion.findFirst({ where: { id: requestedPrimary, isActive: true, recipe: { companyId: user.companyId, status: "ACTIVE", productId: { not: null } } }, include: { recipe: true, ingredients: true, costStructure: true } }) : null;
+      if (requestedPrimary && !primaryVersion) return apiError("PRODUCTION_INVALID_REFERENCE", "La formulación C1 no está activa o no produce un producto terminado.", 422);
+      secondaryVersion = requestedSecondary ? await prisma.recipeVersion.findFirst({ where: { id: requestedSecondary, isActive: true, recipe: { companyId: user.companyId, status: "ACTIVE", productId: { not: null } } }, include: { recipe: true, ingredients: true, costStructure: true } }) : null;
+      if (requestedSecondary && !secondaryVersion) return apiError("PRODUCTION_INVALID_REFERENCE", "La formulación C2 no está activa o no produce un producto terminado.", 422);
+      if (secondaryVersion && !primaryVersion) return apiError("PRODUCTION_INVALID_RECIPE_PAIR", "La formulación C2 requiere seleccionar también la formulación C1.", 422);
+      if (primaryVersion && secondaryVersion && secondaryVersion.recipe.productId !== primaryVersion.recipe.productId) return apiError("PRODUCTION_INVALID_RECIPE_PAIR", "Las formulaciones C1 y C2 deben pertenecer al mismo producto.", 422);
+      if (primaryVersion && primaryVersion.recipe.productId !== existingVariant.productId) return apiError("PRODUCTION_INVALID_REFERENCE", "La formulación debe pertenecer al producto de la orden.", 422);
+      if (primaryVersion && Boolean(existingVariant.secondaryColorId) !== Boolean(secondaryVersion)) return apiError("PRODUCTION_INVALID_RECIPE_PAIR", existingVariant.secondaryColorId ? "Una suela bicolor requiere la formulación C2." : "Una suela monocolor no debe incluir formulación C2.", 422);
+    }
     const variantById = new Map(variants.map((variant) => [variant.id, variant]));
     const normalized = {
       ...parsed.data,
@@ -92,10 +114,10 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       if (existing.status === "DRAFT") {
         const plannedMaterials = new Map<string, Decimal>();
         const add = (itemId: string, quantity: Decimal) => plannedMaterials.set(itemId, (plannedMaterials.get(itemId) ?? new Decimal(0)).add(quantity).toDecimalPlaces(6));
-        const primaryRuns = plannedQuantity.div(existing.recipeVersion.yieldQuantity.toString()).toDecimalPlaces(6);
-        const secondaryRuns = existing.secondaryRecipeVersion ? plannedQuantity.div(existing.secondaryRecipeVersion.yieldQuantity.toString()).toDecimalPlaces(6) : null;
-        for (const ingredient of existing.recipeVersion.ingredients) add(ingredient.itemId, new Decimal(ingredient.quantity.toString()).mul(primaryRuns));
-        if (existing.secondaryRecipeVersion && secondaryRuns) for (const ingredient of existing.secondaryRecipeVersion.ingredients) add(ingredient.itemId, new Decimal(ingredient.quantity.toString()).mul(secondaryRuns));
+        const primaryRuns = primaryVersion ? plannedQuantity.div(primaryVersion.yieldQuantity.toString()).toDecimalPlaces(6) : new Decimal(0);
+        const secondaryRuns = primaryVersion && secondaryVersion ? plannedQuantity.div(secondaryVersion.yieldQuantity.toString()).toDecimalPlaces(6) : null;
+        if (primaryVersion) for (const ingredient of primaryVersion.ingredients) add(ingredient.itemId, new Decimal(ingredient.quantity.toString()).mul(primaryRuns));
+        if (secondaryVersion && secondaryRuns) for (const ingredient of secondaryVersion.ingredients) add(ingredient.itemId, new Decimal(ingredient.quantity.toString()).mul(secondaryRuns));
         for (const component of normalized.components) add(component.itemId, new Decimal(component.quantity));
         await tx.productionMaterial.deleteMany({ where: { productionOrderId: id } });
         await tx.productionComponent.deleteMany({ where: { productionOrderId: id } });
@@ -115,10 +137,10 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
           customerBrandId: values.customerBrandId ?? null,
           productVariantId: values.sizeProgram[0].productVariantId,
           ...(existing.status === "DRAFT" ? (() => {
-            const primaryRuns = plannedQuantity.div(existing.recipeVersion.yieldQuantity.toString()).toDecimalPlaces(6);
-            const secondaryRuns = existing.secondaryRecipeVersion ? plannedQuantity.div(existing.secondaryRecipeVersion.yieldQuantity.toString()).toDecimalPlaces(6) : null;
-            const tariff = (field: "laborTariff" | "energyTariff" | "waterTariff" | "machineryCost") => new Decimal(existing.recipeVersion.costStructure?.[field].toString() ?? 0).mul(primaryRuns).add(new Decimal(existing.secondaryRecipeVersion?.costStructure?.[field].toString() ?? 0).mul(secondaryRuns ?? 0)).toDecimalPlaces(6);
-            return { plannedQuantity, recipeRuns: primaryRuns, secondaryRecipeRuns: secondaryRuns, laborTariff: tariff("laborTariff"), energyTariff: tariff("energyTariff"), waterTariff: tariff("waterTariff"), machineryCost: tariff("machineryCost") };
+            const primaryRuns = primaryVersion ? plannedQuantity.div(primaryVersion.yieldQuantity.toString()).toDecimalPlaces(6) : new Decimal(0);
+            const secondaryRuns = primaryVersion && secondaryVersion ? plannedQuantity.div(secondaryVersion.yieldQuantity.toString()).toDecimalPlaces(6) : null;
+            const tariff = (field: "laborTariff" | "energyTariff" | "waterTariff" | "machineryCost") => new Decimal(primaryVersion?.costStructure?.[field].toString() ?? 0).mul(primaryRuns).add(new Decimal(secondaryVersion?.costStructure?.[field].toString() ?? 0).mul(secondaryRuns ?? 0)).toDecimalPlaces(6);
+            return { plannedQuantity, recipeVersionId: primaryVersion?.id ?? null, secondaryRecipeVersionId: secondaryVersion?.id ?? null, recipeRuns: primaryRuns, secondaryRecipeRuns: secondaryRuns, laborTariff: tariff("laborTariff"), energyTariff: tariff("energyTariff"), waterTariff: tariff("waterTariff"), machineryCost: tariff("machineryCost") };
           })() : {}),
           sizeProgram: values.sizeProgram as Prisma.InputJsonValue,
           productionTurns: values.productionTurns as Prisma.InputJsonValue,

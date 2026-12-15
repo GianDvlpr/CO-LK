@@ -21,7 +21,7 @@ type ProductionWaste = { productionMaterialId: string; quantity: Decimal.Value }
 
 export async function createProductionOrder(database: PrismaClient, command: {
   companyId: string; userId: string; number?: string; warehouseId: string; productVariantId?: string;
-  recipeVersionId: string; secondaryRecipeVersionId?: string; salesOrderIds?: string[]; materialItemId?: string;
+  recipeVersionId?: string; secondaryRecipeVersionId?: string; salesOrderIds?: string[]; materialItemId?: string;
   customerBrandId?: string | null;
   machineId?: string; recipeRuns?: Decimal.Value; priority?: number; plannedAt?: Date; operatorName?: string;
   sizeProgram?: ProductionProgramEntry[]; productionTurns?: ProductionTurn[]; components?: ProductionComponentInput[];
@@ -34,7 +34,7 @@ export async function createProductionOrder(database: PrismaClient, command: {
     const salesOrderIds = Array.from(new Set(command.salesOrderIds ?? []));
     const [warehouse, version, secondaryVersion, machine, salesOrders, materialItem, componentItems, customerBrand] = await Promise.all([
       tx.warehouse.findFirst({ where: { id: command.warehouseId, companyId: command.companyId, active: true } }),
-      tx.recipeVersion.findFirst({ where: { id: command.recipeVersionId, isActive: true, recipe: { companyId: command.companyId, status: "ACTIVE", productId: { not: null } } }, include: { recipe: true, ingredients: true, costStructure: true } }),
+      command.recipeVersionId ? tx.recipeVersion.findFirst({ where: { id: command.recipeVersionId, isActive: true, recipe: { companyId: command.companyId, status: "ACTIVE", productId: { not: null } } }, include: { recipe: true, ingredients: true, costStructure: true } }) : null,
       command.secondaryRecipeVersionId ? tx.recipeVersion.findFirst({ where: { id: command.secondaryRecipeVersionId, isActive: true, recipe: { companyId: command.companyId, status: "ACTIVE", productId: { not: null } } }, include: { recipe: true, ingredients: true, costStructure: true } }) : null,
       command.machineId ? tx.machine.findFirst({ where: { id: command.machineId, companyId: command.companyId, status: { not: "OUT_OF_SERVICE" } } }) : null,
       salesOrderIds.length ? tx.salesOrder.findMany({ where: { id: { in: salesOrderIds }, companyId: command.companyId, status: { not: "CANCELLED" } }, include: { lines: { where: { productionOrderId: null } } } }) : [],
@@ -42,18 +42,19 @@ export async function createProductionOrder(database: PrismaClient, command: {
       tx.inventoryItem.findMany({ where: { id: { in: componentIds }, companyId: command.companyId, active: true } }),
       command.customerBrandId ? tx.customerBrand.findFirst({ where: { id: command.customerBrandId, active: true, customer: { companyId: command.companyId, active: true } } }) : null,
     ]);
-    if (!warehouse || !version || (command.secondaryRecipeVersionId && !secondaryVersion) || (command.machineId && !machine) || salesOrders.length !== salesOrderIds.length || (command.materialItemId && !materialItem) || componentItems.length !== componentIds.length) throw new ProductionError("PRODUCTION_INVALID_REFERENCE", "El almacén, formulación, pedido, material, componente o máquina no es válido para esta orden.");
+    if (!warehouse || (command.recipeVersionId && !version) || (command.secondaryRecipeVersionId && !secondaryVersion) || (command.machineId && !machine) || salesOrders.length !== salesOrderIds.length || (command.materialItemId && !materialItem) || componentItems.length !== componentIds.length) throw new ProductionError("PRODUCTION_INVALID_REFERENCE", "El almacén, formulación, pedido, material, componente o máquina no es válido para esta orden.");
     if (command.customerBrandId && !customerBrand) throw new ProductionError("PRODUCTION_INVALID_BRAND", "El logo/marca no está disponible para esta empresa.");
     const brandIssue = validateCustomerBrand(customerBrand, salesOrders.map((salesOrder) => salesOrder.customerId));
     if (brandIssue) throw new ProductionError(brandIssue.code, brandIssue.message);
-    if (secondaryVersion && secondaryVersion.recipe.productId !== version.recipe.productId) throw new ProductionError("PRODUCTION_INVALID_RECIPE_PAIR", "Las formulaciones C1 y C2 deben pertenecer al mismo producto.");
+    if (secondaryVersion && !version) throw new ProductionError("PRODUCTION_INVALID_RECIPE_PAIR", "La formulación C2 requiere seleccionar también la formulación C1.");
+    if (version && secondaryVersion && secondaryVersion.recipe.productId !== version.recipe.productId) throw new ProductionError("PRODUCTION_INVALID_RECIPE_PAIR", "Las formulaciones C1 y C2 deben pertenecer al mismo producto.");
     const variantIds = Array.from(new Set([command.productVariantId, ...(command.sizeProgram ?? []).map((item) => item.productVariantId), ...(command.productionTurns ?? []).flatMap((turn) => turn.quantities.map((item) => item.productVariantId)), ...(command.dailyProduction ?? []).map((item) => item.productVariantId)].filter((value): value is string => Boolean(value))));
     const variants = await tx.productVariant.findMany({
       where: { id: { in: variantIds }, active: true, product: { companyId: command.companyId } },
       include: { product: true, size: true, color: true, secondaryColor: true },
     });
     const variantById = new Map(variants.map((variant) => [variant.id, variant]));
-    if (variantIds.length === 0 || variants.length !== variantIds.length || variants.some((variant) => variant.productId !== version.recipe.productId)) throw new ProductionError("PRODUCTION_INVALID_REFERENCE", "Todas las tallas y colores deben ser variantes activas del producto de la receta.");
+    if (variantIds.length === 0 || variants.length !== variantIds.length) throw new ProductionError("PRODUCTION_INVALID_REFERENCE", "Todas las tallas y colores deben ser variantes activas de la empresa.");
     let normalizedProgram = (command.sizeProgram ?? []).map((item) => {
       const variant = variantById.get(item.productVariantId)!;
       return { ...item, sku: variant.sku, size: variant.size.name, color: productVariantColorLabel(variant.color.name, variant.secondaryColor?.name) };
@@ -67,12 +68,13 @@ export async function createProductionOrder(database: PrismaClient, command: {
     const primaryVariantId = normalizedProgram.find((item) => item.productVariantId)?.productVariantId ?? command.productVariantId;
     const variant = primaryVariantId ? variantById.get(primaryVariantId) : undefined;
     if (!variant) throw new ProductionError("PRODUCTION_INVALID_REFERENCE", "Agrega al menos una combinación de talla y color.");
-    if (normalizedProgram.length === 0 && command.recipeRuns !== undefined) {
+    if (normalizedProgram.length === 0 && command.recipeRuns !== undefined && version) {
       const legacyPlanned = new Decimal(version.yieldQuantity.toString()).mul(command.recipeRuns).toDecimalPlaces(6);
       normalizedProgram = [{ productVariantId: variant.id, sku: variant.sku, size: variant.size.name, color: productVariantColorLabel(variant.color.name, variant.secondaryColor?.name), requestedPairs: legacyPlanned.toNumber() }];
     }
     if (variants.some((item) => item.colorId !== variant.colorId || (item.secondaryColorId ?? null) !== (variant.secondaryColorId ?? null))) throw new ProductionError("PRODUCTION_INVALID_COLOR_PAIR", "Todas las tallas de la orden deben usar la misma combinación C1/C2.");
-    if (Boolean(variant.secondaryColorId) !== Boolean(secondaryVersion)) throw new ProductionError("PRODUCTION_INVALID_RECIPE_PAIR", variant.secondaryColorId ? "Una suela bicolor requiere la formulación C2." : "Una suela monocolor no debe incluir formulación C2.");
+    if (version && variants.some((item) => item.productId !== version.recipe.productId)) throw new ProductionError("PRODUCTION_INVALID_REFERENCE", "Todas las tallas y colores deben ser variantes activas del producto de la receta.");
+    if (version && Boolean(variant.secondaryColorId) !== Boolean(secondaryVersion)) throw new ProductionError("PRODUCTION_INVALID_RECIPE_PAIR", variant.secondaryColorId ? "Una suela bicolor requiere la formulación C2." : "Una suela monocolor no debe incluir formulación C2.");
     if (salesOrders.length) {
       const orderedQuantities = new Map<string, Decimal>();
       const programmedIds = new Set(normalizedProgram.map((item) => item.productVariantId));
@@ -85,13 +87,13 @@ export async function createProductionOrder(database: PrismaClient, command: {
     }
     const plannedQuantity = normalizedProgram.reduce((total, item) => total.add(item.requestedPairs), new Decimal(0)).toDecimalPlaces(6);
     if (!plannedQuantity.greaterThan(0)) throw new ProductionError("PRODUCTION_INVALID_QUANTITY", "La cantidad planificada debe ser mayor que cero.");
-    const primaryYield = new Decimal(version.yieldQuantity.toString());
+    const primaryYield = version ? new Decimal(version.yieldQuantity.toString()) : null;
     const secondaryYield = secondaryVersion ? new Decimal(secondaryVersion.yieldQuantity.toString()) : null;
-    if (!primaryYield.greaterThan(0) || (secondaryYield && !secondaryYield.greaterThan(0))) throw new ProductionError("PRODUCTION_INVALID_RECIPE_YIELD", "El rendimiento de cada formulación debe ser mayor que cero.");
-    const runs = plannedQuantity.div(primaryYield).toDecimalPlaces(6);
+    if (primaryYield && !primaryYield.greaterThan(0) || (secondaryYield && !secondaryYield.greaterThan(0))) throw new ProductionError("PRODUCTION_INVALID_RECIPE_YIELD", "El rendimiento de cada formulación debe ser mayor que cero.");
+    const runs = primaryYield ? plannedQuantity.div(primaryYield).toDecimalPlaces(6) : new Decimal(0);
     const secondaryRuns = secondaryYield ? plannedQuantity.div(secondaryYield).toDecimalPlaces(6) : null;
     const appliedTariff = (field: "laborTariff" | "energyTariff" | "waterTariff" | "machineryCost") =>
-      new Decimal(version.costStructure?.[field].toString() ?? 0).mul(runs)
+      new Decimal(version?.costStructure?.[field].toString() ?? 0).mul(runs)
         .add(new Decimal(secondaryVersion?.costStructure?.[field].toString() ?? 0).mul(secondaryRuns ?? 0))
         .toDecimalPlaces(6);
     const sheetIssue = validateProductionSheetTotals({ sizeProgram: normalizedProgram, productionTurns: normalizedTurns.map((turn) => ({ ...turn, date: new Date(turn.date) })), components: (command.components ?? []).map((item) => ({ ...item, quantity: Number(item.quantity), colorDetail: item.colorDetail ?? "" })) }, plannedQuantity);
@@ -99,13 +101,13 @@ export async function createProductionOrder(database: PrismaClient, command: {
     const number = command.number ?? await nextBusinessCode(tx, command.companyId, "PRODUCTION", command.plannedAt);
     const plannedMaterials = new Map<string, Decimal>();
     const addMaterial = (itemId: string, quantity: Decimal) => plannedMaterials.set(itemId, (plannedMaterials.get(itemId) ?? new Decimal(0)).add(quantity).toDecimalPlaces(6));
-    for (const ingredient of version.ingredients) addMaterial(ingredient.itemId, new Decimal(ingredient.quantity.toString()).mul(runs));
+    if (version) for (const ingredient of version.ingredients) addMaterial(ingredient.itemId, new Decimal(ingredient.quantity.toString()).mul(runs));
     if (secondaryVersion && secondaryRuns) for (const ingredient of secondaryVersion.ingredients) addMaterial(ingredient.itemId, new Decimal(ingredient.quantity.toString()).mul(secondaryRuns));
     for (const component of command.components ?? []) addMaterial(component.itemId, new Decimal(component.quantity));
     const processType = command.processType ?? (machine?.type === "PRESS" ? "PRENSA" : machine?.type === "INJECTOR" ? "INYECTORA" : "NINGUNO");
     const order = await tx.productionOrder.create({ data: {
       companyId: command.companyId, warehouseId: command.warehouseId, productVariantId: variant.id,
-      recipeVersionId: command.recipeVersionId, secondaryRecipeVersionId: command.secondaryRecipeVersionId || null,
+      recipeVersionId: command.recipeVersionId ?? null, secondaryRecipeVersionId: command.secondaryRecipeVersionId || null,
       customerBrandId: command.customerBrandId || null,
       materialItemId: command.materialItemId || null, machineId: command.machineId || null,
       number, recipeRuns: runs, secondaryRecipeRuns: secondaryRuns, plannedQuantity, priority: command.priority ?? 2, plannedAt: command.plannedAt,
@@ -176,6 +178,7 @@ export async function releaseProductionOrder(database: PrismaClient, command: { 
     await tx.$queryRaw`SELECT id FROM production_orders WHERE id = ${command.orderId}::uuid FOR UPDATE`;
     const order = await tx.productionOrder.findFirst({ where: { id: command.orderId, companyId: command.companyId }, include: { materials: true } });
     if (!order) throw new ProductionError("PRODUCTION_NOT_FOUND", "La orden no existe."); if (order.status !== "DRAFT") throw new ProductionError("PRODUCTION_INVALID_STATE", "Solo puede liberarse una orden en borrador.");
+    if (!order.recipeVersionId) throw new ProductionError("PRODUCTION_RECIPE_REQUIRED", "Asigna una formulación activa en la ficha antes de liberar la orden.");
     for (const material of order.materials) {
       await lock(tx, order.warehouseId, material.itemId, null); const balance = await tx.stockBalance.findFirst({ where: { warehouseId: order.warehouseId, itemId: material.itemId, lotId: null } }); const available = new Decimal(balance?.onHandQuantity.toString() ?? 0).sub(balance?.reservedQuantity.toString() ?? 0);
       if (!balance || available.lessThan(material.plannedQuantity.toString())) throw new ProductionError("PRODUCTION_INSUFFICIENT_STOCK", "No existe stock disponible suficiente para liberar la orden.");

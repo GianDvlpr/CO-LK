@@ -12,7 +12,7 @@ const schema = productionSheetSchema.extend({
   targetType: z.literal("PRODUCT").optional(),
   warehouseId: z.uuid(),
   productVariantId: z.uuid().optional(),
-  recipeVersionId: z.uuid(),
+  recipeVersionId: z.uuid().optional(),
   secondaryRecipeVersionId: z.uuid().optional(),
   salesOrderIds: z.array(z.uuid()).max(50).default([]),
   customerBrandId: z.uuid().nullable().optional(),

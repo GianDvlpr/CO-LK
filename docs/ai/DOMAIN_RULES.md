@@ -202,7 +202,8 @@ En la interfaz: Pendiente → En curso → Finalizado. `RELEASED` es un estado t
 Reglas:
 
 - La orden puede vincularse a un pedido.
-- Selecciona formulación C1 obligatoria y C2 solo cuando la variante sea bicolor.
+- La formulación C1 es opcional al crear la orden: sin receta se puede programar por tallas y vincular pedidos, pero la orden no consume materiales ni registra tarifas. La formulación C2 se selecciona solo cuando la variante sea bicolor.
+- Liberar una orden sin formulación activa se rechaza: la formulación (y el consumo de materiales) debe asignarse antes, desde Editar mientras la orden esté pendiente.
 - Todas las tallas de una orden usan la misma combinación C1/C2.
 - La programación distribuye pares por variantes registradas de talla y color.
 - Las ejecuciones de receta se calculan a partir del total de pares y su rendimiento.
