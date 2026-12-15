@@ -10,7 +10,7 @@ async function sequence(tx: Prisma.TransactionClient, companyId: string) { const
 async function mainWarehouse(tx: Prisma.TransactionClient, companyId: string) { return (await tx.warehouse.findFirst({ where: { companyId, active: true, code: "PRINCIPAL" } })) ?? await tx.warehouse.findFirst({ where: { companyId, active: true }, orderBy: { name: "asc" } }); }
 async function register(tx: Prisma.TransactionClient, companyId: string, userId: string, orderId: string, action: string, status: string, details: Prisma.InputJsonObject = {}) { await tx.auditLog.create({ data: { companyId, userId, entity: "SalesOrder", entityId: orderId, action, afterData: { status, ...details } } }); await tx.outboxEvent.create({ data: { companyId, topic: `private-company-${companyId}`, eventName: `order.${action.toLowerCase()}.v1`, aggregateId: orderId, payload: { salesOrderId: orderId, status } } }); }
 
-export async function createSalesOrder(database: PrismaClient, command: { companyId: string; userId: string; number?: string; customerId: string; customerBrandId?: string | null; requestedAt: Date; promisedAt?: Date; notes?: string; fulfillment?: SalesOrderFulfillment; lines: OrderLineInput[] }) {
+export async function createSalesOrder(database: PrismaClient, command: { companyId: string; userId: string; number?: string; customerId: string; customerBrandId?: string | null; requestedAt: Date; promisedAt?: Date; notes?: string | null; fulfillment?: SalesOrderFulfillment; lines: OrderLineInput[] }) {
   if (!command.lines.length || new Set(command.lines.map((line) => line.productVariantId)).size !== command.lines.length) throw new OrderError("ORDER_INVALID_LINES", "El pedido requiere variantes únicas.");
   for (const line of command.lines) if (!new Decimal(line.quantity).greaterThan(0) || new Decimal(line.unitPrice).isNegative()) throw new OrderError("ORDER_INVALID_LINES", "Las cantidades deben ser positivas y los precios no pueden ser negativos.");
   return database.$transaction(async (tx) => {
@@ -23,7 +23,7 @@ export async function createSalesOrder(database: PrismaClient, command: { compan
   });
 }
 
-export async function updateSalesOrder(database: PrismaClient, command: { companyId: string; userId: string; orderId: string; customerId: string; customerBrandId?: string | null; requestedAt: Date; promisedAt?: Date; notes?: string; fulfillment?: SalesOrderFulfillment; lines: OrderLineInput[] }) {
+export async function updateSalesOrder(database: PrismaClient, command: { companyId: string; userId: string; orderId: string; customerId: string; customerBrandId?: string | null; requestedAt: Date; promisedAt?: Date; notes?: string | null; fulfillment?: SalesOrderFulfillment; lines: OrderLineInput[] }) {
   if (!command.lines.length || new Set(command.lines.map((line) => line.productVariantId)).size !== command.lines.length) throw new OrderError("ORDER_INVALID_LINES", "El pedido requiere variantes únicas.");
   for (const line of command.lines) if (!new Decimal(line.quantity).greaterThan(0) || new Decimal(line.unitPrice).isNegative()) throw new OrderError("ORDER_INVALID_LINES", "Las cantidades deben ser positivas y los precios no pueden ser negativos.");
   return database.$transaction(async (tx) => {
