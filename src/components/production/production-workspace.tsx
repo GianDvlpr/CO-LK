@@ -141,6 +141,7 @@ function ProductionDetailsFields({ form, variants, materials, operators, custome
   const program = (Form.useWatch("sizeProgram", form) ?? []) as SizeProgram[];
   const [quickComponentIndex, setQuickComponentIndex] = useState<number>();
   const [anchorPair, setAnchorPair] = useState<string>();
+  const selectedBrandId = Form.useWatch("customerBrandId", form) as string | undefined;
   const firstVariant = variants.find((item) => item.id === program.find((item) => item?.productVariantId)?.productVariantId);
   const pairOptions = Array.from(new Set(variants.map((item) => colorPair(item)))).map((pair) => {
     const sample = variants.find((item) => colorPair(item) === pair)!;
@@ -163,7 +164,7 @@ function ProductionDetailsFields({ form, variants, materials, operators, custome
     <div className="purchase-form-grid">
       <Form.Item name="operatorName" label="Operario"><Select allowClear showSearch optionFilterProp="label" placeholder="Selecciona un operario" options={operators.map((operator) => ({ value: operator.name, label: operator.name }))} /></Form.Item>
       <Form.Item name="customerBrandId" label="Logo / marca registrado" tooltip="Logos/marcas registrados del cliente de los pedidos seleccionados."><Select allowClear showSearch optionFilterProp="label" placeholder={customerBrands.length ? "Selecciona un logo/marca" : "Sin logos/marcas registrados"} onChange={(id) => { const brand = customerBrands.find((item) => item.id === id); if (brand) form.setFieldValue("modelLogo", brand.name); }} options={customerBrands.map((brand) => ({ value: brand.id, label: brand.active === false ? `${brand.name} · inactiva` : brand.name }))} /></Form.Item>
-      <Form.Item name="modelLogo" label="Logo / marca"><Input maxLength={150} /></Form.Item>
+      <Form.Item name="modelLogo" label="Logo / marca" hidden={Boolean(selectedBrandId)}><Input maxLength={150} /></Form.Item>
       <Form.Item name="brandColor" label="Color de marca"><Input maxLength={150} /></Form.Item>
     </div>
 
