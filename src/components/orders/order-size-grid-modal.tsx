@@ -1,7 +1,7 @@
 "use client";
 
 import { InputNumber, Modal, Typography } from "antd";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 export type SizeGridRow = {
   variantId: string;
@@ -20,6 +20,7 @@ export function OrderSizeGridModal({ open, title, rows, onCancel, onOk }: {
 }) {
   const [editing, setEditing] = useState<SizeGridRow[]>([]);
   const [lastOpen, setLastOpen] = useState(open);
+  const quantityInputs = useRef<({ focus: () => void } | null)[]>([]);
   if (open !== lastOpen) {
     setLastOpen(open);
     if (open) setEditing(rows);
@@ -44,7 +45,7 @@ export function OrderSizeGridModal({ open, title, rows, onCancel, onOk }: {
       {editing.map((row, index) => <div key={row.variantId} className="size-grid-cell">
         <strong className="size-grid-size">Talla {row.sizeCode}</strong>
         <Typography.Text type="secondary" ellipsis={{ tooltip: row.sku }} className="size-grid-sku">{row.sku}</Typography.Text>
-        <InputNumber min={0} precision={3} value={row.quantity} onChange={(value) => updateRow(index, "quantity", value ?? 0)} placeholder="0" aria-label={`Cantidad talla ${row.sizeCode}`} style={{ width: "100%" }} />
+        <InputNumber min={0} precision={3} value={row.quantity} onChange={(value) => updateRow(index, "quantity", value ?? 0)} onPressEnter={() => quantityInputs.current[index + 1]?.focus()} ref={(node) => { quantityInputs.current[index] = node; }} placeholder="0" aria-label={`Cantidad talla ${row.sizeCode}`} style={{ width: "100%" }} />
         <InputNumber min={0} precision={5} step={0.00001} prefix="S/" value={row.unitPrice} onChange={(value) => updateRow(index, "unitPrice", value ?? 0)} aria-label={`Precio unitario talla ${row.sizeCode}`} style={{ width: "100%" }} />
       </div>)}
     </div>

@@ -65,10 +65,9 @@ export function OrdersWorkspace({ permissions }: { permissions: string[] }) {
   const [gridModalOpen, setGridModalOpen] = useState(false);
   const [gridGroupKey, setGridGroupKey] = useState<string>();
   const [gridRows, setGridRows] = useState<SizeGridRow[]>([]);
+  const [lines, setLines] = useState<OrderForm["lines"]>([]);
   const [form] = Form.useForm<OrderForm>();
   const selectedCustomerId = Form.useWatch("customerId", form);
-  const watchedLines = Form.useWatch("lines", form);
-  const formLines = useMemo(() => (watchedLines ?? []) as Partial<OrderForm["lines"][number]>[], [watchedLines]);
   const orders = useQuery({ queryKey: ["orders"], queryFn: () => api<{ items: Order[] }>("/api/v1/orders") });
   const filteredOrders = (orders.data?.items ?? []).filter((order) => matchesSearch(search, order.number, order.customer.name, order.customer.code) && (!statusFilter || order.status === statusFilter) && (!customerFilter || order.customer.code === customerFilter));
   const options = useQuery({ queryKey: ["order-options"], queryFn: () => api<Options>("/api/v1/orders/options") });
@@ -84,7 +83,7 @@ export function OrdersWorkspace({ permissions }: { permissions: string[] }) {
   }, [options.data?.variants]);
   const lineGroups = useMemo(() => {
     const groups = new Map<string, { key: string; label: string; totalPairs: number; totalAmount: Decimal; lines: { variantId: string; sizeCode: string; numericValue: number | null; quantity: number; unitPrice: number }[] }>();
-    for (const line of formLines) {
+    for (const line of lines) {
       if (!line?.productVariantId) continue;
       const variant = options.data?.variants.find((item) => item.id === line.productVariantId);
       if (!variant) continue;
@@ -101,7 +100,7 @@ export function OrdersWorkspace({ permissions }: { permissions: string[] }) {
       if (left.numericValue != null && right.numericValue != null && left.numericValue !== right.numericValue) return left.numericValue - right.numericValue;
       return left.sizeCode.localeCompare(right.sizeCode, "es", { numeric: true });
     }) }));
-  }, [formLines, options.data?.variants]);
+  }, [lines, options.data?.variants]);
   const refresh = async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ["orders"] }), queryClient.invalidateQueries({ queryKey: ["pick-pack-options"] }), queryClient.invalidateQueries({ queryKey: ["inventory"] }), queryClient.invalidateQueries({ queryKey: ["kardex"] })]); };
   const save = useMutation({ mutationFn: (values: OrderForm) => api(editing ? `/api/v1/orders/${editing.id}` : "/api/v1/orders", { method: editing ? "PATCH" : "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...values, requestedAt: values.requestedAt.format("YYYY-MM-DD"), promisedAt: values.promisedAt?.format("YYYY-MM-DD") }) }), onSuccess: async () => { toast.success(editing ? "Pedido actualizado." : "Pedido creado como borrador."); setOpen(false); setEditing(undefined); form.resetFields(); await refresh(); }, onError: (error) => toast.error(error.message) });
   const transition = useMutation({ mutationFn: ({ id, action }: { id: string; action: string }) => api(`/api/v1/orders/${id}/${action}`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }), onSuccess: async (_, variables) => {
@@ -124,12 +123,13 @@ export function OrdersWorkspace({ permissions }: { permissions: string[] }) {
   );
   const changeCustomer = (customerId: string, newTier?: CustomerTier | null) => {
     form.setFieldValue("customerBrandId", undefined);
-    (form.getFieldValue("lines") ?? []).forEach((line: OrderForm["lines"][number], index: number) => {
-      if (!line?.productVariantId) return;
+    const tier = newTier ?? options.data?.customers.find((item) => item.id === customerId)?.priceTier;
+    setLines((current) => current.map((line) => {
+      if (!line?.productVariantId) return line;
       const product = options.data?.variants.find((item) => item.id === line.productVariantId)?.product;
-      const tier = newTier ?? options.data?.customers.find((item) => item.id === customerId)?.priceTier;
-      form.setFieldValue(["lines", index, "unitPrice"], suggestedPrice(tier, product, 1));
-    });
+      const price = suggestedPrice(tier, product, 1);
+      return price === undefined ? line : { ...line, unitPrice: price };
+    }));
   };
   const groupKeyOfLine = (line: Partial<OrderForm["lines"][number]>) => {
     if (!line?.productVariantId) return null;
@@ -139,11 +139,10 @@ export function OrdersWorkspace({ permissions }: { permissions: string[] }) {
   const openGrid = (groupKey?: string) => {
     const group = variantGroups.find((item) => item.key === groupKey);
     if (!group) return;
-    const currentLines = (form.getFieldValue("lines") ?? []) as Partial<OrderForm["lines"][number]>[];
     const customerId = form.getFieldValue("customerId");
     setGridRows(group.variants.map((variant) => {
-      const existing = currentLines.find((line) => line.productVariantId === variant.id);
-      return { variantId: variant.id, sku: variant.sku, sizeCode: variant.size.code, quantity: existing ? Number(existing.quantity ?? 0) : 1, unitPrice: existing ? Number(existing.unitPrice ?? 0) : priceFor(customerId, variant.id) ?? 0 };
+      const existing = lines.find((line) => line.productVariantId === variant.id);
+      return { variantId: variant.id, sku: variant.sku, sizeCode: variant.size.code, quantity: existing ? Number(existing.quantity ?? 0) : 0, unitPrice: existing ? Number(existing.unitPrice ?? 0) : priceFor(customerId, variant.id) ?? 0 };
     }));
     setGridGroupKey(group.key);
     setGridModalOpen(true);
@@ -151,21 +150,19 @@ export function OrdersWorkspace({ permissions }: { permissions: string[] }) {
   const applyGridRows = (rows: SizeGridRow[]) => {
     const groupKey = gridGroupKey;
     if (!groupKey) return;
-    const currentLines = (form.getFieldValue("lines") ?? []) as Partial<OrderForm["lines"][number]>[];
-    const kept = currentLines.filter((line) => groupKeyOfLine(line) !== groupKey);
-    form.setFieldValue("lines", [...kept, ...rows.map((row) => ({ productVariantId: row.variantId, quantity: row.quantity, unitPrice: row.unitPrice }))]);
+    const kept = lines.filter((line) => groupKeyOfLine(line) !== groupKey);
+    setLines([...kept, ...rows.map((row) => ({ productVariantId: row.variantId, quantity: row.quantity, unitPrice: row.unitPrice }))]);
     toast.success(`${rows.length} talla${rows.length === 1 ? "" : "s"} registrada${rows.length === 1 ? "" : "s"}.`);
     setGridGroupKey(undefined);
     setGridModalOpen(false);
     setAddGroupKey(undefined);
   };
   const removeGroup = (groupKey: string) => {
-    const currentLines = (form.getFieldValue("lines") ?? []) as Partial<OrderForm["lines"][number]>[];
-    form.setFieldValue("lines", currentLines.filter((line) => groupKeyOfLine(line) !== groupKey));
+    setLines((current) => current.filter((line) => groupKeyOfLine(line) !== groupKey));
   };
   const closeGrid = () => { setGridModalOpen(false); setGridGroupKey(undefined); setAddGroupKey(undefined); };
-  const openCreate = () => { setEditing(undefined); setAddGroupKey(undefined); form.resetFields(); form.setFieldsValue({ requestedAt: dayjs(), fulfillment: "FROM_STOCK", lines: [] }); setOpen(true); };
-  const openEdit = (order: Order) => { setEditing(order); setAddGroupKey(undefined); form.setFieldsValue({ customerId: options.data?.customers.find((item) => item.code === order.customer.code)?.id, customerBrandId: order.customerBrand?.id, requestedAt: dayjs(order.requestedAt), promisedAt: order.promisedAt ? dayjs(order.promisedAt) : undefined, notes: order.notes, fulfillment: order.fulfillment, lines: order.lines.map((line) => ({ productVariantId: options.data?.variants.find((item) => item.sku === line.productVariant.sku)?.id ?? "", quantity: Number(line.quantity), unitPrice: Number(line.unitPrice) })) }); setOpen(true); };
+  const openCreate = () => { setEditing(undefined); setAddGroupKey(undefined); setLines([]); form.resetFields(); form.setFieldsValue({ requestedAt: dayjs(), fulfillment: "FROM_STOCK" }); setOpen(true); };
+  const openEdit = (order: Order) => { setEditing(order); setAddGroupKey(undefined); setLines(order.lines.map((line) => ({ productVariantId: options.data?.variants.find((item) => item.sku === line.productVariant.sku)?.id ?? "", quantity: Number(line.quantity), unitPrice: Number(line.unitPrice) }))); form.setFieldsValue({ customerId: options.data?.customers.find((item) => item.code === order.customer.code)?.id, customerBrandId: order.customerBrand?.id, requestedAt: dayjs(order.requestedAt), promisedAt: order.promisedAt ? dayjs(order.promisedAt) : undefined, notes: order.notes, fulfillment: order.fulfillment }); setOpen(true); };
   const customerBrands = Array.from(new Map([
     ...(options.data?.customers.find((customer) => customer.id === selectedCustomerId)?.brands ?? []),
     ...(editing?.customerBrand && options.data?.customers.find((customer) => customer.code === editing.customer.code)?.id === selectedCustomerId ? [editing.customerBrand] : []),
@@ -201,7 +198,7 @@ export function OrdersWorkspace({ permissions }: { permissions: string[] }) {
     <div className="page-heading"><ModuleHeadingIntro title="Pedidos" eyebrow="Ventas" description="Registra pedidos por cliente y variante. Según su atención, al confirmar se reserva stock o el pedido se deriva a Producción; Pick & Pack registra la preparación y habilita el despacho final." /><Space wrap className="module-actions"><TableSearch value={search} onChange={setSearch} placeholder="Buscar número o cliente" /><AdvancedFiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} activeCount={[statusFilter, customerFilter].filter(Boolean).length} onClear={() => { setStatusFilter(undefined); setCustomerFilter(undefined); }}><AdvancedFilterField label="Estado"><Select allowClear placeholder="Todos los estados" value={statusFilter} onChange={setStatusFilter} options={Object.entries(labels).map(([value, [label]]) => ({ value, label }))} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Cliente"><Select allowClear showSearch optionFilterProp="label" placeholder="Todos los clientes" value={customerFilter} onChange={setCustomerFilter} options={options.data?.customers.map((customer) => ({ value: customer.code, label: `${customer.code} · ${customer.name}` }))} style={{ width: "100%" }} /></AdvancedFilterField></AdvancedFiltersDrawer><Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => orders.refetch()} /></Tooltip><ModuleImportButton module="orders" permissions={permissions} /></Space></div>
     <Card className="section-card" title="Órdenes de pedido" extra={permissions.includes("orders.create") ? <Space wrap>{permissions.includes("sales.create") ? <Tooltip title={!options.data?.imageImport.cloudinaryConfigured ? "Cloudinary debe estar configurado para conservar la foto." : !options.data?.imageImport.providers.length ? "Configura OpenAI o Anthropic para leer imágenes." : undefined}><Button icon={<CameraOutlined />} disabled={!options.data?.imageImport.cloudinaryConfigured || !options.data?.imageImport.providers.length} onClick={() => setImageImportOpen(true)}>Desde foto fabricada</Button></Tooltip> : null}<Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>Nuevo pedido</Button></Space> : null}>{orders.error ? <Alert type="error" showIcon message={orders.error.message} style={{ marginBottom: 16 }} /> : null}<Table rowKey="id" loading={orders.isLoading} columns={columns} dataSource={filteredOrders} expandable={{ expandedRowRender: (row) => <Table rowKey="id" size="small" sticky={false} pagination={false} columns={lineColumns} dataSource={row.lines} /> }} scroll={{ x: 1350 }} pagination={{ pageSize: 8, pageSizeOptions: [8, 16, 32] }} locale={{ emptyText: <Empty description="Aún no hay pedidos registrados" /> }} /></Card>
     <Modal className="compact-form-modal" title={editing ? `Editar ${editing.number}` : "Nuevo pedido"} open={open} onCancel={() => { setOpen(false); setEditing(undefined); setAddGroupKey(undefined); }} onOk={() => form.submit()} okText={editing ? "Guardar cambios" : "Crear borrador"} confirmLoading={save.isPending} width={1180} destroyOnHidden>
-      <Form form={form} layout="vertical" onFinish={(values) => save.mutate(values)}>
+      <Form form={form} layout="vertical" onFinish={(values) => save.mutate({ ...values, lines })}>
         <div className="purchase-form-grid">{editing ? <Form.Item label="Número"><Input disabled value={editing.number} /></Form.Item> : null}<Form.Item name="customerId" label="Cliente" rules={[{ required: true }]}><CreatableSelect createLabel="Nuevo cliente" createDisabled={!permissions.includes("catalogs.manage")} onCreate={() => setQuickCustomerOpen(true)} showSearch optionFilterProp="label" onChange={(id) => changeCustomer(id)} options={options.data?.customers.map((customer) => ({ value: customer.id, label: `${customer.code} · ${customer.name}` }))} /></Form.Item><Form.Item name="fulfillment" label="Atención" rules={[{ required: true }]}><Select options={[{ value: "FROM_STOCK", label: "Desde stock" }, { value: "TO_PRODUCE", label: "Para producir" }]} /></Form.Item><Form.Item name="customerBrandId" label="Marca del cliente"><Select allowClear disabled={!selectedCustomerId} showSearch optionFilterProp="label" placeholder={selectedCustomerId ? "Sin marca" : "Selecciona primero el cliente"} options={customerBrands.map((brand) => ({ value: brand.id, label: `${brand.name}${brand.active === false ? " · Inactiva" : ""}` }))} /></Form.Item><Form.Item name="requestedAt" label="Fecha de pedido" rules={[{ required: true }]}><DatePicker style={{ width: "100%" }} /></Form.Item><Form.Item name="promisedAt" label="Fecha prometida"><DatePicker style={{ width: "100%" }} /></Form.Item></div>
         <Space direction="vertical" size="middle" style={{ width: "100%" }}>
           <Typography.Title level={5} style={{ marginBottom: 0 }}>Productos solicitados</Typography.Title>
