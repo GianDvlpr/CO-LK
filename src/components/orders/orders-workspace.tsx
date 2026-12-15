@@ -33,6 +33,7 @@ type Line = { id: string; quantity: string; unitPrice: string; fenceItem?: Compo
 type Order = { id: string; number: string; status: string; origin: "MANUAL" | "IMAGE_ALREADY_PRODUCED"; fulfillment: "FROM_STOCK" | "TO_PRODUCE"; requestedAt: string; promisedAt?: string; notes?: string; customer: { code: string; name: string }; customerBrand?: { id: string; name: string; active: boolean } | null; lines: Line[] };
 type OrderForm = { customerId: string; customerBrandId?: string; requestedAt: Dayjs; promisedAt?: Dayjs; notes?: string; fulfillment: "FROM_STOCK" | "TO_PRODUCE"; lines: { productVariantId: string; quantity: number; unitPrice: number }[] };
 type VariantGroup = { key: string; label: string; variants: Variant[] };
+type OrderSizeSummaryLine = { variantId: string; sizeCode: string; numericValue: number | null; quantity: number; unitPrice: number };
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> { const response = await fetch(url, init); const payload = await response.json(); if (!response.ok) throw new Error(payload.error?.message ?? "No se pudo completar la operación."); return payload.data; }
 const labels: Record<string, [string, string]> = { DRAFT: ["Borrador", "blue"], CONFIRMED: ["Confirmado", "gold"], IN_PRODUCTION: ["En producción", "processing"], READY: ["Listo", "cyan"], DISPATCHED: ["Despachado", "green"], CANCELLED: ["Cancelado", "default"] };
@@ -82,7 +83,7 @@ export function OrdersWorkspace({ permissions }: { permissions: string[] }) {
     return [...grouped.values()].map((group) => ({ ...group, variants: sortOrderRangeVariants(group.variants) })).sort((left, right) => left.label.localeCompare(right.label, "es", { numeric: true }));
   }, [options.data?.variants]);
   const lineGroups = useMemo(() => {
-    const groups = new Map<string, { key: string; label: string; totalPairs: number; totalAmount: Decimal; lines: { variantId: string; sizeCode: string; numericValue: number | null; quantity: number; unitPrice: number }[] }>();
+    const groups = new Map<string, { key: string; label: string; totalPairs: number; totalAmount: Decimal; lines: OrderSizeSummaryLine[] }>();
     for (const line of lines) {
       if (!line?.productVariantId) continue;
       const variant = options.data?.variants.find((item) => item.id === line.productVariantId);
@@ -178,6 +179,11 @@ export function OrdersWorkspace({ permissions }: { permissions: string[] }) {
     { title: "Precio unit.", dataIndex: "unitPrice", align: "right", render: (value) => `S/ ${new Decimal(value).toFixed(5)}` },
     { title: "Importe", align: "right", render: (_, row) => `S/ ${new Decimal(row.quantity).mul(row.unitPrice).toFixed(2)}` },
   ];
+  const orderSizeColumns: ColumnsType<OrderSizeSummaryLine> = [
+    { title: "Talla", dataIndex: "sizeCode", width: 120, render: (value) => <strong>{value}</strong> },
+    { title: "Cantidad", dataIndex: "quantity", width: 130, align: "right", render: (value) => formatQuantity(value) },
+    { title: "Precio unitario", dataIndex: "unitPrice", width: 180, align: "right", render: (value) => `S/ ${new Decimal(value).toFixed(5)}` },
+  ];
   const columns: ColumnsType<Order> = [
     { title: "Pedido", dataIndex: "number", width: 130, render: (value) => <strong>{value}</strong> },
     { title: "Cliente / marca", width: 230, render: (_, row) => <><strong>{row.customer.name}</strong><br /><Typography.Text type="secondary">{row.customer.code} · {row.customerBrand?.name ?? "Sin marca"}</Typography.Text></> },
@@ -218,10 +224,8 @@ export function OrdersWorkspace({ permissions }: { permissions: string[] }) {
             </Form.Item>
           </Card>
           {lineGroups.length ? lineGroups.map((group) => <Card key={group.key} size="small" title={group.label} extra={<Space><Button type="link" size="small" onClick={() => openGrid(group.key)}>Editar</Button><Button type="link" size="small" danger onClick={() => removeGroup(group.key)}>Quitar</Button></Space>}>
-            <div className="order-size-summary">
-              {group.lines.map((line) => <div key={line.variantId} className="order-size-chip"><strong>{line.sizeCode}</strong><span>{formatQuantity(line.quantity)}</span></div>)}
-            </div>
-            <Typography.Text type="secondary">{formatQuantity(group.totalPairs)} pares · S/ {group.totalAmount.toFixed(2)}</Typography.Text>
+            <Table<OrderSizeSummaryLine> rowKey="variantId" size="small" sticky={false} pagination={false} columns={orderSizeColumns} dataSource={group.lines} scroll={{ x: 430 }} />
+            <Typography.Text type="secondary" style={{ display: "block", marginTop: 8 }}>{formatQuantity(group.totalPairs)} pares · S/ {group.totalAmount.toFixed(2)}</Typography.Text>
           </Card>) : <Alert type="info" showIcon message="Aún no hay productos en el pedido." description="Selecciona un producto para registrar sus cantidades por talla." />}
         </Space>
         <Form.Item name="notes" label="Observaciones" style={{ marginTop: 16 }}><Input.TextArea rows={2} /></Form.Item>
