@@ -373,7 +373,7 @@ export function AiAssistantWorkspace({ availableModels }: { availableModels: AiM
   </div>;
 }
 
-export function AiAssistantWidget({ availableModels, isSuperadmin = false }: { availableModels: AiModelOption[]; isSuperadmin?: boolean }) {
+export function AiAssistantWidget({ availableModels, isSuperadmin = false, canAskOpenQuestions = false }: { availableModels: AiModelOption[]; isSuperadmin?: boolean; canAskOpenQuestions?: boolean }) {
   const [open, setOpen] = useState(false);
   const [managerOpen, setManagerOpen] = useState(false);
   const [modelOptions, setModelOptions] = useState(availableModels);
@@ -453,7 +453,7 @@ export function AiAssistantWidget({ availableModels, isSuperadmin = false }: { a
 
     <ConversationMessages conversation={conversation} suggestions={suggestions} compact />
     <ChatComposer conversation={conversation} compact />
-    <div className="ai-chat-widget-footnote">Consulta datos autorizados y crea cotizaciones solo después de tu confirmación.</div>
+    <div className="ai-chat-widget-footnote">{canAskOpenQuestions ? "Consulta datos autorizados y crea cotizaciones solo después de tu confirmación." : "Este asistente responde únicamente consultas sobre LK INNOVACION."}</div>
   </aside>
   <AiModelManager open={managerOpen} onClose={() => setManagerOpen(false)} onModelsChange={setModelOptions} />
   </>;
