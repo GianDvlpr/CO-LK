@@ -77,6 +77,14 @@ type Options = {
   customerBrands: { id: string; customerId: string; name: string }[];
   operators: { id: string; name: string }[];
 };
+type PendingProductionOrder = {
+  id: string;
+  number: string;
+  promisedAt?: string;
+  customer: { id: string; name: string };
+  pairs: string;
+  missingRecipe: boolean;
+};
 type FormValues = SheetValues & {
   warehouseId: string; recipeVersionId?: string; secondaryRecipeVersionId?: string; salesOrderIds?: string[];
   materialItemId?: string; machineId?: string; priority: number; plannedAt?: Dayjs;
@@ -279,8 +287,14 @@ export function ProductionWorkspace({ permissions }: { permissions: string[] }) 
   const intermediateRecipeVersionId = Form.useWatch("recipeVersionId", intermediateForm);
   const intermediatePlannedQuantity = Form.useWatch("plannedQuantity", intermediateForm) ?? 0;
   const orders = useQuery({ queryKey: ["production"], queryFn: () => api<{ items: Order[] }>("/api/v1/production") });
+  const pendingOrders = useQuery({ queryKey: ["production-pending-orders"], queryFn: () => api<{ items: PendingProductionOrder[] }>("/api/v1/production/pending-orders") });
   const filteredOrders = (orders.data?.items ?? []).filter((order) => matchesSearch(search, order.number, order.productVariant?.sku, order.productVariant?.product.name, order.outputItem?.code, order.outputItem?.name, order.machine?.name, order.machineEquipment) && (!statusFilter || order.status === statusFilter) && (!targetFilter || order.targetType === targetFilter) && (!machineFilter || order.machine?.id === machineFilter));
-  const options = useQuery({ queryKey: ["production-options"], queryFn: () => api<Options>("/api/v1/production/options") });
+  const machineOptions = Array.from(new Map((orders.data?.items ?? []).flatMap((order) => order.machine ? [[order.machine.id, order.machine] as const] : [])).values());
+  const options = useQuery({
+    queryKey: ["production-options"],
+    queryFn: () => api<Options>("/api/v1/production/options"),
+    enabled: open || intermediateOpen || Boolean(editOrder),
+  });
   const selectedRecipe = options.data?.recipes.find((recipe) => recipe.versions[0]?.id === recipeVersionId);
   const secondaryRecipe = options.data?.recipes.find((recipe) => recipe.versions[0]?.id === secondaryRecipeVersionId);
   const editVariants = editOrder?.productVariant ? options.data?.variants.filter((variant) => variant.product.id === editOrder.productVariant!.product.id) ?? [] : [];
@@ -304,17 +318,25 @@ export function ProductionWorkspace({ permissions }: { permissions: string[] }) 
   const plannedPairs = program.reduce((sum, item) => sum + Number(item?.requestedPairs ?? 0), 0);
   const plannedRecipeConsumption = calculatePlannedRecipeConsumption(plannedPairs, [selectedRecipe, secondaryRecipe]);
   const appliedPreselection = useRef(false);
-  const refresh = async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ["production"] }), queryClient.invalidateQueries({ queryKey: ["production-options"] }), queryClient.invalidateQueries({ queryKey: ["inventory"] }), queryClient.invalidateQueries({ queryKey: ["kardex"] }), queryClient.invalidateQueries({ queryKey: ["calendar"] }), queryClient.invalidateQueries({ queryKey: ["orders"] })]); };
-  const pendingProductionOrders = (options.data?.salesOrders ?? []).filter((order) => order.fulfillment === "TO_PRODUCE").map((order) => {
-    const productIds = new Set(order.lines.map((line) => options.data?.variants.find((variant) => variant.id === line.productVariantId)?.productId).filter((value): value is string => Boolean(value)));
-    const missingRecipe = [...productIds].some((productId) => !options.data?.recipes.some((recipe) => recipe.productId === productId && recipe.versions[0]));
-    return { ...order, pairs: order.lines.reduce((sum, line) => sum + Number(line.quantity), 0), missingRecipe };
-  });
+  const editPreparedOrderId = useRef<string | undefined>(undefined);
+  const refresh = async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ["production"] }), queryClient.invalidateQueries({ queryKey: ["production-pending-orders"] }), queryClient.invalidateQueries({ queryKey: ["production-options"], refetchType: "none" }), queryClient.invalidateQueries({ queryKey: ["inventory"] }), queryClient.invalidateQueries({ queryKey: ["kardex"] }), queryClient.invalidateQueries({ queryKey: ["calendar"] }), queryClient.invalidateQueries({ queryKey: ["orders"] })]); };
+  const pendingProductionOrders = pendingOrders.data?.items ?? [];
   const openProductionForOrder = (salesOrderId: string) => {
     appliedPreselection.current = false;
     setOpen(true);
     router.replace(`/dashboard/production?salesOrderId=${salesOrderId}`);
   };
+
+  const openEdit = (order: Order) => {
+    editPreparedOrderId.current = undefined;
+    setEditOrder(order);
+  };
+
+  useEffect(() => {
+    if (!editOrder || !options.data || editPreparedOrderId.current === editOrder.id) return;
+    editForm.setFieldsValue({ ...orderToSheet(editOrder, options.data.variants), recipeVersionId: editOrder.recipeVersion?.id ?? null, secondaryRecipeVersionId: editOrder.secondaryRecipeVersion?.id ?? null });
+    editPreparedOrderId.current = editOrder.id;
+  }, [editForm, editOrder, options.data]);
 
   const create = useMutation({ mutationFn: (values: FormValues) => api("/api/v1/production", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...sheetPayload(values), warehouseId: values.warehouseId, recipeVersionId: values.recipeVersionId, secondaryRecipeVersionId: values.secondaryRecipeVersionId, salesOrderIds: values.salesOrderIds ?? [], materialItemId: values.materialItemId, machineId: values.machineId, priority: values.priority, plannedAt: values.plannedAt?.format("YYYY-MM-DD") }) }), onSuccess: async () => { toast.success("Orden creada en estado pendiente."); setOpen(false); form.resetFields(); if (requestedSalesOrderId) router.replace("/dashboard/production"); await refresh(); }, onError: (error) => toast.error(error.message) });
   const createIntermediate = useMutation({ mutationFn: (values: IntermediateFormValues) => api("/api/v1/production", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...values, targetType: "INTERMEDIATE", plannedAt: values.plannedAt?.format("YYYY-MM-DD") }) }), onSuccess: async () => { toast.success("Orden de insumo elaborado creada en estado pendiente."); setIntermediateOpen(false); intermediateForm.resetFields(); await refresh(); }, onError: (error) => toast.error(error.message) });
@@ -395,7 +417,7 @@ export function ProductionWorkspace({ permissions }: { permissions: string[] }) 
     { title: "Estado", dataIndex: "status", width: 115, render: (value) => { const [label, color] = statuses[value] ?? [value, "default"]; return <Tag color={color}>{label}</Tag>; } },
     { title: "Acciones", fixed: "right", width: 216, render: (_, row) => <Space wrap>
       {row.targetType === "PRODUCT" ? <><TableAction label="Descargar Excel" icon={<FileExcelOutlined />} href={`/api/v1/production/${row.id}/export?format=xlsx`} /><TableAction label="Descargar PDF" icon={<FilePdfOutlined />} href={`/api/v1/production/${row.id}/export?format=pdf`} /></> : null}
-      {row.targetType === "PRODUCT" && row.productVariant && permissions.includes("production.create") && !["COMPLETED", "CANCELLED"].includes(row.status) ? <TableAction label="Editar" icon={<EditOutlined />} onClick={() => { setEditOrder(row); editForm.setFieldsValue({ ...orderToSheet(row, options.data?.variants ?? []), recipeVersionId: row.recipeVersion?.id ?? null, secondaryRecipeVersionId: row.secondaryRecipeVersion?.id ?? null }); }} /> : null}
+      {row.targetType === "PRODUCT" && row.productVariant && permissions.includes("production.create") && !["COMPLETED", "CANCELLED"].includes(row.status) ? <TableAction label="Editar" icon={<EditOutlined />} onClick={() => openEdit(row)} /> : null}
       {row.status === "DRAFT" && permissions.includes("production.release") ? <TableAction label="Liberar" icon={<UnlockOutlined />} onClick={() => Modal.confirm({ title: `¿Liberar ${row.number}?`, content: "Se validará y reservará el stock de formulaciones y componentes.", okText: "Liberar", onOk: () => transition.mutateAsync({ id: row.id, action: "release" }) })} /> : null}
       {row.status === "RELEASED" && permissions.includes("production.start") ? <TableAction label="Iniciar" type="primary" icon={<RocketOutlined />} onClick={() => Modal.confirm({ title: `¿Iniciar ${row.number}?`, content: "Se descontarán del kardex los materiales y componentes reservados.", okText: "Iniciar", onOk: () => transition.mutateAsync({ id: row.id, action: "start" }) })} /> : null}
       {row.status === "IN_PROGRESS" && permissions.includes("production.complete") ? <TableAction label="Finalizar" type="primary" icon={<CheckOutlined />} onClick={() => openCompletion(row)} /> : null}
@@ -422,13 +444,14 @@ export function ProductionWorkspace({ permissions }: { permissions: string[] }) 
   };
 
   return <>
-    <div className="page-heading"><ModuleHeadingIntro title="Producción" eyebrow="Manufactura" description="Órdenes de fabricación por producto, formulación, talla y turno." /><Space wrap className="module-actions"><TableSearch value={search} onChange={setSearch} placeholder="Buscar orden, producto, SKU o máquina" /><AdvancedFiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} activeCount={[statusFilter, targetFilter, machineFilter].filter(Boolean).length} onClear={() => { setStatusFilter(undefined); setTargetFilter(undefined); setMachineFilter(undefined); }}><AdvancedFilterField label="Estado"><Select allowClear placeholder="Todos los estados" value={statusFilter} onChange={setStatusFilter} options={Object.entries(statuses).map(([value, [label]]) => ({ value, label }))} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Resultado"><Select allowClear placeholder="Todos los resultados" value={targetFilter} onChange={setTargetFilter} options={[{ value: "PRODUCT", label: "Producto terminado" }, { value: "INTERMEDIATE", label: "Insumo elaborado" }]} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Máquina"><Select allowClear showSearch optionFilterProp="label" placeholder="Todas las máquinas" value={machineFilter} onChange={setMachineFilter} options={options.data?.machines.map((machine) => ({ value: machine.id, label: `${machine.code} · ${machine.name}` }))} style={{ width: "100%" }} /></AdvancedFilterField></AdvancedFiltersDrawer><Segmented value={viewMode} onChange={(value) => setViewMode(value as "list" | "board")} options={[{ value: "list", label: "Lista", icon: <UnorderedListOutlined /> }, { value: "board", label: "Tablero", icon: <AppstoreOutlined /> }]} /><Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => orders.refetch()} /></Tooltip><Dropdown menu={{ items: [{ key: "a5", label: <Link href="/api/v1/production/blank?layout=a5">1 ficha en A5</Link> }, { key: "a4-2up", label: <Link href="/api/v1/production/blank?layout=a4-2up">2 fichas en A4</Link> }] }} trigger={["click"]}><Button icon={<FilePdfOutlined />}>Formato en blanco <DownOutlined /></Button></Dropdown></Space></div>
-    {pendingProductionOrders.length ? <Card className="section-card" title="Pedidos para producir" extra={null}>
+    <div className="page-heading"><ModuleHeadingIntro title="Producción" eyebrow="Manufactura" description="Órdenes de fabricación por producto, formulación, talla y turno." /><Space wrap className="module-actions"><TableSearch value={search} onChange={setSearch} placeholder="Buscar orden, producto, SKU o máquina" /><AdvancedFiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} activeCount={[statusFilter, targetFilter, machineFilter].filter(Boolean).length} onClear={() => { setStatusFilter(undefined); setTargetFilter(undefined); setMachineFilter(undefined); }}><AdvancedFilterField label="Estado"><Select allowClear placeholder="Todos los estados" value={statusFilter} onChange={setStatusFilter} options={Object.entries(statuses).map(([value, [label]]) => ({ value, label }))} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Resultado"><Select allowClear placeholder="Todos los resultados" value={targetFilter} onChange={setTargetFilter} options={[{ value: "PRODUCT", label: "Producto terminado" }, { value: "INTERMEDIATE", label: "Insumo elaborado" }]} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Máquina"><Select allowClear showSearch optionFilterProp="label" placeholder="Todas las máquinas" value={machineFilter} onChange={setMachineFilter} options={machineOptions.map((machine) => ({ value: machine.id, label: `${machine.code} · ${machine.name}` }))} style={{ width: "100%" }} /></AdvancedFilterField></AdvancedFiltersDrawer><Segmented value={viewMode} onChange={(value) => setViewMode(value as "list" | "board")} options={[{ value: "list", label: "Lista", icon: <UnorderedListOutlined /> }, { value: "board", label: "Tablero", icon: <AppstoreOutlined /> }]} /><Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => Promise.all([orders.refetch(), pendingOrders.refetch()])} /></Tooltip><Dropdown menu={{ items: [{ key: "a5", label: <Link href="/api/v1/production/blank?layout=a5">1 ficha en A5</Link> }, { key: "a4-2up", label: <Link href="/api/v1/production/blank?layout=a4-2up">2 fichas en A4</Link> }] }} trigger={["click"]}><Button icon={<FilePdfOutlined />}>Formato en blanco <DownOutlined /></Button></Dropdown></Space></div>
+    {pendingOrders.isLoading || pendingOrders.error || pendingProductionOrders.length ? <Card className="section-card" title="Pedidos para producir" loading={pendingOrders.isLoading} extra={null}>
+      {pendingOrders.error ? <Alert type="error" showIcon message="No se pudieron cargar los pedidos pendientes." description={pendingOrders.error.message} action={<Button size="small" onClick={() => pendingOrders.refetch()}>Reintentar</Button>} /> : null}
       <Space direction="vertical" size="small" style={{ width: "100%" }}>
         {pendingProductionOrders.map((order) => <div key={order.id} className="order-for-production-row">
           <div className="order-for-production-info">
             <strong>{order.number}</strong>
-            <Typography.Text type="secondary">{order.customer.name} · {order.pairs} pares{order.missingRecipe ? " · Falta receta activa" : ""}</Typography.Text>
+            <Typography.Text type="secondary">{order.customer.name} · {formatQuantity(order.pairs)} pares{order.missingRecipe ? " · Falta receta activa" : ""}</Typography.Text>
           </div>
           {permissions.includes("production.create") ? <Button type="primary" onClick={() => openProductionForOrder(order.id)}>Crear orden de producción</Button> : null}
         </div>)}
@@ -436,10 +459,11 @@ export function ProductionWorkspace({ permissions }: { permissions: string[] }) 
     </Card> : null}
     <Card className="section-card production-board-card" title={viewMode === "list" ? "Órdenes de producción" : "Tablero de producción"} extra={permissions.includes("production.create") ? <Space wrap><Button icon={<PlusOutlined />} onClick={() => setIntermediateOpen(true)}>Nuevo insumo elaborado</Button><Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>Nuevo producto terminado</Button></Space> : null}>
       {orders.error ? <Alert type="error" showIcon message={orders.error.message} style={{ marginBottom: 16 }} /> : null}
-      {viewMode === "list" ? <Table rowKey="id" sticky={false} loading={orders.isLoading} columns={columns} dataSource={filteredOrders} expandable={{ expandedRowRender: (row) => <Table rowKey="id" size="small" sticky={false} pagination={false} columns={materialColumns} dataSource={row.materials} /> }} scroll={{ x: 1510 }} pagination={{ pageSize: 8, pageSizeOptions: [8, 16, 32] }} locale={{ emptyText: <Empty description="Aún no hay órdenes de producción" /> }} /> : <ProductionKanban orders={filteredOrders} onMove={moveOrder} onOpen={(order) => { if (!permissions.includes("production.create") || !order.productVariant) return; setEditOrder(order); editForm.setFieldsValue({ ...orderToSheet(order, options.data?.variants ?? []), recipeVersionId: order.recipeVersion?.id ?? null, secondaryRecipeVersionId: order.secondaryRecipeVersion?.id ?? null }); }} />}
+      {viewMode === "list" ? <Table rowKey="id" sticky={false} loading={orders.isLoading} columns={columns} dataSource={filteredOrders} expandable={{ expandedRowRender: (row) => <Table rowKey="id" size="small" sticky={false} pagination={false} columns={materialColumns} dataSource={row.materials} /> }} scroll={{ x: 1510 }} pagination={{ pageSize: 8, pageSizeOptions: [8, 16, 32] }} locale={{ emptyText: <Empty description="Aún no hay órdenes de producción" /> }} /> : <ProductionKanban orders={filteredOrders} onMove={moveOrder} onOpen={(order) => { if (!permissions.includes("production.create") || !order.productVariant) return; openEdit(order); }} />}
     </Card>
 
-    <Modal className="compact-form-modal" title="Nueva orden de producción" open={open} onCancel={() => setOpen(false)} onOk={() => form.submit()} okText="Crear orden pendiente" confirmLoading={create.isPending} width={1180} destroyOnHidden>
+    <Modal className="compact-form-modal" title="Nueva orden de producción" open={open} onCancel={() => setOpen(false)} onOk={() => form.submit()} okText="Crear orden pendiente" confirmLoading={create.isPending} loading={options.isLoading} okButtonProps={{ disabled: !options.data || Boolean(options.error) }} width={1180} destroyOnHidden>
+      {options.error ? <Alert type="error" showIcon message="No se pudieron cargar los datos del formulario." description={options.error.message} action={<Button size="small" onClick={() => options.refetch()}>Reintentar</Button>} style={{ marginBottom: 16 }} /> : null}
       <Form form={form} layout="vertical" onFinish={(values) => { if (!plannedPairs) { toast.error("Programa al menos una talla con pares."); return; } create.mutate(values); }} initialValues={{ recipeVersionId: requestedRecipeVersionId, priority: 2, plannedAt: dayjs(), sizeProgram: [], productionTurns: [], components: [], dailyProduction: [] }}>
         {requestedSalesOrderId && !recipeVersionId && options.data?.recipes.length ? <Alert type="info" showIcon message={`Pedido preseleccionado: ${options.data?.salesOrders.find((order) => order.id === requestedSalesOrderId)?.number ?? ""}`} description="Elige la formulación C1 y el pedido se vinculará automáticamente; también puedes continuar sin formulación." style={{ marginBottom: 12 }} /> : null}
         {!options.data?.recipes.length ? <Alert type="warning" showIcon message="No hay formulaciones activas." description="Puedes crear la orden sin formulación y asignarla después en Editar; sin ella no podrás liberarla ni iniciarla." style={{ marginBottom: 12 }} /> : null}
@@ -467,7 +491,8 @@ export function ProductionWorkspace({ permissions }: { permissions: string[] }) 
       </Form>
     </Modal>
 
-    <Modal className="compact-form-modal" title="Nueva orden de insumo elaborado" open={intermediateOpen} onCancel={() => setIntermediateOpen(false)} onOk={() => intermediateForm.submit()} okText="Crear orden pendiente" confirmLoading={createIntermediate.isPending} width={880} destroyOnHidden>
+    <Modal className="compact-form-modal" title="Nueva orden de insumo elaborado" open={intermediateOpen} onCancel={() => setIntermediateOpen(false)} onOk={() => intermediateForm.submit()} okText="Crear orden pendiente" confirmLoading={createIntermediate.isPending} loading={options.isLoading} okButtonProps={{ disabled: !options.data || Boolean(options.error) }} width={880} destroyOnHidden>
+      {options.error ? <Alert type="error" showIcon message="No se pudieron cargar los datos del formulario." description={options.error.message} action={<Button size="small" onClick={() => options.refetch()}>Reintentar</Button>} style={{ marginBottom: 16 }} /> : null}
       <Alert type="info" showIcon message="Proceso formal con costos productivos" description="Al iniciar se consumirán los ingredientes. Al finalizar, el costo de materiales, mano de obra, energía, agua y maquinaria quedará incorporado al costo promedio del insumo resultante." style={{ marginBottom: 16 }} />
       <Form form={intermediateForm} layout="vertical" onFinish={(values) => createIntermediate.mutate(values)} initialValues={{ recipeVersionId: requestedIntermediate ? requestedRecipeVersionId : undefined, priority: 2, plannedAt: dayjs() }}>
         <div className="modal-form-grid modal-form-grid-2">
@@ -484,7 +509,8 @@ export function ProductionWorkspace({ permissions }: { permissions: string[] }) 
       </Form>
     </Modal>
 
-    <Modal className="compact-form-modal" title={`Editar ${editOrder?.number ?? "orden"}`} open={Boolean(editOrder)} onCancel={() => setEditOrder(undefined)} onOk={() => editForm.submit()} okText="Guardar cambios" confirmLoading={update.isPending} width={1180} destroyOnHidden>
+    <Modal className="compact-form-modal" title={`Editar ${editOrder?.number ?? "orden"}`} open={Boolean(editOrder)} onCancel={() => { setEditOrder(undefined); editPreparedOrderId.current = undefined; editForm.resetFields(); }} onOk={() => editForm.submit()} okText="Guardar cambios" confirmLoading={update.isPending} loading={options.isLoading} okButtonProps={{ disabled: !options.data || Boolean(options.error) }} width={1180} destroyOnHidden>
+      {options.error ? <Alert type="error" showIcon message="No se pudieron cargar los datos del formulario." description={options.error.message} action={<Button size="small" onClick={() => options.refetch()}>Reintentar</Button>} style={{ marginBottom: 16 }} /> : null}
       <Form form={editForm} layout="vertical" onFinish={(values) => editOrder && update.mutate({ id: editOrder.id, values })}>
         {editOrder?.productVariant ? <>
           <Alert type="info" showIcon message={`${editOrder.recipeVersion ? `${editOrder.recipeVersion.recipe.name}${editOrder.secondaryRecipeVersion ? ` + ${editOrder.secondaryRecipeVersion.recipe.name}` : ""}` : "Sin formulación asignada"} · ${editOrder.productVariant.product.matrixCode} · ${colorLabel(editOrder.productVariant)}`} style={{ marginBottom: 12 }} />
