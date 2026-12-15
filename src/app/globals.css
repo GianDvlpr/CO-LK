@@ -934,24 +934,55 @@ a {
   margin-bottom: 24px;
 }
 
-.range-quantity-row {
+.size-grid-modal {
   display: grid;
-  align-items: center;
-  gap: 0 12px;
-  grid-template-columns: minmax(0, 1fr) 110px 150px;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
 }
 
-.range-quantity-size {
+.size-grid-cell {
   display: flex;
   flex-direction: column;
+  gap: 6px;
   min-width: 0;
-  line-height: 1.3;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
 }
 
-.range-quantity-size .ant-typography {
+.size-grid-size {
+  font-size: 13px;
+}
+
+.size-grid-sku {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 11px;
+}
+
+.order-size-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.order-size-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 13px;
+}
+
+.order-size-chip span {
+  font-weight: 600;
 }
 
 @media (max-width: 900px) {
@@ -1486,7 +1517,6 @@ a {
   .purchase-form-grid,
   .order-line-grid,
   .order-range-grid,
-  .range-quantity-row,
   .recipe-ingredient-grid,
   .modal-form-grid-2,
   .modal-form-grid-3,
