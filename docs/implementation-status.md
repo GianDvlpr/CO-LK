@@ -12,7 +12,7 @@ Actualizado el 12/12/2026.
 - Repositorio documental privado integrado con la API del Ubuntu: los usuarios con `sales.print` pueden archivar PDF, XML o CDR de un documento electrónico; el XML se indexa para consultas citadas desde el chat y las operaciones quedan auditadas.
 - Gate de fase 0 aprobado y registrado (10/10 decisiones).
 - Base Next.js, React, TypeScript, Ant Design y estructura modular.
-- Navegación responsive y pantallas de referencia para todos los módulos del MVP, con pestañas internas persistentes por usuario, reutilización de módulos abiertos y límite de ocho pestañas.
+- Navegación responsive y pantallas de referencia para todos los módulos del MVP, con pestañas internas persistentes por usuario, reutilización de módulos abiertos y límite de ocho pestañas. Los módulos del menú lateral son enlaces reales y admiten el menú contextual del navegador para abrir un módulo en otra pestaña.
 - Temas persistentes por usuario con modo claro/oscuro y paletas verde, morado, rosado o violeta; la selección adapta navegación, superficies, controles y gráficos, y se conserva entre dispositivos.
 - Plantillas Excel de Compras, Almacén, Recetas, Pedidos y Productos.
 - Proyecto Neon vinculado a la rama `production`, variables locales descargadas y MCP configurado.

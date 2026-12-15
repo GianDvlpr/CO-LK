@@ -500,6 +500,12 @@ a {
   border-inline-end: 0 !important;
 }
 
+.app-menu-module-link {
+  display: block;
+  width: 100%;
+  color: inherit;
+}
+
 .app-header {
   position: sticky;
   z-index: 50;

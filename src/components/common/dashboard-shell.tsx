@@ -29,6 +29,7 @@ import {
 } from "@ant-design/icons";
 import { Avatar, Button, Dropdown, Layout, Menu, Tabs } from "antd";
 import type { MenuProps } from "antd";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -96,7 +97,7 @@ function toMenuItem(module: AppModule) {
   return {
     key: module.href,
     icon: moduleIcons[module.key],
-    label: module.label,
+    label: <Link className="app-menu-module-link" href={module.href}>{module.label}</Link>,
   };
 }
 
@@ -254,9 +255,10 @@ export function DashboardShell({ children, user, availableAiModels }: DashboardS
             const newlyOpened = keys.find((key) => !openMenuKeys.includes(key));
             setMenuOpenState({ routeGroupKey: activeGroupKey, openKeys: newlyOpened ? [newlyOpened] : [] });
           }}
-          onClick={({ key }) => {
+          onClick={({ key, domEvent }) => {
             if (!key.startsWith("/")) return;
-            router.push(key);
+            const target = domEvent.target;
+            if (!(target instanceof Element && target.closest("a[href]"))) router.push(key);
             if (window.innerWidth < 992) setCollapsed(true);
           }}
         />
