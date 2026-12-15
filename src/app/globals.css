@@ -652,7 +652,7 @@ a {
 }
 
 .module-actions.ant-space > .ant-space-item:has(> .advanced-filter-trigger) {
-  order: -1;
+  order: 1;
 }
 
 .advanced-filter-trigger,
@@ -1502,6 +1502,10 @@ a {
     width: 100%;
     flex-direction: column-reverse;
     align-items: stretch;
+  }
+
+  .module-actions.ant-space > .ant-space-item:has(> .advanced-filter-trigger) {
+    order: -1;
   }
 
   .module-actions .ant-space-item,
