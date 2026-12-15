@@ -12,13 +12,16 @@ export type AiProviderConfig = {
 };
 
 export const NVIDIA_BUILD_MODELS = [
-  { id: "moonshotai/kimi-k3.1-pro", label: "Kimi K3.1 Pro · acceso según cuenta" },
-  { id: "mistralai/mistral-large-4-1t-a52b", label: "Mistral Large 4" },
-  { id: "nvidia/nemotron-3.5-bolt-e4b", label: "Nemotron 3.5 Bolt" },
-  { id: "minimaxai/minimax-m3.1-flash", label: "MiniMax M3.1 Flash" },
-  { id: "z-ai/glm-5.3-flash", label: "GLM 5.3 Flash" },
-  { id: "poolside/laguna-xs-2.1", label: "Laguna XS 2.1" },
+  { id: "moonshotai/kimi-k3.1-pro", label: "Kimi K3.1 Pro", rating: 5 },
+  { id: "qwen/qwen4-35b-a3b", label: "Qwen 4 35B A3B", rating: 5 },
+  { id: "nvidia/nemotron-3.5-super-vl-120b-a12b", label: "Nemotron 3.5 Super VL", rating: 5 },
+  { id: "nvidia/nemotron-3-ultra-550b-a55b", label: "Nemotron 3 Ultra", rating: 5 },
+  { id: "nvidia/nemotron-3.5-bolt-e4b", label: "Nemotron 3.5 Bolt", rating: 4 },
+  { id: "minimaxai/minimax-m3.1-flash", label: "MiniMax M3.1 Flash", rating: 4 },
+  { id: "z-ai/glm-5.3-flash", label: "GLM 5.3 Flash", rating: 5 },
 ] as const;
+
+const RETIRED_NVIDIA_MODELS = new Set(["mistralai/mistral-large-4-1t-a52b", "poolside/laguna-xs-2.1"]);
 
 const nvidiaModelIds = new Set<string>(NVIDIA_BUILD_MODELS.map((model) => model.id));
 
@@ -32,8 +35,15 @@ type AiModelConfigurationRow = {
 
 export type AiModelAdministrationItem = AiModelConfigurationRow & {
   configured: boolean;
+  rating: number;
   system: boolean;
 };
+
+function knownModelRating(provider: AiProvider, model: string) {
+  if (provider === "openai" || provider === "anthropic") return 5;
+  if (provider === "deepseek") return 4;
+  return NVIDIA_BUILD_MODELS.find((item) => item.id === model)?.rating ?? 3;
+}
 
 function providerConfigured(provider: AiProvider) {
   const env = readServerEnv();
@@ -46,14 +56,15 @@ function providerConfigured(provider: AiProvider) {
 function defaultModelDefinitions() {
   const env = readServerEnv();
   return [
-    { key: "openai", provider: "openai" as const, model: env.OPENAI_MODEL, label: "OpenAI / ChatGPT", group: "general" as const },
-    { key: "anthropic", provider: "anthropic" as const, model: env.ANTHROPIC_MODEL, label: "Anthropic / Claude", group: "general" as const },
-    { key: "deepseek", provider: "deepseek" as const, model: env.DEEPSEEK_MODEL, label: "DeepSeek", group: "general" as const },
+    { key: "openai", provider: "openai" as const, model: env.OPENAI_MODEL, label: "OpenAI / ChatGPT", rating: 5, group: "general" as const },
+    { key: "anthropic", provider: "anthropic" as const, model: env.ANTHROPIC_MODEL, label: "Anthropic / Claude", rating: 5, group: "general" as const },
+    { key: "deepseek", provider: "deepseek" as const, model: env.DEEPSEEK_MODEL, label: "DeepSeek", rating: 4, group: "general" as const },
     ...NVIDIA_BUILD_MODELS.map((model) => ({
       key: `nvidia:${model.id}`,
       provider: "nvidia" as const,
       model: model.id,
       label: model.label,
+      rating: model.rating,
       group: "nvidia" as const,
       experimental: true,
     })),
@@ -76,12 +87,13 @@ export function mergeAiModelOptions(rows: AiModelConfigurationRow[], isSuperadmi
   }
   for (const row of overrides.values()) {
     const provider = row.provider as AiProvider;
-    if (!row.active || !providerConfigured(provider) || (provider === "nvidia" && !isSuperadmin)) continue;
+    if (!row.active || !providerConfigured(provider) || (provider === "nvidia" && (!isSuperadmin || RETIRED_NVIDIA_MODELS.has(row.model)))) continue;
     options.push({
       key: `${provider}:${row.model}`,
       provider,
       model: row.model,
       label: row.label,
+      rating: knownModelRating(provider, row.model),
       group: provider === "nvidia" ? "nvidia" : "general",
       experimental: provider === "nvidia",
     });
@@ -107,10 +119,15 @@ export async function getAiModelAdministrationItems(database: PrismaClient, comp
       label: override?.label ?? item.label,
       active: override?.active ?? true,
       configured: providerConfigured(item.provider),
+      rating: item.rating,
       system: true,
     };
   });
-  for (const row of overrides.values()) items.push({ ...row, configured: providerConfigured(row.provider as AiProvider), system: false });
+  for (const row of overrides.values()) {
+    const provider = row.provider as AiProvider;
+    if (provider === "nvidia" && RETIRED_NVIDIA_MODELS.has(row.model)) continue;
+    items.push({ ...row, configured: providerConfigured(provider), rating: knownModelRating(provider, row.model), system: false });
+  }
   return items;
 }
 

@@ -3357,6 +3357,10 @@ a {
 }
 .ai-chat-widget-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--brand) 3%, var(--surface)); }
 .ai-chat-provider-select { min-width: 205px; }
+.ai-model-select-option { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 10px; }
+.ai-model-select-option > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ai-model-rating { display: inline-flex; flex: 0 0 auto; color: #d99a17; font-size: 13px; letter-spacing: 1px; white-space: nowrap; }
+.ai-model-rating-compact { font-size: 10px; letter-spacing: 0; }
 .ai-chat-model-caption { display: grid; flex: 0 0 auto; gap: 1px; }
 .ai-chat-model-caption > small { color: var(--muted); font-size: 9px; font-weight: 750; letter-spacing: 0.06em; text-transform: uppercase; }
 .ai-chat-model-caption > span { display: flex; align-items: center; gap: 5px; color: var(--brand-dark); font-size: 10px; }

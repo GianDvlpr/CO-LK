@@ -5,6 +5,7 @@ export type AiModelOption = {
   provider: AiProvider;
   model?: string;
   label: string;
+  rating: number;
   group: "general" | "nvidia";
   experimental?: boolean;
 };

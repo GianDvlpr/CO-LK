@@ -15,6 +15,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ModuleHeadingIntro } from "@/components/common/module-heading-intro";
 import { AiModelManager } from "@/components/ai-chat/ai-model-manager";
+import { AiModelRating } from "@/components/ai-chat/ai-model-rating";
 import type { AiChatMessage, AiChatResult, AiModelOption, AiQuotationDraft } from "@/modules/ai-chat/domain/types";
 
 type DisplayMessage = AiChatMessage & {
@@ -196,8 +197,8 @@ function ModelSelect({
   const general = availableModels.filter((model) => model.group === "general");
   const nvidia = availableModels.filter((model) => model.group === "nvidia");
   const options = [
-    ...(general.length ? [{ label: "Proveedores configurados", options: general.map((model) => ({ value: model.key, label: model.label })) }] : []),
-    ...(nvidia.length ? [{ label: "NVIDIA Build · Experimental", options: nvidia.map((model) => ({ value: model.key, label: model.label })) }] : []),
+    ...(general.length ? [{ label: "Proveedores configurados", options: general.map((model) => ({ value: model.key, label: <span className="ai-model-select-option"><span>{model.label}</span><AiModelRating rating={model.rating} compact /></span> })) }] : []),
+    ...(nvidia.length ? [{ label: "NVIDIA Build · Experimental", options: nvidia.map((model) => ({ value: model.key, label: <span className="ai-model-select-option"><span>{model.label}</span><AiModelRating rating={model.rating} compact /></span> })) }] : []),
   ];
 
   return <Select<string>
@@ -205,6 +206,7 @@ function ModelSelect({
     value={conversation.modelKey || undefined}
     onChange={conversation.changeModel}
     size={compact ? "small" : "middle"}
+    popupMatchSelectWidth={compact ? 330 : 360}
     className={compact ? "ai-chat-provider-select" : undefined}
     style={compact ? undefined : { minWidth: 210 }}
     placeholder="Sin modelos configurados"

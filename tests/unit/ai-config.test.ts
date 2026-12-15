@@ -26,6 +26,18 @@ describe("configuración de modelos de IA", () => {
     expect(getAiModelOptions(true).filter((model) => model.provider === "nvidia")).toHaveLength(NVIDIA_BUILD_MODELS.length);
   });
 
+  it("reemplaza Mistral y Laguna por Qwen y Nemotron con valoración", () => {
+    vi.stubEnv("NVIDIA_API_KEY", "nvidia-test");
+    const models = getAiModelOptions(true);
+    expect(models.map((item) => item.model)).not.toContain("mistralai/mistral-large-4-1t-a52b");
+    expect(models.map((item) => item.model)).not.toContain("poolside/laguna-xs-2.1");
+    expect(models).toEqual(expect.arrayContaining([
+      expect.objectContaining({ model: "qwen/qwen4-35b-a3b", rating: 5 }),
+      expect.objectContaining({ model: "nvidia/nemotron-3.5-super-vl-120b-a12b", rating: 5 }),
+      expect.objectContaining({ model: "nvidia/nemotron-3-ultra-550b-a55b", rating: 5 }),
+    ]));
+  });
+
   it("rechaza modelos NVIDIA no autorizados o solicitados por otro rol", () => {
     vi.stubEnv("NVIDIA_API_KEY", "nvidia-test");
     const allowedModel = NVIDIA_BUILD_MODELS[0].id;

@@ -7,12 +7,14 @@ import type { ColumnsType } from "antd/es/table";
 import { useState } from "react";
 import { toast } from "sonner";
 import type { AiModelOption, AiProvider } from "@/modules/ai-chat/domain/types";
+import { AiModelRating } from "@/components/ai-chat/ai-model-rating";
 
 type ModelItem = {
   id: string;
   provider: AiProvider;
   model: string;
   label: string;
+  rating: number;
   active: boolean;
   configured: boolean;
   system: boolean;
@@ -71,6 +73,7 @@ export function AiModelManager({ open, onClose, onModelsChange }: {
     { title: "Nombre", dataIndex: "label", render: (value, item) => <Space size={6} wrap><strong>{value}</strong>{item.system ? <Tag>Predeterminado</Tag> : null}</Space> },
     { title: "Proveedor", dataIndex: "provider", width: 140, render: (value: AiProvider) => providerLabels[value] },
     { title: "Modelo", dataIndex: "model", ellipsis: { showTitle: false }, render: (value) => <Typography.Text code ellipsis={{ tooltip: value }}>{value}</Typography.Text> },
+    { title: "Capacidad", dataIndex: "rating", width: 130, render: (value) => <AiModelRating rating={value} /> },
     { title: "Conexión", dataIndex: "configured", width: 115, render: (value) => value ? <Tag color="green">Configurada</Tag> : <Tag color="orange">Sin clave</Tag> },
     { title: "Activo", dataIndex: "active", width: 92, render: (_, item) => <Switch checked={item.active} loading={toggle.isPending} aria-label={`${item.active ? "Desactivar" : "Activar"} ${item.label}`} onChange={() => toggle.mutate(item)} /> },
     { title: "", width: 52, render: (_, item) => <Button type="text" icon={<EditOutlined />} aria-label={`Editar ${item.label}`} onClick={() => openForm(item)} /> },
@@ -83,7 +86,7 @@ export function AiModelManager({ open, onClose, onModelsChange }: {
         <Button type="primary" icon={<PlusOutlined />} onClick={() => openForm()}>Agregar modelo</Button>
       </div>
       <Alert type="info" showIcon message="Los modelos NVIDIA continúan siendo exclusivos del superadministrador; los demás modelos activos estarán disponibles para los usuarios autorizados del chat." />
-      <Table rowKey="id" loading={models.isLoading} dataSource={models.data?.items ?? []} columns={columns} pagination={{ pageSize: 8 }} scroll={{ x: 820 }} style={{ marginTop: 14 }} />
+      <Table rowKey="id" loading={models.isLoading} dataSource={models.data?.items ?? []} columns={columns} pagination={{ pageSize: 8 }} scroll={{ x: 950 }} style={{ marginTop: 14 }} />
     </Modal>
 
     <Modal title={editing ? "Editar modelo" : "Agregar modelo"} open={formOpen} onCancel={() => { setFormOpen(false); setEditing(undefined); form.resetFields(); }} onOk={() => form.submit()} okText="Guardar" confirmLoading={save.isPending} destroyOnHidden>

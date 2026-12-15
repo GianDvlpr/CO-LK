@@ -172,6 +172,7 @@ Copiar `.env.example` a `.env.local`. Variables principales:
 - `WORKER_SECRET` para el procesador outbox programado.
 - `OPENAI_API_KEY`/`OPENAI_MODEL`, `ANTHROPIC_API_KEY`/`ANTHROPIC_MODEL` y `DEEPSEEK_API_KEY`/`DEEPSEEK_MODEL` para habilitar proveedores generales del asistente sin exponer credenciales al navegador.
 - `NVIDIA_API_KEY` habilita exclusivamente para `SUPERADMIN` los modelos experimentales de NVIDIA Build. El superadministrador gestiona por empresa los identificadores y estados de los modelos de OpenAI, Anthropic, DeepSeek y NVIDIA desde el chat; las claves permanecen únicamente en variables privadas del servidor. Los endpoints gratuitos son para prototipos y pruebas, no una garantía de servicio gratuito en producción.
+- El catálogo recomendado de NVIDIA Build incluye Kimi K3.1 Pro, Qwen 4 35B A3B, Nemotron 3.5 Super VL, Nemotron 3 Ultra, Nemotron 3.5 Bolt, MiniMax M3.1 Flash y GLM 5.3 Flash. Mistral Large 4 y Laguna XS 2.1 están retirados de la selección predeterminada. La interfaz muestra una valoración estimada de una a cinco estrellas; los identificadores agregados manualmente reciben tres estrellas mientras no exista una evaluación conocida.
 - Variables `SEED_*` únicamente durante bootstrap.
 
 No copiar valores reales en prompts, logs, documentación o commits. La clave pública de Pusher y el identificador del proyecto Neon pueden estar documentados; las URLs con contraseña y los secretos no.
