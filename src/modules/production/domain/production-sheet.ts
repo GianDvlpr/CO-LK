@@ -61,6 +61,22 @@ export const productionSheetSchema = z.object({
 
 export type ProductionSheetInput = z.infer<typeof productionSheetSchema>;
 
+type TurnProgramEntry = Pick<z.infer<typeof sizeProgramSchema>[number], "productVariantId" | "sku" | "size" | "requestedPairs">;
+type TurnEntry = Pick<z.infer<typeof productionTurnSchema>, "quantities">;
+
+export function remainingProductionTurnQuantities(sizeProgram: TurnProgramEntry[], productionTurns: TurnEntry[]) {
+  const produced = new Map<string, number>();
+  for (const turn of productionTurns) {
+    for (const entry of turn.quantities ?? []) produced.set(entry.productVariantId, (produced.get(entry.productVariantId) ?? 0) + Number(entry.quantity || 0));
+  }
+  return sizeProgram.map((entry) => ({
+    productVariantId: entry.productVariantId,
+    sku: entry.sku,
+    size: entry.size,
+    quantity: Math.max(0, Number(entry.requestedPairs) - (produced.get(entry.productVariantId) ?? 0)),
+  }));
+}
+
 export function serializeProductionSheet(input: ProductionSheetInput) {
   return {
     ...input,

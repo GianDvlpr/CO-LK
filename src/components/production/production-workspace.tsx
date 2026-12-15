@@ -21,6 +21,7 @@ import { TableSearch, matchesSearch } from "@/components/common/table-search";
 import { AdvancedFilterField, AdvancedFiltersDrawer } from "@/components/common/advanced-filters-drawer";
 import { ProductionKanban } from "@/components/production/production-kanban";
 import { productionBoardTransition } from "@/modules/production/domain/production-board";
+import { remainingProductionTurnQuantities } from "@/modules/production/domain/production-sheet";
 import { CreatableSelect } from "@/components/common/quick-create/creatable-select";
 import { ItemQuickCreateModal } from "@/components/common/quick-create/item-quick-create";
 import { WarehouseQuickCreateModal } from "@/components/common/quick-create/catalog-quick-create";
@@ -74,6 +75,7 @@ type Options = {
   materials: { id: string; code: string; name: string; type: string; unit: { symbol: string } }[];
   salesOrders: { id: string; number: string; fulfillment?: "FROM_STOCK" | "TO_PRODUCE"; customerBrandId?: string | null; customer: { id: string; name: string }; promisedAt?: string; lines: { id: string; productVariantId: string; fenceItemId?: string | null; toeInsertItemId?: string | null; heelInsertItemId?: string | null; quantity: string }[] }[];
   customerBrands: { id: string; customerId: string; name: string }[];
+  operators: { id: string; name: string }[];
 };
 type FormValues = SheetValues & {
   warehouseId: string; recipeVersionId?: string; secondaryRecipeVersionId?: string; salesOrderIds?: string[];
@@ -127,7 +129,7 @@ function calculatePlannedRecipeConsumption(plannedPairs: number, recipes: (Optio
 
 function FieldSlot() { return null; }
 
-function ProductionDetailsFields({ form, variants, materials, customerBrands = [], structureLocked = false, canCreateItem = false }: { form: FormInstance; variants: Variant[]; materials: Options["materials"]; customerBrands?: BrandOption[]; structureLocked?: boolean; canCreateItem?: boolean }) {
+function ProductionDetailsFields({ form, variants, materials, operators, customerBrands = [], structureLocked = false, canCreateItem = false }: { form: FormInstance; variants: Variant[]; materials: Options["materials"]; operators: Options["operators"]; customerBrands?: BrandOption[]; structureLocked?: boolean; canCreateItem?: boolean }) {
   const program = (Form.useWatch("sizeProgram", form) ?? []) as SizeProgram[];
   const [quickComponentIndex, setQuickComponentIndex] = useState<number>();
   const [anchorPair, setAnchorPair] = useState<string>();
@@ -151,7 +153,7 @@ function ProductionDetailsFields({ form, variants, materials, customerBrands = [
     <Form.Item name="sizeProgram" noStyle><FieldSlot /></Form.Item>
     <Divider titlePlacement="left">Datos técnicos</Divider>
     <div className="purchase-form-grid">
-      <Form.Item name="operatorName" label="Operario"><Input maxLength={150} /></Form.Item>
+      <Form.Item name="operatorName" label="Operario"><Select allowClear showSearch optionFilterProp="label" placeholder="Selecciona un operario" options={operators.map((operator) => ({ value: operator.name, label: operator.name }))} /></Form.Item>
       <Form.Item name="customerBrandId" label="Logo / marca registrado" tooltip="Logos/marcas registrados del cliente de los pedidos seleccionados."><Select allowClear showSearch optionFilterProp="label" placeholder={customerBrands.length ? "Selecciona un logo/marca" : "Sin logos/marcas registrados"} onChange={(id) => { const brand = customerBrands.find((item) => item.id === id); if (brand) form.setFieldValue("modelLogo", brand.name); }} options={customerBrands.map((brand) => ({ value: brand.id, label: brand.active === false ? `${brand.name} · inactiva` : brand.name }))} /></Form.Item>
       <Form.Item name="modelLogo" label="Logo / marca"><Input maxLength={150} /></Form.Item>
       <Form.Item name="brandColor" label="Color de marca"><Input maxLength={150} /></Form.Item>
@@ -198,14 +200,19 @@ function ProductionDetailsFields({ form, variants, materials, customerBrands = [
             {(quantityFields) => <div className="purchase-form-grid">{quantityFields.map((quantityField) => {
               const variantId = form.getFieldValue(["productionTurns", field.name, "quantities", quantityField.name, "productVariantId"]);
               const variant = variants.find((item) => item.id === variantId);
-              return <Form.Item {...quantityField} key={quantityField.key} name={[quantityField.name, "quantity"]} label={variant ? `Talla ${variant.size.name}` : "Cantidad"} rules={[{ required: true }]}>
-                <InputNumber min={0} precision={0} style={{ width: "100%" }} />
-              </Form.Item>;
+              return <div key={quantityField.key} style={{ display: "contents" }}>
+                <Form.Item name={[quantityField.name, "productVariantId"]} hidden><Input /></Form.Item>
+                <Form.Item name={[quantityField.name, "sku"]} hidden><Input /></Form.Item>
+                <Form.Item name={[quantityField.name, "size"]} hidden><Input /></Form.Item>
+                <Form.Item {...quantityField} name={[quantityField.name, "quantity"]} label={variant ? `Talla ${variant.size.name}` : "Cantidad"} rules={[{ required: true }]}>
+                  <InputNumber min={0} precision={0} style={{ width: "100%" }} />
+                </Form.Item>
+              </div>;
             })}</div>}
           </Form.List>
           <Form.Item {...field} name={[field.name, "observations"]} label="Observaciones / incidencias"><Input.TextArea rows={2} maxLength={500} /></Form.Item>
         </Card>)}
-        <Button type="dashed" icon={<PlusOutlined />} disabled={!programmedVariants.length} onClick={() => add({ date: dayjs(), quantities: programmedVariants.map((variant) => ({ productVariantId: variant.id, sku: variant.sku, size: variant.size.name, quantity: 0 })) })}>Agregar turno</Button>
+        <Button type="dashed" icon={<PlusOutlined />} disabled={!programmedVariants.length} onClick={() => add({ date: dayjs(), quantities: remainingProductionTurnQuantities(program, form.getFieldValue("productionTurns") ?? []) })}>Agregar turno</Button>
       </Space>}
     </Form.List>
     <ItemQuickCreateModal open={quickComponentIndex !== undefined} defaultType="RAW_MATERIAL" onCancel={() => setQuickComponentIndex(undefined)} onCreated={(item) => { if (quickComponentIndex !== undefined) form.setFieldValue(["components", quickComponentIndex, "itemId"], item.id); setQuickComponentIndex(undefined); }} />
@@ -456,7 +463,7 @@ export function ProductionWorkspace({ permissions }: { permissions: string[] }) 
             : <Space size={[4, 4]} wrap><Typography.Text>Consumo al iniciar:</Typography.Text>{plannedRecipeConsumption.length ? plannedRecipeConsumption.map((item) => <Tag key={item.code}>{item.code}: {formatQuantity(item.quantity)} {item.unit}</Tag>) : <Typography.Text type="secondary">agrega las tallas y pares para calcularlo</Typography.Text>}</Space>}
           style={{ marginBottom: 12 }}
         /> : null}
-        <ProductionDetailsFields form={form} variants={allowedVariants} materials={options.data?.materials ?? []} customerBrands={createBrands} canCreateItem={permissions.includes("inventory.create_item")} />
+        <ProductionDetailsFields form={form} variants={allowedVariants} materials={options.data?.materials ?? []} operators={options.data?.operators ?? []} customerBrands={createBrands} canCreateItem={permissions.includes("inventory.create_item")} />
       </Form>
     </Modal>
 
@@ -470,7 +477,7 @@ export function ProductionWorkspace({ permissions }: { permissions: string[] }) 
           <Form.Item name="plannedQuantity" label={`Cantidad planificada${selectedIntermediateRecipe ? ` (${selectedIntermediateRecipe.outputItem.unit.symbol})` : ""}`} rules={[{ required: true }]}><InputNumber min={0.001} precision={QUANTITY_PRECISION} style={{ width: "100%" }} /></Form.Item>
           <Form.Item name="priority" label="Prioridad" rules={[{ required: true }]}><Select options={[1, 2, 3].map((value) => ({ value, label: `Prioridad ${value}` }))} /></Form.Item>
           <Form.Item name="machineId" label="Máquina"><CreatableSelect createLabel="Nueva máquina" createDisabled={!permissions.includes("machinery.create")} onCreate={() => setQuickMachineOpen(true)} allowClear showSearch optionFilterProp="label" options={options.data?.machines.map((machine) => ({ value: machine.id, label: `${machine.code} · ${machine.name}${machine.status === "MAINTENANCE" ? " · En mantenimiento" : ""}` }))} /></Form.Item>
-          <Form.Item name="operatorName" label="Operario"><Input maxLength={150} /></Form.Item>
+          <Form.Item name="operatorName" label="Operario"><Select allowClear showSearch optionFilterProp="label" placeholder="Selecciona un operario" options={options.data?.operators.map((operator) => ({ value: operator.name, label: operator.name }))} /></Form.Item>
           {selectedIntermediateRecipe?.outputItem.lotTrackingMode !== "NONE" ? <Form.Item name="outputLotCode" label="Lote de salida" rules={selectedIntermediateRecipe?.outputItem.lotTrackingMode === "REQUIRED" ? [{ required: true }] : undefined}><Input maxLength={120} /></Form.Item> : null}
         </div>
         {selectedIntermediateVersion ? <Alert type="success" showIcon message={`${formatQuantity(intermediateRuns)} ejecuciones de receta · costos productivos S/ ${intermediateDirectCost.toFixed(2)}`} description={<Space size={[4, 4]} wrap>{selectedIntermediateVersion.ingredients.map((ingredient) => <Tag key={ingredient.item.id}>{ingredient.item.code}: {formatQuantity(new Decimal(ingredient.quantity).mul(intermediateRuns))} {ingredient.item.unit.symbol}</Tag>)}</Space>} /> : null}
@@ -486,7 +493,7 @@ export function ProductionWorkspace({ permissions }: { permissions: string[] }) 
             <Form.Item name="secondaryRecipeVersionId" label="Formulación C2"><Select allowClear showSearch optionFilterProp="label" disabled={editOrder.status !== "DRAFT"} placeholder="Sin formulación C2" options={(options.data?.recipes ?? []).filter((recipe) => recipe.productId === editOrder.productVariant!.product.id && recipe.versions[0]?.id !== editRecipeVersionId).map((recipe) => ({ value: recipe.versions[0].id, label: `${recipe.code} · ${recipe.name} · ${recipe.versions[0].yieldQuantity} pares` }))} /></Form.Item>
           </div>
         </> : null}
-        <ProductionDetailsFields form={editForm} variants={editVariants} materials={options.data?.materials ?? []} customerBrands={editBrands} structureLocked={editOrder?.status !== "DRAFT"} canCreateItem={permissions.includes("inventory.create_item")} />
+        <ProductionDetailsFields form={editForm} variants={editVariants} materials={options.data?.materials ?? []} operators={options.data?.operators ?? []} customerBrands={editBrands} structureLocked={editOrder?.status !== "DRAFT"} canCreateItem={permissions.includes("inventory.create_item")} />
       </Form>
     </Modal>
 

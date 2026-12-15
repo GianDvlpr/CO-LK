@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { buildBlankProductionOrderPdf, buildProductionOrderPdf } from "@/modules/production/application/production-order-pdf";
 import { formatDate, skuPattern } from "@/modules/production/application/production-order-document";
 import { buildProductionOrderWorkbook } from "@/modules/production/application/production-order-workbook";
-import { validateProductionSheetTotals } from "@/modules/production/domain/production-sheet";
+import { remainingProductionTurnQuantities, validateProductionSheetTotals } from "@/modules/production/domain/production-sheet";
 
 const documentData = {
   number: "OP-2026-000001", status: "IN_PROGRESS", priority: 1, createdAt: new Date("2026-10-14T12:00:00Z"), plannedAt: new Date("2026-10-15T12:00:00Z"),
@@ -134,5 +134,19 @@ describe("orden de producción A5", () => {
       components: [],
     }, 5);
     expect(issue).toContain("supera los pares programados");
+  });
+
+  it("propone en cada turno la diferencia pendiente por talla", () => {
+    const sizeProgram = [
+      { productVariantId: "00000000-0000-0000-0000-000000000036", sku: "SKU-C36", size: "36", requestedPairs: 54 },
+      { productVariantId: "00000000-0000-0000-0000-000000000037", sku: "SKU-C37", size: "37", requestedPairs: 56 },
+    ];
+    expect(remainingProductionTurnQuantities(sizeProgram, []).map(({ quantity }) => quantity)).toEqual([54, 56]);
+    expect(remainingProductionTurnQuantities(sizeProgram, [{
+      quantities: [
+        { productVariantId: sizeProgram[0].productVariantId, size: "36", quantity: 40 },
+        { productVariantId: sizeProgram[1].productVariantId, size: "37", quantity: 30 },
+      ],
+    }]).map(({ quantity }) => quantity)).toEqual([14, 26]);
   });
 });

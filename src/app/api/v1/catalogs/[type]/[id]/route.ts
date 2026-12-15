@@ -6,7 +6,7 @@ import { requirePermission } from "@/modules/auth/application/session-service";
 import { requireSameOrigin } from "@/modules/auth/application/request-security";
 import { catalogUpdateSchema } from "@/modules/catalogs/domain/catalog-update-schema";
 
-const supported = ["SUPPLIER", "CUSTOMER", "WAREHOUSE", "UNIT", "CURRENCY"] as const;
+const supported = ["SUPPLIER", "CUSTOMER", "WAREHOUSE", "UNIT", "CURRENCY", "OPERATOR"] as const;
 
 export async function PATCH(request: Request, context: { params: Promise<{ type: string; id: string }> }) {
   try {
@@ -25,7 +25,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ type:
       else if (type === "CUSTOMER") count = (await tx.customer.updateMany({ where: { id: params.id, companyId: user.companyId }, data: { ...taxpayerData, priceTier: data.priceTier } })).count;
       else if (type === "WAREHOUSE") count = (await tx.warehouse.updateMany({ where: { id: params.id, companyId: user.companyId }, data: { name: data.name } })).count;
       else if (type === "UNIT") count = (await tx.unitOfMeasure.updateMany({ where: { id: params.id, companyId: user.companyId }, data: { name: data.name, symbol: data.symbol, decimalPlaces: data.decimalPlaces } })).count;
-      else { if (data.isBase) await tx.currency.updateMany({ where: { companyId: user.companyId }, data: { isBase: false } }); count = (await tx.currency.updateMany({ where: { id: params.id, companyId: user.companyId }, data: { name: data.name, symbol: data.symbol, isBase: data.isBase } })).count; }
+      else if (type === "CURRENCY") { if (data.isBase) await tx.currency.updateMany({ where: { companyId: user.companyId }, data: { isBase: false } }); count = (await tx.currency.updateMany({ where: { id: params.id, companyId: user.companyId }, data: { name: data.name, symbol: data.symbol, isBase: data.isBase } })).count; }
+      else count = (await tx.productionOperator.updateMany({ where: { id: params.id, companyId: user.companyId }, data: { name: data.name } })).count;
       if (!count) return null;
       await tx.auditLog.create({ data: { companyId: user.companyId, userId: user.id, entity: `Catalog:${type}`, entityId: params.id, action: "UPDATE", afterData: { ...data, sunatCheckedAt: data.sunatCheckedAt?.toISOString() } } });
       return { id: params.id };

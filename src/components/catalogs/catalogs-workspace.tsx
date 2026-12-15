@@ -16,12 +16,12 @@ import { TaxpayerFields } from "./taxpayer-fields";
 import { ProductOptionsCatalog } from "./product-options-catalog";
 import { defaultCustomerTier, tierLabels, tierOptions, type CustomerTier } from "@/modules/products/domain/customer-pricing";
 
-type CatalogType = "SUPPLIER" | "CUSTOMER" | "WAREHOUSE" | "UNIT" | "CURRENCY" | "SIZE" | "COLOR" | "PLANT_TYPE";
+type CatalogType = "SUPPLIER" | "CUSTOMER" | "WAREHOUSE" | "UNIT" | "CURRENCY" | "OPERATOR" | "SIZE" | "COLOR" | "PLANT_TYPE";
 type DocumentType = "DNI" | "RUC";
 type Common = {
   priceTier?: CustomerTier | null;
   id: string;
-  code: string;
+  code?: string;
   name: string;
   documentType?: DocumentType | null;
   taxId?: string | null;
@@ -46,7 +46,7 @@ type Contact = Common & { active: boolean; brands?: CustomerBrand[] };
 type Warehouse = Common & { active: boolean };
 type Unit = Common & { symbol: string; decimalPlaces: number };
 type Currency = Common & { symbol: string; isBase: boolean };
-type Catalogs = { suppliers: Contact[]; customers: Contact[]; warehouses: Warehouse[]; units: Unit[]; currencies: Currency[] };
+type Catalogs = { suppliers: Contact[]; customers: Contact[]; warehouses: Warehouse[]; units: Unit[]; currencies: Currency[]; operators: Common[] };
 type CatalogForm = {
   priceTier?: CustomerTier | null;
   code?: string;
@@ -74,6 +74,7 @@ const labels: Record<CatalogType, { singular: string; plural: string }> = {
   WAREHOUSE: { singular: "almacén", plural: "Almacenes" },
   UNIT: { singular: "unidad", plural: "Unidades" },
   CURRENCY: { singular: "moneda", plural: "Monedas" },
+  OPERATOR: { singular: "operario", plural: "Operarios" },
   SIZE: { singular: "talla", plural: "Tallas" },
   COLOR: { singular: "color", plural: "Colores" },
   PLANT_TYPE: { singular: "tipo de planta", plural: "Tipos de planta" },
@@ -165,7 +166,7 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
     onError: (error) => toast.error(error.message),
   });
   const changeStatus = useMutation({
-    mutationFn: ({ type, id, nextActive }: { type: "SUPPLIER" | "CUSTOMER" | "WAREHOUSE"; id: string; nextActive: boolean }) => api(`/api/v1/catalogs/${type}/${id}/status`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ active: nextActive }) }),
+    mutationFn: ({ type, id, nextActive }: { type: "SUPPLIER" | "CUSTOMER" | "WAREHOUSE" | "OPERATOR"; id: string; nextActive: boolean }) => api(`/api/v1/catalogs/${type}/${id}/status`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ active: nextActive }) }),
     onSuccess: async (_, variables) => {
       toast.success(`${labels[variables.type].singular[0].toUpperCase()}${labels[variables.type].singular.slice(1)} ${variables.nextActive ? "reactivado" : "inactivado"}.`);
       await refreshCatalogDependencies();
@@ -235,13 +236,13 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
       render: (_: unknown, row: Common) => <Space wrap size={isCustomer ? 4 : "small"}>
         <TableAction label="Editar" icon={<EditOutlined />} onClick={() => openEdit(row)} />
         {type === "CUSTOMER" ? <TableAction label="Logos / marcas" icon={<TagsOutlined />} onClick={() => { setBrandCustomer(row as Contact); setNewBrand(""); setEditingBrand(undefined); }} /> : null}
-        {type === "SUPPLIER" || type === "CUSTOMER" || type === "WAREHOUSE" ? <TableAction label={row.active === false ? "Reactivar" : type === "WAREHOUSE" ? "Desactivar" : "Inactivar"} danger={row.active !== false} icon={row.active === false ? <CheckCircleOutlined /> : <StopOutlined />} loading={changeStatus.isPending} onClick={() => {
+        {type === "SUPPLIER" || type === "CUSTOMER" || type === "WAREHOUSE" || type === "OPERATOR" ? <TableAction label={row.active === false ? "Reactivar" : type === "WAREHOUSE" ? "Desactivar" : "Inactivar"} danger={row.active !== false} icon={row.active === false ? <CheckCircleOutlined /> : <StopOutlined />} loading={changeStatus.isPending} onClick={() => {
             const nextActive = row.active === false;
             const content = type === "WAREHOUSE"
               ? nextActive
                 ? `${row.name} volverá a estar disponible en los selectores de almacén.`
                 : "Solo se desactiva si no tiene stock en mano ni reservado; el historial se conserva."
-              : nextActive ? `${row.name} volverá a estar disponible en nuevas operaciones.` : `${row.name} conservará todo su historial, pero dejará de aparecer al crear nuevas ${type === "SUPPLIER" ? "compras" : "órdenes de pedido"}.`;
+              : nextActive ? `${row.name} volverá a estar disponible en nuevas operaciones.` : `${row.name} conservará todo su historial, pero dejará de aparecer al crear nuevas ${type === "SUPPLIER" ? "compras" : type === "OPERATOR" ? "órdenes de producción" : "órdenes de pedido"}.`;
             Modal.confirm({
               title: `¿${nextActive ? "Reactivar" : type === "WAREHOUSE" ? "Desactivar" : "Inactivar"} ${labels[type].singular}?`,
               content,
@@ -258,7 +259,7 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
       rowKey="id"
       loading={catalogs.isLoading}
       dataSource={data.filter((row) => {
-        const supportsActiveStatus = type === "SUPPLIER" || type === "CUSTOMER" || type === "WAREHOUSE";
+        const supportsActiveStatus = type === "SUPPLIER" || type === "CUSTOMER" || type === "WAREHOUSE" || type === "OPERATOR";
         return matchesSearch(search, row.code, row.name, row.taxId, row.symbol)
           && (!supportsActiveStatus || activeFilter === "ALL" || row.active === (activeFilter === "ACTIVE"))
           && (!(type === "SUPPLIER" || type === "CUSTOMER") || !documentFilter || row.documentType === documentFilter);
@@ -276,12 +277,14 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
     { key: "WAREHOUSE", label: "Almacenes", children: table("WAREHOUSE", catalogs.data?.warehouses ?? [], [...commonColumns, { title: "Estado", dataIndex: "active", width: 110, render: (value) => value ? <Tag color="green">Activo</Tag> : <Tag>Inactivo</Tag> }]) },
     { key: "UNIT", label: "Unidades", children: table("UNIT", catalogs.data?.units ?? [], [...commonColumns, { title: "Símbolo", dataIndex: "symbol", width: 120 }, { title: "Decimales", dataIndex: "decimalPlaces", width: 120 }]) },
     { key: "CURRENCY", label: "Monedas", children: table("CURRENCY", catalogs.data?.currencies ?? [], [...commonColumns, { title: "Símbolo", dataIndex: "symbol", width: 120 }, { title: "Tipo", dataIndex: "isBase", width: 130, render: (value) => value ? <Tag color="gold">Moneda base</Tag> : "Alterna" }]) },
+    { key: "OPERATOR", label: "Operarios", children: table("OPERATOR", catalogs.data?.operators ?? [], [nameColumn, statusColumn]) },
     { key: "SIZE", label: "Tallas", children: <ProductOptionsCatalog type="SIZE" canManage={canManage} search={search} /> },
     { key: "COLOR", label: "Colores", children: <ProductOptionsCatalog type="COLOR" canManage={canManage} search={search} /> },
     { key: "PLANT_TYPE", label: "Tipos de planta", children: <ProductOptionsCatalog type="PLANT_TYPE" canManage={canManage} search={search} /> },
   ];
   const contactCatalog = active === "SUPPLIER" || active === "CUSTOMER";
-  const statusCatalog = contactCatalog || active === "WAREHOUSE";
+  const statusCatalog = contactCatalog || active === "WAREHOUSE" || active === "OPERATOR";
+  const operatorCatalog = active === "OPERATOR";
   const productCatalog = active === "SIZE" || active === "COLOR" || active === "PLANT_TYPE";
   const brandList = catalogs.data?.customers.find((item) => item.id === brandCustomer?.id)?.brands ?? [];
 
@@ -307,7 +310,7 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
               options={[{ value: "DNI", label: "DNI" }, { value: "RUC", label: "RUC" }]} style={{ width: "100%" }} />
           </AdvancedFilterField> : null}
         </AdvancedFiltersDrawer> : null}
-        {canManage && !productCatalog ? <Button icon={<CloudSyncOutlined />} loading={syncSunatClients.isPending}
+        {canManage && active === "CUSTOMER" ? <Button icon={<CloudSyncOutlined />} loading={syncSunatClients.isPending}
           onClick={() => syncSunatClients.mutate()}>Sincronizar clientes SUNAT</Button> : null}
         <Tooltip title="Actualizar">
           <Button icon={<ReloadOutlined />} aria-label="Actualizar"
@@ -353,7 +356,7 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
             <Form.Item name="email" label="Correo"><Input type="email" /></Form.Item>
             <Form.Item name="phone" label="Teléfono"><Input /></Form.Item>
           </div>
-        </> : <div className="modal-form-grid modal-form-grid-2">
+        </> : operatorCatalog ? <Form.Item name="name" label="Nombre" rules={[{ required: true }]}><Input maxLength={150} autoFocus /></Form.Item> : <div className="modal-form-grid modal-form-grid-2">
           <Form.Item name="code" label={active === "CURRENCY" ? "Código ISO" : "Código"} rules={[{ required: true }, ...(active === "CURRENCY" ? [{ len: 3, message: "Usa el código ISO de 3 letras" }] : [])]}>
             <Input disabled={Boolean(editing)} placeholder={active === "CURRENCY" ? "PEN" : undefined} />
           </Form.Item>

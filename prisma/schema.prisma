@@ -286,6 +286,7 @@ model Company {
   recipes                  Recipe[]
   productCostStructures    ProductCostStructure[]
   productionOrders         ProductionOrder[]
+  productionOperators      ProductionOperator[]
   customers                Customer[]
   quotations               Quotation[]
   salesOrders              SalesOrder[]
@@ -1184,6 +1185,20 @@ model ProductionOrder {
   @@index([outputItemId, status])
   @@index([customerBrandId])
   @@map("production_orders")
+}
+
+model ProductionOperator {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  name      String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, name])
+  @@index([companyId, active, name])
+  @@map("production_operators")
 }
 
 model Machine {

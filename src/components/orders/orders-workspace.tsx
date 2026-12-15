@@ -150,9 +150,11 @@ export function OrdersWorkspace({ permissions }: { permissions: string[] }) {
   const applyGridRows = (rows: SizeGridRow[]) => {
     const groupKey = gridGroupKey;
     if (!groupKey) return;
+    const selectedRows = rows.filter((row) => Number.isFinite(row.quantity) && row.quantity > 0);
+    if (!selectedRows.length) { toast.error("Ingresa una cantidad mayor que cero en al menos una talla."); return; }
     const kept = lines.filter((line) => groupKeyOfLine(line) !== groupKey);
-    setLines([...kept, ...rows.map((row) => ({ productVariantId: row.variantId, quantity: row.quantity, unitPrice: row.unitPrice }))]);
-    toast.success(`${rows.length} talla${rows.length === 1 ? "" : "s"} registrada${rows.length === 1 ? "" : "s"}.`);
+    setLines([...kept, ...selectedRows.map((row) => ({ productVariantId: row.variantId, quantity: row.quantity, unitPrice: row.unitPrice }))]);
+    toast.success(`${selectedRows.length} talla${selectedRows.length === 1 ? "" : "s"} registrada${selectedRows.length === 1 ? "" : "s"}.`);
     setGridGroupKey(undefined);
     setGridModalOpen(false);
     setAddGroupKey(undefined);
