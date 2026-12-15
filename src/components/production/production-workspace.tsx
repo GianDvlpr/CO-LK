@@ -125,6 +125,8 @@ function calculatePlannedRecipeConsumption(plannedPairs: number, recipes: (Optio
   return Array.from(totals.values()).sort((left, right) => left.name.localeCompare(right.name));
 }
 
+function FieldSlot() { return null; }
+
 function ProductionDetailsFields({ form, variants, materials, customerBrands = [], structureLocked = false, canCreateItem = false }: { form: FormInstance; variants: Variant[]; materials: Options["materials"]; customerBrands?: BrandOption[]; structureLocked?: boolean; canCreateItem?: boolean }) {
   const program = (Form.useWatch("sizeProgram", form) ?? []) as SizeProgram[];
   const [quickComponentIndex, setQuickComponentIndex] = useState<number>();
@@ -146,6 +148,7 @@ function ProductionDetailsFields({ form, variants, materials, customerBrands = [
   }
 
   return <>
+    <Form.Item name="sizeProgram" noStyle><FieldSlot /></Form.Item>
     <Divider titlePlacement="left">Datos técnicos</Divider>
     <div className="purchase-form-grid">
       <Form.Item name="operatorName" label="Operario"><Input maxLength={150} /></Form.Item>
