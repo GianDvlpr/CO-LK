@@ -135,4 +135,27 @@ describe("prepareQuotationDraft", () => {
       ],
     });
   });
+
+  it("ignora precios cero de relleno y aplica la tarifa solicitada", async () => {
+    const result = await prepareQuotationDraft(jaguarDatabase(), "company-1", {
+      customerName: "Jaguar",
+      matrixCode: "924",
+      priceTier: "SEMI_WHOLESALE",
+      lines: [
+        { size: "34", quantity: 30, unitPrice: 0 },
+        { size: "35", quantity: 30, unitPrice: "0.00000" },
+        { size: "36", quantity: 35, unitPrice: 0 },
+        { size: "37", quantity: 35, unitPrice: "0" },
+      ],
+    });
+
+    expect(result.ready).toBe(true);
+    expect(result.draft?.lines).toEqual(expect.arrayContaining([
+      expect.objectContaining({ size: "J34", unitPrice: "10.00000" }),
+      expect.objectContaining({ size: "J35", unitPrice: "10.00000" }),
+      expect.objectContaining({ size: "J36", unitPrice: "10.00000" }),
+      expect.objectContaining({ size: "J37", unitPrice: "10.00000" }),
+    ]));
+    expect(result.draft?.totals).toEqual({ subtotal: "1300.00", tax: "234.00", total: "1534.00" });
+  });
 });

@@ -75,7 +75,7 @@ export const aiToolDefinitions: AiToolDefinition[] = [
               sku: { type: "string", description: "SKU exacto, útil cuando existen varias variantes de la misma talla." },
               primaryColor: { type: "string", description: "Color principal para desambiguar variantes." },
               secondaryColor: { type: "string", description: "Color secundario para desambiguar variantes bicolor." },
-              unitPrice: { type: "number", minimum: 0, description: "Precio unitario neto opcional. Si se omite, se usa la tarifa del cliente." },
+              unitPrice: { type: "number", exclusiveMinimum: 0, description: "Precio unitario neto opcional. Inclúyelo únicamente si el usuario indicó un importe numérico explícito; una tarifa como semimayorista se expresa con priceTier y este campo se omite." },
             },
             required: ["size", "quantity"],
             additionalProperties: false,

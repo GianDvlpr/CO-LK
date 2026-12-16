@@ -23,6 +23,13 @@ const optionalText = (maximum: number) => z.preprocess(
   z.string().trim().min(1).max(maximum).optional(),
 );
 
+function normalizeOptionalUnitPrice(value: unknown) {
+  if (value === null || value === undefined || value === "") return undefined;
+  if (typeof value === "number" && value === 0) return undefined;
+  if (typeof value === "string" && /^[+]?0+(?:\.0+)?$/.test(value.trim())) return undefined;
+  return value;
+}
+
 export const prepareQuotationSchema = z.object({
   customerName: z.string().trim().min(2).max(200),
   matrixCode: z.string().trim().min(1).max(100),
@@ -36,7 +43,7 @@ export const prepareQuotationSchema = z.object({
     sku: optionalText(120),
     primaryColor: optionalText(100),
     secondaryColor: optionalText(100),
-    unitPrice: z.preprocess((value) => value === null || value === "" ? undefined : value, amount.optional()),
+    unitPrice: z.preprocess(normalizeOptionalUnitPrice, amount.optional()),
   })).min(1).max(100),
 });
 
@@ -183,7 +190,7 @@ export async function prepareQuotationDraft(database: PrismaClient, companyId: s
       retailPrice: product.retailPrice?.toString() ?? null,
     }, exchangeRate);
     const unitPrice = line.unitPrice === undefined ? (catalogPrice === undefined ? null : new Decimal(catalogPrice)) : new Decimal(line.unitPrice);
-    if (!unitPrice?.isFinite() || unitPrice.isNegative()) {
+    if (!unitPrice?.isFinite() || !unitPrice.gt(0)) {
       issues.push(`No hay un precio ${tierLabels[priceTier].toLowerCase()} registrado para la matriz ${product.matrixCode}; indica el precio unitario o actualiza el producto.`);
       continue;
     }
