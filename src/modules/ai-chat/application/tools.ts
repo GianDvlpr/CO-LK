@@ -58,7 +58,8 @@ export const aiToolDefinitions: AiToolDefinition[] = [
       type: "object",
       properties: {
         customerName: { type: "string", description: "Nombre o razón social del cliente. 'Clientes varios' es válido solo si existe como cliente activo." },
-        matrixCode: { type: "string", description: "Código de matriz del producto." },
+        matrixCode: { type: "string", description: "Código de matriz completo o referencia abreviada. Por ejemplo, '924' puede resolver A0924RB si es la única matriz activa con esa parte numérica." },
+        priceTier: { type: "string", enum: ["WHOLESALE", "SEMI_WHOLESALE", "RETAIL"], description: "Tarifa solicitada expresamente: WHOLESALE=mayorista, SEMI_WHOLESALE=semimayorista, RETAIL=minorista. Omítela para usar el tipo del cliente." },
         currencyCode: { type: "string", description: "Código de moneda de tres letras. Omítelo para usar la moneda base." },
         validDays: { type: "integer", minimum: 1, maximum: 90, default: 15 },
         discountRate: { type: "number", description: "Porcentaje de descuento; por defecto 0." },
@@ -69,7 +70,7 @@ export const aiToolDefinitions: AiToolDefinition[] = [
           items: {
             type: "object",
             properties: {
-              size: { type: "string", description: "Talla con su grupo cuando se conozca, por ejemplo D39, C40, J35 o N22." },
+              size: { type: "string", description: "Talla con su grupo cuando se conozca, por ejemplo D39, C40, J35 o N22. Puede enviarse solo el número si dentro de la matriz corresponde a una única variante; expande cada rango solicitado en una línea por talla." },
               quantity: { type: "number", exclusiveMinimum: 0, description: "Cantidad solicitada para la talla." },
               sku: { type: "string", description: "SKU exacto, útil cuando existen varias variantes de la misma talla." },
               primaryColor: { type: "string", description: "Color principal para desambiguar variantes." },

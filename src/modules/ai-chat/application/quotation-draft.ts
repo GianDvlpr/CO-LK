@@ -2,7 +2,7 @@ import type { PrismaClient } from "@prisma/client";
 import Decimal from "decimal.js";
 import { z } from "zod";
 import { matchRegisteredCustomer, matchRegisteredMatrixCodes } from "@/modules/orders/domain/order-image-extraction";
-import { suggestedPrice } from "@/modules/products/domain/customer-pricing";
+import { customerTiers, suggestedPrice, tierLabels } from "@/modules/products/domain/customer-pricing";
 import { quotationTotals } from "@/modules/quotations/domain/quotation-calculations";
 import type { AiQuotationDraft } from "@/modules/ai-chat/domain/types";
 
@@ -11,6 +11,7 @@ const amount = z.union([z.string().trim().min(1), z.number()]);
 export const prepareQuotationSchema = z.object({
   customerName: z.string().trim().min(2).max(200),
   matrixCode: z.string().trim().min(1).max(100),
+  priceTier: z.enum(customerTiers).optional(),
   currencyCode: z.string().trim().min(3).max(3).optional(),
   validDays: z.number().int().min(1).max(90).default(15),
   discountRate: amount.default(0),
@@ -91,7 +92,7 @@ export async function prepareQuotationDraft(database: PrismaClient, companyId: s
           where: { active: true },
           select: {
             id: true, sku: true,
-            size: { select: { code: true, name: true } },
+            size: { select: { code: true, name: true, numericValue: true } },
             color: { select: { code: true, name: true } },
             secondaryColor: { select: { code: true, name: true } },
           },
@@ -145,7 +146,10 @@ export async function prepareQuotationDraft(database: PrismaClient, companyId: s
       candidates = candidates.filter((variant) => normalized(variant.sku) === normalized(line.sku));
     } else {
       const requestedSize = normalized(line.size);
-      candidates = candidates.filter((variant) => [variant.size.code, variant.size.name].some((value) => normalized(value) === requestedSize));
+      const requestedNumericSize = /^\d+$/.test(requestedSize) ? Number(requestedSize) : null;
+      candidates = candidates.filter((variant) =>
+        [variant.size.code, variant.size.name].some((value) => normalized(value) === requestedSize)
+        || (requestedNumericSize !== null && variant.size.numericValue === requestedNumericSize));
       if (line.primaryColor) candidates = candidates.filter((variant) => [variant.color.code, variant.color.name].some((value) => normalized(value) === normalized(line.primaryColor)));
       if (line.secondaryColor) candidates = candidates.filter((variant) => variant.secondaryColor && [variant.secondaryColor.code, variant.secondaryColor.name].some((value) => normalized(value) === normalized(line.secondaryColor)));
     }
@@ -157,14 +161,15 @@ export async function prepareQuotationDraft(database: PrismaClient, companyId: s
       continue;
     }
     const variant = candidates[0];
-    const catalogPrice = suggestedPrice(customer.priceTier, {
+    const priceTier = input.priceTier ?? customer.priceTier;
+    const catalogPrice = suggestedPrice(priceTier, {
       wholesalePrice: product.wholesalePrice?.toString() ?? null,
       semiWholesalePrice: product.semiWholesalePrice?.toString() ?? null,
       retailPrice: product.retailPrice?.toString() ?? null,
     }, exchangeRate);
     const unitPrice = line.unitPrice === undefined ? (catalogPrice === undefined ? null : new Decimal(catalogPrice)) : new Decimal(line.unitPrice);
     if (!unitPrice?.isFinite() || unitPrice.isNegative()) {
-      issues.push(`No hay un precio ${customer.priceTier.toLowerCase()} registrado para la matriz ${product.matrixCode}; indica el precio unitario o actualiza el producto.`);
+      issues.push(`No hay un precio ${tierLabels[priceTier].toLowerCase()} registrado para la matriz ${product.matrixCode}; indica el precio unitario o actualiza el producto.`);
       continue;
     }
     const existing = resolved.get(variant.id);
@@ -179,7 +184,7 @@ export async function prepareQuotationDraft(database: PrismaClient, companyId: s
     resolved.set(variant.id, {
       productVariantId: variant.id,
       sku: variant.sku,
-      size: variant.size.name,
+      size: variant.size.code,
       colors: [variant.color.name, variant.secondaryColor?.name].filter(Boolean).join(" / "),
       quantity: quantity.toString(),
       unitPrice: unitPrice.toFixed(5),

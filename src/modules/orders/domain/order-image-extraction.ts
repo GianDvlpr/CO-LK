@@ -35,7 +35,8 @@ function normalizeMatrixCode(value: string) {
 }
 
 function matrixNumericPart(value: string) {
-  return normalizeMatrixCode(value).replace(/\D/g, "");
+  const digits = normalizeMatrixCode(value).replace(/\D/g, "");
+  return digits.replace(/^0+(?=\d)/, "");
 }
 
 export function matchRegisteredMatrixCodes(

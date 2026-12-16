@@ -76,6 +76,12 @@ describe("lectura estructurada de una hoja de producción", () => {
     expect(match).toMatchObject({ status: "MATCHED", matrixCode: "Y001", matchedBy: "EXACT" });
   });
 
+  it("resuelve una matriz abreviada aunque omita letras y ceros iniciales", () => {
+    const match = matchRegisteredMatrixCodes(["924"], ["A0924RB", "I0034"]);
+
+    expect(match).toMatchObject({ status: "MATCHED", matrixCode: "A0924RB", matchedBy: "NUMERIC" });
+  });
+
   it("mantiene la selección manual si varias matrices comparten la misma parte numérica", () => {
     const match = matchRegisteredMatrixCodes([null, "U0034"], ["Y0034", "V0034"]);
 

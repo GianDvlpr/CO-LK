@@ -20,6 +20,30 @@ function databaseWithVariants(variants: Array<Record<string, unknown>>) {
   } as unknown as PrismaClient;
 }
 
+function jaguarDatabase() {
+  return {
+    company: { findUnique: async () => ({ igvRate: "18" }) },
+    customer: { findMany: async () => [{ id: "customer-jaguar", code: "CLI-000002", name: "Calzados Jaguar S.A.C.", priceTier: "RETAIL" }] },
+    currency: { findMany: async () => [{ id: "currency-1", code: "PEN", symbol: "S/", isBase: true, exchangeRates: [] }] },
+    product: { findMany: async () => [{
+      id: "product-924",
+      code: "PROD-2026-000924",
+      matrixCode: "A0924RB",
+      name: "Planta 924",
+      wholesalePrice: "8",
+      semiWholesalePrice: "10",
+      retailPrice: "12",
+      variants: [34, 35, 36, 37].map((size) => ({
+        id: `variant-${size}`,
+        sku: `A0924RB-NEG-J${size}`,
+        size: { code: `J${size}`, name: String(size), numericValue: size },
+        color: { code: "NEG", name: "Negro" },
+        secondaryColor: null,
+      })),
+    }] },
+  } as unknown as PrismaClient;
+}
+
 describe("prepareQuotationDraft", () => {
   it("prepara una cotización con el cliente, matriz, tallas y tarifa registrados", async () => {
     const database = databaseWithVariants([
@@ -60,5 +84,27 @@ describe("prepareQuotationDraft", () => {
     expect(result.ready).toBe(false);
     expect(result.issues[0]).toContain("Indica el SKU o color");
     expect(result.draft).toBeUndefined();
+  });
+
+  it("resuelve cliente, matriz abreviada, rango juvenil y tarifa semimayorista solicitada", async () => {
+    const result = await prepareQuotationDraft(jaguarDatabase(), "company-1", {
+      customerName: "Jaguar",
+      matrixCode: "924",
+      priceTier: "SEMI_WHOLESALE",
+      lines: [34, 35, 36, 37].map((size) => ({ size: String(size), quantity: 30 })),
+    });
+
+    expect(result.ready).toBe(true);
+    expect(result.draft).toMatchObject({
+      customer: { id: "customer-jaguar", name: "Calzados Jaguar S.A.C." },
+      product: { matrixCode: "A0924RB" },
+      totals: { subtotal: "1200.00", tax: "216.00", total: "1416.00" },
+      lines: [
+        { sku: "A0924RB-NEG-J34", size: "J34", quantity: "30", unitPrice: "10.00000" },
+        { sku: "A0924RB-NEG-J35", size: "J35", quantity: "30", unitPrice: "10.00000" },
+        { sku: "A0924RB-NEG-J36", size: "J36", quantity: "30", unitPrice: "10.00000" },
+        { sku: "A0924RB-NEG-J37", size: "J37", quantity: "30", unitPrice: "10.00000" },
+      ],
+    });
   });
 });
