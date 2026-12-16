@@ -84,6 +84,42 @@ function openAiText(response: JsonObject) {
   }).join("\n").trim();
 }
 
+function quotationToolAnswer(name: string, result: unknown) {
+  if (name !== "prepare_quotation") return null;
+  const preparation = asObject(result);
+  if (preparation?.kind !== "quotation_preview" || typeof preparation.ready !== "boolean") return null;
+  if (!preparation.ready) {
+    const issues = Array.isArray(preparation.issues)
+      ? preparation.issues.filter((issue): issue is string => typeof issue === "string" && Boolean(issue.trim()))
+      : [];
+    return [
+      "No pude preparar la vista previa de la cotización.",
+      ...issues.map((issue) => `- ${issue}`),
+      "No se creó ninguna cotización.",
+    ].join("\n");
+  }
+
+  const draft = asObject(preparation.draft);
+  const customer = asObject(draft?.customer);
+  const product = asObject(draft?.product);
+  const currency = asObject(draft?.currency);
+  const totals = asObject(draft?.totals);
+  const lineCount = Array.isArray(draft?.lines) ? draft.lines.length : 0;
+  const customerName = typeof customer?.name === "string" ? customer.name : "el cliente indicado";
+  const matrixCode = typeof product?.matrixCode === "string" ? product.matrixCode : "la matriz indicada";
+  const symbol = typeof currency?.symbol === "string" ? currency.symbol : "";
+  const total = typeof totals?.total === "string" ? totals.total : "";
+  return `Preparé la vista previa para ${customerName} con la matriz ${matrixCode}: ${lineCount} ${lineCount === 1 ? "talla" : "tallas"}${total ? `, total ${symbol} ${total}` : ""}. Todavía no se creó nada; revisa los datos y usa “Confirmar y crear cotización”.`;
+}
+
+function terminalToolAnswer(executions: Array<{ name: string; result: unknown }>) {
+  for (const execution of executions) {
+    const answer = quotationToolAnswer(execution.name, execution.result);
+    if (answer) return answer;
+  }
+  return null;
+}
+
 export async function chatWithOpenAi(
   config: AiProviderConfig,
   instructions: string,
@@ -95,7 +131,7 @@ export async function chatWithOpenAi(
   let input: unknown[] = messages.map((message) => ({ role: message.role, content: message.content }));
   const toolsUsed: string[] = [];
 
-  for (let round = 0; round < config.maxToolRounds; round += 1) {
+  for (let round = 0; round <= config.maxToolRounds; round += 1) {
     const body = await requestProvider(fetcher, "https://api.openai.com/v1/responses", {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${config.apiKey}` },
@@ -122,11 +158,15 @@ export async function chatWithOpenAi(
       if (!answer) throw new AiChatError("AI_EMPTY_RESPONSE", "OpenAI no devolvió una respuesta de texto.");
       return { answer, toolsUsed };
     }
-    const toolOutputs = await Promise.all(calls.map(async (call) => {
+    if (round >= config.maxToolRounds) break;
+    const executions = await Promise.all(calls.map(async (call) => {
       toolsUsed.push(call.name);
       const result = await executeTool(call.name, call.arguments);
-      return { type: "function_call_output", call_id: call.callId, output: JSON.stringify(result) };
+      return { name: call.name, callId: call.callId, result };
     }));
+    const terminalAnswer = terminalToolAnswer(executions);
+    if (terminalAnswer) return { answer: terminalAnswer, toolsUsed };
+    const toolOutputs = executions.map(({ callId, result }) => ({ type: "function_call_output", call_id: callId, output: JSON.stringify(result) }));
     input = [...input, ...output, ...toolOutputs];
   }
   throw new AiChatError("AI_TOOL_LIMIT", "La consulta requiere demasiados pasos. Intenta formular una pregunta más concreta.", 422);
@@ -143,7 +183,7 @@ export async function chatWithAnthropic(
   const messages: JsonObject[] = history.map((message) => ({ role: message.role, content: message.content }));
   const toolsUsed: string[] = [];
 
-  for (let round = 0; round < config.maxToolRounds; round += 1) {
+  for (let round = 0; round <= config.maxToolRounds; round += 1) {
     const body = await requestProvider(fetcher, "https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": config.apiKey, "anthropic-version": "2023-06-01" },
@@ -172,12 +212,16 @@ export async function chatWithAnthropic(
       if (!answer) throw new AiChatError("AI_EMPTY_RESPONSE", "Claude no devolvió una respuesta de texto.");
       return { answer, toolsUsed };
     }
+    if (round >= config.maxToolRounds) break;
     messages.push({ role: "assistant", content });
-    const results = await Promise.all(calls.map(async (call) => {
+    const executions = await Promise.all(calls.map(async (call) => {
       toolsUsed.push(call.name);
       const result = await executeTool(call.name, call.input);
-      return { type: "tool_result", tool_use_id: call.id, content: JSON.stringify(result) };
+      return { name: call.name, id: call.id, result };
     }));
+    const terminalAnswer = terminalToolAnswer(executions);
+    if (terminalAnswer) return { answer: terminalAnswer, toolsUsed };
+    const results = executions.map(({ id, result }) => ({ type: "tool_result", tool_use_id: id, content: JSON.stringify(result) }));
     messages.push({ role: "user", content: results });
   }
   throw new AiChatError("AI_TOOL_LIMIT", "La consulta requiere demasiados pasos. Intenta formular una pregunta más concreta.", 422);
@@ -254,7 +298,7 @@ export async function chatWithOpenAiCompatible(
   ];
   const toolsUsed: string[] = [];
 
-  for (let round = 0; round < config.maxToolRounds; round += 1) {
+  for (let round = 0; round <= config.maxToolRounds; round += 1) {
     const deadline = Date.now() + config.timeoutMs;
     const initialResponse = await requestProviderWithStatus(fetcher, config.apiUrl, {
       method: "POST",
@@ -292,12 +336,16 @@ export async function chatWithOpenAiCompatible(
       return { answer, toolsUsed };
     }
 
+    if (round >= config.maxToolRounds) break;
     messages.push(message);
-    const results = await Promise.all(calls.map(async (call) => {
+    const executions = await Promise.all(calls.map(async (call) => {
       toolsUsed.push(call.name);
       const result = await executeTool(call.name, call.arguments);
-      return { role: "tool", tool_call_id: call.id, name: call.name, content: JSON.stringify(result) };
+      return { name: call.name, id: call.id, result };
     }));
+    const terminalAnswer = terminalToolAnswer(executions);
+    if (terminalAnswer) return { answer: terminalAnswer, toolsUsed };
+    const results = executions.map(({ name, id, result }) => ({ role: "tool", tool_call_id: id, name, content: JSON.stringify(result) }));
     messages.push(...results);
   }
 

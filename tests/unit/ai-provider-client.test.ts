@@ -7,6 +7,25 @@ const tool = {
   inputSchema: { type: "object", properties: {}, additionalProperties: false },
 };
 
+const quotationTool = {
+  name: "prepare_quotation",
+  description: "Prepara una cotización",
+  inputSchema: { type: "object", properties: {}, additionalProperties: false },
+};
+
+const readyQuotation = {
+  kind: "quotation_preview",
+  ready: true,
+  issues: [],
+  draft: {
+    customer: { name: "CALZADOS JAGUAR SAC" },
+    product: { matrixCode: "A0924RB" },
+    currency: { symbol: "S/" },
+    totals: { total: "850.00" },
+    lines: [{}, {}, {}, {}],
+  },
+};
+
 describe("clientes de proveedores de IA", () => {
   it("ejecuta herramientas con OpenAI y retorna el texto final", async () => {
     const fetcher = vi.fn<typeof fetch>()
@@ -33,6 +52,52 @@ describe("clientes de proveedores de IA", () => {
     const secondBody = JSON.parse(String(fetcher.mock.calls[1]?.[1]?.body));
     expect(secondBody.input).toContainEqual({ type: "function_call_output", call_id: "call-1", output: JSON.stringify({ salesCount: 3 }) });
     expect(secondBody.store).toBe(false);
+  });
+
+  it("finaliza una cotización lista sin permitir que OpenAI repita la herramienta", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({
+      output: [{ type: "function_call", call_id: "quote-1", name: quotationTool.name, arguments: "{}" }],
+    }), { status: 200, headers: { "content-type": "application/json" } }));
+    const execute = vi.fn(async () => readyQuotation);
+
+    const result = await chatWithOpenAi(
+      { provider: "openai", apiKey: "test", model: "test-model", timeoutMs: 5_000, maxToolRounds: 1 },
+      "Responde en español.",
+      [{ role: "user", content: "Cotiza Jaguar 924" }],
+      [quotationTool],
+      execute,
+      fetcher,
+    );
+
+    expect(result.answer).toContain("CALZADOS JAGUAR SAC");
+    expect(result.answer).toContain("A0924RB");
+    expect(result.answer).toContain("Confirmar y crear cotización");
+    expect(result.toolsUsed).toEqual([quotationTool.name]);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  it("reserva una respuesta final después del máximo de rondas de herramientas", async () => {
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        output: [{ type: "function_call", call_id: "call-1", name: tool.name, arguments: "{}" }],
+      }), { status: 200, headers: { "content-type": "application/json" } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        output_text: "Respuesta posterior a la herramienta.",
+        output: [],
+      }), { status: 200, headers: { "content-type": "application/json" } }));
+
+    const result = await chatWithOpenAi(
+      { provider: "openai", apiKey: "test", model: "test-model", timeoutMs: 5_000, maxToolRounds: 1 },
+      "Responde en español.",
+      [{ role: "user", content: "Consulta ventas" }],
+      [tool],
+      vi.fn(async () => ({ salesCount: 3 })),
+      fetcher,
+    );
+
+    expect(result.answer).toBe("Respuesta posterior a la herramienta.");
+    expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
   it("ejecuta herramientas con Claude y retorna el texto final", async () => {
