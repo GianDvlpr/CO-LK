@@ -28,6 +28,32 @@ export type AiChatResult = {
   toolsUsed: string[];
   quotationDraft?: AiQuotationDraft;
   orderDraft?: AiOrderDraft;
+  productionDraft?: AiProductionDraft;
+};
+
+export type AiProductionDraft = {
+  salesOrder: { id: string; number: string; customer: { id: string; code: string; name: string } };
+  warehouse: { id: string; code: string; name: string };
+  product: { code: string; matrixCode: string; name: string };
+  plannedAt: string;
+  priority: number;
+  customerBrand?: { id: string; name: string };
+  color: string;
+  lines: Array<{
+    productVariantId: string;
+    sku: string;
+    size: string;
+    color: string;
+    requestedPairs: string;
+  }>;
+  components: Array<{
+    itemId: string;
+    code: string;
+    name: string;
+    componentType: "CERCO_VIRA" | "INSERTO_PUNTA" | "INSERTO_TALON";
+    quantity: string;
+  }>;
+  totalPairs: string;
 };
 
 export type AiQuotationDraft = {

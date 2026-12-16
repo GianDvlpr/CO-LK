@@ -19,6 +19,12 @@ export const systemPromptTemplates: AiPromptTemplateItem[] = [
     content: "Necesito un pedido para {{cliente}} sobre la matriz {{matriz}}, en las tallas {{tallas}}, con precio {{tarifa}}, cantidades {{cantidades}} y atención {{atencion}}.",
     system: true,
   },
+  {
+    id: "system:production",
+    name: "Orden de producción desde pedido",
+    content: "Prepara una orden de producción para el pedido {{pedido}} de la matriz {{matriz}}.",
+    system: true,
+  },
 ];
 
 export const promptTemplateSchema = z.object({

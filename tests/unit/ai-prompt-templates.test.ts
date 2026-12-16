@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { fillPromptTemplate, promptTemplateVariables, systemPromptTemplates } from "@/modules/ai-chat/application/prompt-templates";
 
 describe("plantillas del chat", () => {
-  it("mantiene plantillas principales para cotización y pedido", () => {
-    expect(systemPromptTemplates.map((item) => item.id)).toEqual(["system:quotation", "system:order"]);
+  it("mantiene plantillas principales para cotización, pedido y producción", () => {
+    expect(systemPromptTemplates.map((item) => item.id)).toEqual(["system:quotation", "system:order", "system:production"]);
     expect(systemPromptTemplates.every((item) => item.system)).toBe(true);
   });
 

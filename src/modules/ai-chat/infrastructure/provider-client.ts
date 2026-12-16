@@ -85,22 +85,32 @@ function openAiText(response: JsonObject) {
 }
 
 function preparationToolAnswer(name: string, result: unknown) {
-  if (name !== "prepare_quotation" && name !== "prepare_order") return null;
+  if (name !== "prepare_quotation" && name !== "prepare_order" && name !== "prepare_production") return null;
   const isOrder = name === "prepare_order";
+  const isProduction = name === "prepare_production";
   const preparation = asObject(result);
-  if (preparation?.kind !== (isOrder ? "order_preview" : "quotation_preview") || typeof preparation.ready !== "boolean") return null;
+  const expectedKind = isProduction ? "production_preview" : isOrder ? "order_preview" : "quotation_preview";
+  if (preparation?.kind !== expectedKind || typeof preparation.ready !== "boolean") return null;
   if (!preparation.ready) {
     const issues = Array.isArray(preparation.issues)
       ? preparation.issues.filter((issue): issue is string => typeof issue === "string" && Boolean(issue.trim()))
       : [];
     return [
-      `No pude preparar la vista previa ${isOrder ? "del pedido" : "de la cotización"}.`,
+      `No pude preparar la vista previa ${isProduction ? "de la orden de producción" : isOrder ? "del pedido" : "de la cotización"}.`,
       ...issues.map((issue) => `- ${issue}`),
-      `No se creó ${isOrder ? "ningún pedido" : "ninguna cotización"}.`,
+      `No se creó ${isProduction ? "ninguna orden de producción" : isOrder ? "ningún pedido" : "ninguna cotización"}.`,
     ].join("\n");
   }
 
   const draft = asObject(preparation.draft);
+  if (isProduction) {
+    const salesOrder = asObject(draft?.salesOrder);
+    const product = asObject(draft?.product);
+    const orderNumber = typeof salesOrder?.number === "string" ? salesOrder.number : "el pedido indicado";
+    const matrixCode = typeof product?.matrixCode === "string" ? product.matrixCode : "la matriz indicada";
+    const totalPairs = typeof draft?.totalPairs === "string" ? draft.totalPairs : "";
+    return `Preparé la vista previa de producción para ${orderNumber}, matriz ${matrixCode}${totalPairs ? `, por ${totalPairs} pares` : ""}. Todavía no se creó nada; revisa los datos y usa “Confirmar y crear orden”.`;
+  }
   const customer = asObject(draft?.customer);
   const product = asObject(draft?.product);
   const currency = asObject(draft?.currency);

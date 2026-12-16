@@ -39,6 +39,18 @@ const readyOrder = {
   },
 };
 
+const readyProduction = {
+  kind: "production_preview",
+  ready: true,
+  issues: [],
+  draft: {
+    salesOrder: { number: "PED-2026-000123" },
+    product: { matrixCode: "A0924RB" },
+    totalPairs: "130",
+    lines: [{}, {}, {}, {}],
+  },
+};
+
 describe("clientes de proveedores de IA", () => {
   it("ejecuta herramientas con OpenAI y retorna el texto final", async () => {
     const fetcher = vi.fn<typeof fetch>()
@@ -130,6 +142,26 @@ describe("clientes de proveedores de IA", () => {
 
     expect(result.answer).toContain("vista previa del pedido");
     expect(result.answer).toContain("Confirmar y crear pedido");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("finaliza una vista previa de producción sin repetir la herramienta", async () => {
+    const productionTool = { ...quotationTool, name: "prepare_production", description: "Prepara producción" };
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({
+      output: [{ type: "function_call", call_id: "production-1", name: productionTool.name, arguments: "{}" }],
+    }), { status: 200, headers: { "content-type": "application/json" } }));
+
+    const result = await chatWithOpenAi(
+      { provider: "openai", apiKey: "test", model: "test-model", timeoutMs: 5_000, maxToolRounds: 1 },
+      "Responde en español.",
+      [{ role: "user", content: "Prepara producción para PED-2026-000123" }],
+      [productionTool],
+      vi.fn(async () => readyProduction),
+      fetcher,
+    );
+
+    expect(result.answer).toContain("PED-2026-000123");
+    expect(result.answer).toContain("Confirmar y crear orden");
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 

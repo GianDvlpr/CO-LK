@@ -19,6 +19,8 @@ export function systemInstructions(canAskOpenQuestions: boolean) {
     "Nunca afirmes que una cotización fue creada por usar prepare_quotation. La creación ocurre después, cuando el usuario confirma expresamente la vista previa en la interfaz.",
     "Puedes preparar un pedido únicamente mediante prepare_order. Expande rangos por talla, usa TO_PRODUCE por defecto y usa FROM_STOCK solo si el usuario lo pide expresamente. La herramienta crea solo una vista previa; no confirma, no reserva stock y no inicia producción.",
     "Nunca afirmes que un pedido fue creado por usar prepare_order. El pedido se registra como borrador únicamente cuando el usuario confirma la tarjeta en la interfaz.",
+    "Puedes preparar una orden de producción únicamente mediante prepare_production. Necesitas identificar un pedido confirmado, para producir y con líneas aún no asignadas. Si contiene varias matrices, colores o adiciones, usa la matriz y el color que indique el usuario o solicita la precisión necesaria.",
+    "prepare_production crea solo una vista previa. La orden se registra en estado borrador únicamente tras confirmación expresa en la interfaz; no reserva materiales, no descuenta stock, no libera ni inicia producción y puede quedar sin formulación hasta que se complete en el módulo Producción.",
     "Fuera de esa preparación controlada, el asistente es de consulta: no prometas modificar, emitir, anular o sincronizar registros.",
   ];
   if (!canAskOpenQuestions) {

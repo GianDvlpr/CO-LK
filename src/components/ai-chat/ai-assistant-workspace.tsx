@@ -18,7 +18,7 @@ import { ModuleHeadingIntro } from "@/components/common/module-heading-intro";
 import { AiModelManager } from "@/components/ai-chat/ai-model-manager";
 import { AiModelRating } from "@/components/ai-chat/ai-model-rating";
 import { AiPromptTemplateManager } from "@/components/ai-chat/ai-prompt-template-manager";
-import type { AiChatMessage, AiChatResult, AiModelOption, AiOrderDraft, AiQuotationDraft } from "@/modules/ai-chat/domain/types";
+import type { AiChatMessage, AiChatResult, AiModelOption, AiOrderDraft, AiProductionDraft, AiQuotationDraft } from "@/modules/ai-chat/domain/types";
 
 type DisplayMessage = AiChatMessage & {
   id: string;
@@ -29,6 +29,9 @@ type DisplayMessage = AiChatMessage & {
   orderDraft?: AiOrderDraft;
   orderStatus?: "ready" | "creating" | "created";
   orderNumber?: string;
+  productionDraft?: AiProductionDraft;
+  productionStatus?: "ready" | "creating" | "created";
+  productionNumber?: string;
 };
 
 const suggestedQuestions = [
@@ -48,6 +51,7 @@ const suggestedQuestions = [
   "¿Cuál es el flujo para emitir una factura?",
   "Genera una cotización para Clientes varios de la matriz I0034: D39 20 pares y D40 30 pares.",
   "Prepara un pedido para Jaguar de la matriz 924: J34 y J35 30 pares, J36 y J37 35 pares, para producir.",
+  "Prepara una orden de producción para el pedido PED-2026-000123 de la matriz 924.",
 ] as const;
 
 function pickSuggestedQuestions() {
@@ -115,6 +119,37 @@ async function createOrder(draft: AiOrderDraft) {
   return payload.data as { id: string; number: string };
 }
 
+async function createProduction(draft: AiProductionDraft) {
+  const response = await fetch("/api/v1/production", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      warehouseId: draft.warehouse.id,
+      salesOrderIds: [draft.salesOrder.id],
+      customerBrandId: draft.customerBrand?.id ?? null,
+      priority: draft.priority,
+      plannedAt: draft.plannedAt,
+      sizeProgram: draft.lines.map((line) => ({
+        productVariantId: line.productVariantId,
+        sku: line.sku,
+        size: line.size,
+        color: line.color,
+        requestedPairs: line.requestedPairs,
+      })),
+      components: draft.components.map((component) => ({
+        itemId: component.itemId,
+        componentType: component.componentType,
+        quantity: component.quantity,
+      })),
+      productionTurns: [],
+      dailyProduction: [],
+    }),
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(payload?.error?.message ?? "No se pudo crear la orden de producción.");
+  return payload.data as { id: string; number: string };
+}
+
 function useAiConversation(availableModels: AiModelOption[]) {
   const queryClient = useQueryClient();
   const [modelKey, setModelKey] = useState(availableModels[0]?.key ?? "");
@@ -158,6 +193,8 @@ function useAiConversation(availableModels: AiModelOption[]) {
           quotationStatus: result.quotationDraft ? "ready" : undefined,
           orderDraft: result.orderDraft,
           orderStatus: result.orderDraft ? "ready" : undefined,
+          productionDraft: result.productionDraft,
+          productionStatus: result.productionDraft ? "ready" : undefined,
         },
       ]);
     } catch (error) {
@@ -222,10 +259,39 @@ function useAiConversation(availableModels: AiModelOption[]) {
     });
   };
 
+  const confirmProduction = (messageId: string, productionDraft: AiProductionDraft) => {
+    Modal.confirm({
+      title: "¿Crear esta orden de producción?",
+      content: `Se registrará en borrador para el pedido ${productionDraft.salesOrder.number}, por ${productionDraft.totalPairs} pares. No reservará materiales ni iniciará producción.`,
+      okText: "Crear orden",
+      cancelText: "Seguir revisando",
+      onOk: async () => {
+        setMessages((current) => current.map((message) => message.id === messageId ? { ...message, productionStatus: "creating" } : message));
+        try {
+          const production = await createProduction(productionDraft);
+          setMessages((current) => current.map((message) => message.id === messageId
+            ? { ...message, productionStatus: "created", productionNumber: production.number }
+            : message));
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: ["production"] }),
+            queryClient.invalidateQueries({ queryKey: ["production-pending-orders"] }),
+          ]);
+          toast.success(`Orden ${production.number} creada como borrador.`);
+        } catch (error) {
+          setMessages((current) => current.map((message) => message.id === messageId ? { ...message, productionStatus: "ready" } : message));
+          const errorMessage = error instanceof Error ? error.message : "No se pudo crear la orden de producción.";
+          toast.error(errorMessage);
+          throw error;
+        }
+      },
+    });
+  };
+
   return {
     changeModel,
     confirmQuotation,
     confirmOrder,
+    confirmProduction,
     configured,
     draft,
     loading,
@@ -327,6 +393,12 @@ function ConversationMessages({
           orderNumber={message.orderNumber}
           onConfirm={() => conversation.confirmOrder(message.id, message.orderDraft!)}
         /> : null}
+        {message.productionDraft ? <ProductionDraftCard
+          draft={message.productionDraft}
+          status={message.productionStatus ?? "ready"}
+          productionNumber={message.productionNumber}
+          onConfirm={() => conversation.confirmProduction(message.id, message.productionDraft!)}
+        /> : null}
       </div>
     </div>)}
     {conversation.loading ? <div className="ai-chat-message ai-chat-message-assistant">
@@ -413,6 +485,50 @@ function OrderDraftCard({
   </div>;
 }
 
+function ProductionDraftCard({
+  draft,
+  status,
+  productionNumber,
+  onConfirm,
+}: {
+  draft: AiProductionDraft;
+  status: "ready" | "creating" | "created";
+  productionNumber?: string;
+  onConfirm: () => void;
+}) {
+  const priority = draft.priority === 1 ? "Alta" : draft.priority === 3 ? "Baja" : "Normal";
+  return <div className="ai-chat-quotation-draft ai-chat-production-draft">
+    <div className="ai-chat-quotation-heading">
+      <strong>Vista previa de producción</strong>
+      <Tag color={status === "created" ? "green" : "orange"}>{status === "created" ? productionNumber ?? "Creada" : "Borrador sin crear"}</Tag>
+    </div>
+    <dl>
+      <div><dt>Pedido</dt><dd>{draft.salesOrder.number} · {draft.salesOrder.customer.name}</dd></div>
+      <div><dt>Matriz</dt><dd>{draft.product.matrixCode} · {draft.product.name}</dd></div>
+      <div><dt>Almacén</dt><dd>{draft.warehouse.code} · {draft.warehouse.name}</dd></div>
+      <div><dt>Planificación</dt><dd>{draft.plannedAt} · Prioridad {priority.toLowerCase()}</dd></div>
+      <div><dt>Color</dt><dd>{draft.color}</dd></div>
+      {draft.customerBrand ? <div><dt>Marca</dt><dd>{draft.customerBrand.name}</dd></div> : null}
+    </dl>
+    <div className="ai-chat-quotation-lines">
+      {draft.lines.map((line) => <div key={line.productVariantId}>
+        <span>{line.sku} · Talla {line.size}</span>
+        <strong>{line.requestedPairs} pares</strong>
+      </div>)}
+    </div>
+    {draft.components.length ? <Typography.Paragraph type="secondary" className="ai-chat-production-components">
+      Adiciones: {draft.components.map((component) => `${component.name} (${component.quantity})`).join(", ")}
+    </Typography.Paragraph> : null}
+    <div className="ai-chat-quotation-total">
+      <span>Total programado</span>
+      <strong>{draft.totalPairs} pares</strong>
+    </div>
+    {status === "created"
+      ? <Typography.Text type="success">La orden quedó en borrador; completa su formulación antes de liberarla.</Typography.Text>
+      : <Button type="primary" size="small" icon={<CheckOutlined />} loading={status === "creating"} onClick={onConfirm}>Confirmar y crear orden</Button>}
+  </div>;
+}
+
 function ChatComposer({ conversation, compact = false }: { conversation: Conversation; compact?: boolean }) {
   const [templatesOpen, setTemplatesOpen] = useState(false);
   return <><div className={`ai-chat-composer${compact ? " ai-chat-composer-compact" : ""}`}>
@@ -429,7 +545,7 @@ function ChatComposer({ conversation, compact = false }: { conversation: Convers
           void conversation.send();
         }
       }}
-      placeholder="Consulta datos o prepara una cotización o pedido…"
+      placeholder="Consulta datos o prepara una cotización, pedido u orden de producción…"
       autoSize={{ minRows: compact ? 1 : 2, maxRows: compact ? 4 : 6 }}
       maxLength={4_000}
       disabled={!conversation.configured || conversation.loading}
@@ -458,7 +574,7 @@ export function AiAssistantWorkspace({ availableModels }: { availableModels: AiM
 
   return <div className="ai-assistant-page">
     <div className="page-heading">
-      <ModuleHeadingIntro title="Asistente IA" eyebrow="Comercial" description="Consulta información y prepara cotizaciones o pedidos para confirmarlos desde el chat." />
+      <ModuleHeadingIntro title="Asistente IA" eyebrow="Operaciones" description="Consulta información y prepara cotizaciones, pedidos u órdenes de producción para confirmarlos desde el chat." />
       <Space wrap className="module-actions">
         <ModelSelect availableModels={availableModels} conversation={conversation} />
         <Button icon={<DeleteOutlined />} disabled={!conversation.messages.length || conversation.loading} onClick={resetConversation}>
@@ -521,7 +637,7 @@ export function AiAssistantWidget({ availableModels, isSuperadmin = false, canAs
     <div className="ai-chat-widget-header">
       <div className="ai-chat-widget-title">
         <span className="ai-chat-widget-logo"><RobotOutlined /></span>
-        <span><strong>Asistente IA</strong><small>Consultas, cotizaciones y pedidos</small></span>
+        <span><strong>Asistente IA</strong><small>Consultas y documentos operativos</small></span>
       </div>
       <Space size={2}>
         {isSuperadmin ? <Tooltip title="Administrar modelos">
@@ -556,7 +672,7 @@ export function AiAssistantWidget({ availableModels, isSuperadmin = false, canAs
 
     <ConversationMessages conversation={conversation} suggestions={suggestions} compact />
     <ChatComposer conversation={conversation} compact />
-    <div className="ai-chat-widget-footnote">{canAskOpenQuestions ? "Consulta datos y crea cotizaciones o pedidos solo después de tu confirmación." : "Este asistente responde únicamente consultas sobre LK INNOVACION."}</div>
+    <div className="ai-chat-widget-footnote">{canAskOpenQuestions ? "Los borradores de cotización, pedido y producción se crean solo después de tu confirmación." : "Este asistente responde únicamente consultas sobre LK INNOVACION."}</div>
   </aside>
   <AiModelManager open={managerOpen} onClose={() => setManagerOpen(false)} onModelsChange={setModelOptions} />
   </>;

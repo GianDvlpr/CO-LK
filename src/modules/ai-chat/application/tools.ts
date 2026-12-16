@@ -5,6 +5,7 @@ import { paymentSummary, saleTotals } from "@/modules/sales/domain/sale-calculat
 import { searchFunctionalKnowledge } from "@/modules/ai-chat/application/knowledge-search";
 import { prepareQuotationDraft } from "@/modules/ai-chat/application/quotation-draft";
 import { prepareOrderDraft } from "@/modules/ai-chat/application/order-draft";
+import { prepareProductionDraft } from "@/modules/ai-chat/application/production-draft";
 import { searchArchivedElectronicDocuments } from "@/modules/electronic-billing/application/electronic-document-service";
 import type { AiToolDefinition } from "@/modules/ai-chat/domain/types";
 
@@ -123,6 +124,23 @@ export const aiToolDefinitions: AiToolDefinition[] = [
     },
   },
   {
+    name: "prepare_production",
+    description: "Prepara una vista previa de orden de producción a partir de un pedido confirmado y pendiente de producir. Resuelve el pedido, almacén, matriz, color, tallas, adiciones y marca. No reserva materiales ni inicia producción; la interfaz exige confirmación explícita para crear el borrador.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        orderReference: { type: "string", description: "Código completo del pedido, por ejemplo PED-2026-000123. También puede ser el cliente si existe un único pedido pendiente que coincida." },
+        matrixCode: { type: "string", description: "Matriz o referencia abreviada para elegir un producto cuando el pedido contiene más de una combinación." },
+        color: { type: "string", description: "Color o combinación de colores para desambiguar líneas de la misma matriz." },
+        warehouseCode: { type: "string", description: "Código o nombre exacto del almacén. Omítelo para usar PRINCIPAL o el único almacén activo." },
+        plannedAt: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$", description: "Fecha planificada YYYY-MM-DD. Omítela para usar la fecha actual de Lima." },
+        priority: { type: "integer", minimum: 1, maximum: 3, default: 2, description: "Prioridad: 1 alta, 2 normal, 3 baja." },
+      },
+      required: ["orderReference"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "search_knowledge",
     description: "Busca en la documentación funcional vigente de LKINNOVA. Úsala para preguntas sobre procedimientos, permisos, reglas de negocio, estados, importaciones y uso de módulos. No la uses para obtener datos transaccionales actuales.",
     inputSchema: {
@@ -227,6 +245,7 @@ function saleFinancials(sale: {
 export async function executeAiTool(database: PrismaClient, companyId: string, name: string, input: unknown) {
   if (name === "prepare_quotation") return prepareQuotationDraft(database, companyId, input);
   if (name === "prepare_order") return prepareOrderDraft(database, companyId, input);
+  if (name === "prepare_production") return prepareProductionDraft(database, companyId, input);
 
   if (name === "search_knowledge") {
     const parsed = searchKnowledgeSchema.parse(input);
