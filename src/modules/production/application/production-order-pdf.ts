@@ -14,20 +14,22 @@ const input = rgb(1, 241 / 255, 173 / 255);
 const white = rgb(1, 1, 1);
 const grid = rgb(113 / 255, 135 / 255, 149 / 255);
 
-function fitText(font: PDFFont, text: string, size: number, maxWidth: number) {
+function fitText(font: PDFFont, text: string, size: number, maxWidth: number, minSize = size) {
   const safe = sanitizeWinAnsi(text);
-  if (font.widthOfTextAtSize(safe, size) <= maxWidth) return safe;
+  let fittedSize = size;
+  while (fittedSize > minSize && font.widthOfTextAtSize(safe, fittedSize) > maxWidth) fittedSize = Math.max(minSize, fittedSize - 0.2);
+  if (font.widthOfTextAtSize(safe, fittedSize) <= maxWidth) return { text: safe, size: fittedSize };
   let value = safe;
-  while (value.length > 1 && font.widthOfTextAtSize(`${value}…`, size) > maxWidth) value = value.slice(0, -1);
-  return `${value}…`;
+  while (value.length > 1 && font.widthOfTextAtSize(`${value}…`, fittedSize) > maxWidth) value = value.slice(0, -1);
+  return { text: `${value}…`, size: fittedSize };
 }
 
-function cell(page: PDFPage, font: PDFFont, bold: PDFFont, inputValue: { x: number; top: number; width: number; height: number; text?: string; label?: boolean; dark?: boolean; highlight?: boolean; center?: boolean; size?: number }) {
+function cell(page: PDFPage, font: PDFFont, bold: PDFFont, inputValue: { x: number; top: number; width: number; height: number; text?: string; label?: boolean; dark?: boolean; highlight?: boolean; center?: boolean; size?: number; minSize?: number }) {
   const { x, top, width, height } = inputValue;
   page.drawRectangle({ x, y: top - height, width, height, color: inputValue.dark ? header : inputValue.label ? light : inputValue.highlight ? input : white, borderColor: grid, borderWidth: 0.55 });
   const selectedFont = inputValue.label || inputValue.dark ? bold : font;
-  const size = inputValue.size ?? 6.2;
-  const text = fitText(selectedFont, inputValue.text ?? "", size, width - 6);
+  const fitted = fitText(selectedFont, inputValue.text ?? "", inputValue.size ?? 6.2, width - 6, inputValue.minSize);
+  const { text, size } = fitted;
   const textWidth = selectedFont.widthOfTextAtSize(text, size);
   page.drawText(text, { x: inputValue.center ? x + Math.max(3, (width - textWidth) / 2) : x + 3, y: top - height + (height - size) / 2 + 1, size, font: selectedFont, color: navy });
 }
@@ -76,21 +78,34 @@ export async function buildProductionOrderPdf(order: ProductionOrderDocumentData
   top -= 20;
   const half = width / 2;
   const labelWidth = 92;
-  const info: [string, string, string, string][] = [
-    ["N.° OP", order.number, "Máquina", order.machine ? `${order.machine.code} · ${order.machine.name}` : ""],
-    ["Operario", order.operatorName ?? "", "Matriz", order.productVariant.product.matrixCode],
-    ["Fecha programada", formatDate(order.plannedAt), "Material", order.materialItem ? `${order.materialItem.code} · ${order.materialItem.name}` : ""],
-    ["Referencias de pedido", salesOrderReferences(order), "Color principal C1", order.productVariant.color.name],
-    ["SKU", skuPattern(order), "Color secundario C2", order.productVariant.secondaryColor?.name ?? ""],
-    ["Logo / marca", order.modelLogo ?? "", "Color de marca", order.brandColor ?? ""],
+  const info: [string, string, string, string, boolean, boolean][] = [
+    ["N.° OP", order.number, "Máquina", order.machine ? `${order.machine.code} · ${order.machine.name}` : "", true, true],
+    ["Operario", order.operatorName ?? "", "Matriz", order.productVariant.product.matrixCode, false, true],
+    ["Fecha programada", formatDate(order.plannedAt), "Material", order.materialItem ? `${order.materialItem.code} · ${order.materialItem.name}` : "", false, false],
+    ["Referencias de pedido", salesOrderReferences(order), "Color principal C1", order.productVariant.color.name, true, false],
   ];
-  info.forEach(([leftLabel, leftValue, rightLabel, rightValue], index) => {
+  const drawInfoRow = ([leftLabel, leftValue, rightLabel, rightValue, leftHighlight = false, rightHighlight = false]: [string, string, string, string, boolean?, boolean?], leftMinSize?: number) => {
     cell(page, font, bold, { x: margin, top, width: labelWidth, height: 16, text: leftLabel, label: true, size: 7.2 });
-    cell(page, font, bold, { x: margin + labelWidth, top, width: half - labelWidth, height: 16, text: leftValue, highlight: index === 0 || index === 3, size: 7.2 });
+    cell(page, font, bold, { x: margin + labelWidth, top, width: half - labelWidth, height: 16, text: leftValue, highlight: leftHighlight, size: 7.2, minSize: leftMinSize });
     cell(page, font, bold, { x: margin + half, top, width: labelWidth, height: 16, text: rightLabel, label: true, size: 7.2 });
-    cell(page, font, bold, { x: margin + half + labelWidth, top, width: half - labelWidth, height: 16, text: rightValue, highlight: index === 0 || index === 1, size: 7.2 });
+    cell(page, font, bold, { x: margin + half + labelWidth, top, width: half - labelWidth, height: 16, text: rightValue, highlight: rightHighlight, size: 7.2 });
     top -= 16;
-  });
+  };
+  info.forEach((row) => drawInfoRow(row));
+  const modelLogo = order.modelLogo?.trim() ?? "";
+  const brandColor = order.brandColor?.trim() ?? "";
+  const sku = skuPattern(order);
+  if (!modelLogo || !brandColor) {
+    cell(page, font, bold, { x: margin, top, width: labelWidth, height: 16, text: "SKU", label: true, size: 7.2 });
+    cell(page, font, bold, { x: margin + labelWidth, top, width: width - labelWidth, height: 16, text: sku, size: 7.2, minSize: 4.6 });
+    top -= 16;
+    const spareLabel = modelLogo ? "Logo / marca" : brandColor ? "Color de marca" : "";
+    const spareValue = modelLogo || brandColor;
+    drawInfoRow(["Color secundario C2", order.productVariant.secondaryColor?.name ?? "", spareLabel, spareValue]);
+  } else {
+    drawInfoRow(["SKU", sku, "Color secundario C2", order.productVariant.secondaryColor?.name ?? ""], 4.6);
+    drawInfoRow(["Logo / marca", modelLogo, "Color de marca", brandColor]);
+  }
   top -= 5;
 
   top = section(page, bold, top, "COMPONENTES INTEGRADOS EN LA MISMA OPERACIÓN DE PRENSADO", margin, width);
@@ -116,7 +131,7 @@ export async function buildProductionOrderPdf(order: ProductionOrderDocumentData
     cell(page, font, bold, { x: margin, top, width: firstColumn, height: rowHeight, text: label, label: true, size: 7.2 });
     values.forEach((value, index) => cell(page, font, bold, { x: margin + firstColumn + sizeWidth * index, top, width: sizeWidth, height: rowHeight, text: String(value ?? ""), label: isHeader, highlight: isPlanned, center: true, size: isHeader ? 7 : 8 }));
     cell(page, font, bold, { x: margin + width - totalColumn - expectedColumn, top, width: totalColumn, height: rowHeight, text: String(total), label: isHeader, center: true, size: isHeader ? 7 : 8 });
-    cell(page, font, bold, { x: margin + width - expectedColumn, top, width: expectedColumn, height: rowHeight, text: String(expected), label: isHeader, center: true, size: isHeader ? 6.5 : 7.5 });
+    cell(page, font, bold, { x: margin + width - expectedColumn, top, width: expectedColumn, height: rowHeight, text: String(expected), label: isHeader, center: true, size: isHeader ? 6.5 : 7.5, minSize: isHeader ? 5.2 : undefined });
     top -= rowHeight;
   };
   const expectedTotal = program.reduce((sum, item) => sum + Number(item.requestedPairs), 0);
@@ -145,7 +160,7 @@ export async function buildProductionOrderPdf(order: ProductionOrderDocumentData
       cell(continuation, font, bold, { x: margin, top: continuationTop, width: firstColumn, height: rowHeight, text: label, label: true, size: 7.2 });
       values.forEach((value, index) => cell(continuation, font, bold, { x: margin + firstColumn + sizeWidth * index, top: continuationTop, width: sizeWidth, height: rowHeight, text: String(value ?? ""), label: header, center: true, size: header ? 7 : 8 }));
       cell(continuation, font, bold, { x: margin + width - totalColumn - expectedColumn, top: continuationTop, width: totalColumn, height: rowHeight, text: String(total), label: header, center: true, size: header ? 7 : 8 });
-      cell(continuation, font, bold, { x: margin + width - expectedColumn, top: continuationTop, width: expectedColumn, height: rowHeight, text: String(expected), label: header, center: true, size: header ? 6.5 : 7.5 });
+      cell(continuation, font, bold, { x: margin + width - expectedColumn, top: continuationTop, width: expectedColumn, height: rowHeight, text: String(expected), label: header, center: true, size: header ? 6.5 : 7.5, minSize: header ? 5.2 : undefined });
       continuationTop -= rowHeight;
     };
     continuationRow("Talla", program.map((item) => item.size), "TOTAL", "TOTAL ESPERADO", 16, true);
@@ -218,7 +233,7 @@ export async function buildBlankProductionOrderPdf(layout: BlankProductionOrderP
     cell(page, font, bold, { x: margin, top, width: firstColumn, height: rowHeight, text: label, label: true, size: 7.2 });
     values.forEach((value, index) => cell(page, font, bold, { x: margin + firstColumn + sizeWidth * index, top, width: sizeWidth, height: rowHeight, text: value, label: header, highlight, center: true, size: header ? 7 : 8 }));
     cell(page, font, bold, { x: margin + width - totalColumn - expectedColumn, top, width: totalColumn, height: rowHeight, text: total, label: header, center: true, size: header ? 7 : 8 });
-    cell(page, font, bold, { x: margin + width - expectedColumn, top, width: expectedColumn, height: rowHeight, text: expected, label: header, center: true, size: header ? 6.5 : 7.5 });
+    cell(page, font, bold, { x: margin + width - expectedColumn, top, width: expectedColumn, height: rowHeight, text: expected, label: header, center: true, size: header ? 6.5 : 7.5, minSize: header ? 5.2 : undefined });
     top -= rowHeight;
   };
   drawBlankRow("Talla", emptyValues, "TOTAL", "TOTAL ESPERADO", 14, true);

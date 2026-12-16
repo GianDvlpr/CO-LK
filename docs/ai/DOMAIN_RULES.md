@@ -224,7 +224,7 @@ Reglas:
 - El formato muestra solo la sección de prensa, inyectora, ambas o ninguna según el tipo de proceso seleccionado.
 - Una orden de producción puede consolidar varias órdenes de pedido. Las cantidades programadas por talla no pueden superar la suma disponible de las líneas seleccionadas.
 - El A5 muestra la fecha de emisión en la cabecera, omite estado, prioridad y serie/modelo, y separa `TOTAL` de `TOTAL ESPERADO` en el control por talla.
-- El A5 de producción usa letra mayor en las celdas de contenido (no en cabeceras) y el recuadro de observaciones ocupa una sola línea; el Excel conserva el mismo criterio.
+- El A5 de producción usa letra mayor en las celdas de contenido (no en cabeceras) y el recuadro de observaciones ocupa una sola línea; el Excel conserva el mismo criterio. El PDF reduce gradualmente la letra de un SKU largo y, cuando falta Logo / marca o Color de marca, aprovecha ese espacio libre para mostrar la lista completa de SKU en todo el ancho disponible.
 - Cada cliente puede registrar una lista de logos/marcas (solo nombre). Al crear la orden se selecciona uno de los logos del cliente de los pedidos vinculados; el campo Logo / marca se autocompleta y sigue siendo editable.
 - Los pedidos vinculados a una orden con logo/marca registrado deben pertenecer al mismo cliente.
 - Una orden conserva su logo/marca aunque la marca se desactive después; la marca activa solo se exige al elegir una nueva.
@@ -269,7 +269,7 @@ DRAFT → CONFIRMED → IN_PRODUCTION/READY → DISPATCHED
 ```
 
 - Confirmar reserva producto terminado disponible.
-- Cada pedido indica un modo de atención: **Desde stock** o **Para producir**. Al confirmar, el modo Desde stock valida y reserva las existencias disponibles del almacén principal; el modo Para producir no valida ni reserva stock y el pedido queda `CONFIRMED` para vincularse a una o más órdenes de Producción, donde la selección de formulaciones y la programación continúan como de costumbre. El despacho de un pedido Para producir descuenta del kardex el stock ingresado por Producción sin exigir reserva previa, y su Pick & Pack usa el almacén principal.
+- Cada pedido indica un modo de atención: **Desde stock** o **Para producir**. El formulario de nuevo pedido inicia en **Para producir**, aunque el usuario puede cambiarlo antes de guardar. Al confirmar, el modo Desde stock valida y reserva las existencias disponibles del almacén principal; el modo Para producir no valida ni reserva stock y el pedido queda `CONFIRMED` para vincularse a una o más órdenes de Producción, donde la selección de formulaciones y la programación continúan como de costumbre. El despacho de un pedido Para producir descuenta del kardex el stock ingresado por Producción sin exigir reserva previa, y su Pick & Pack usa el almacén principal.
 - En el pedido manual, el formulario muestra **Observaciones** debajo de la lista de productos solicitados.
 - En el pedido manual se puede agregar una variante individual o seleccionar una combinación de producto, color, acabado y grupo para incorporar un rango inclusivo de tallas. Cada talla se convierte en una línea independiente para registrar su propia cantidad, precio y componentes; nunca se mezclan grupos como Dama y Caballero aunque compartan número.
 - La cuadrícula del pedido solo guarda tallas con cantidad entera mayor que cero. Dejar una talla en cero la excluye del pedido y evita líneas residuales fuera de la curva solicitada.
