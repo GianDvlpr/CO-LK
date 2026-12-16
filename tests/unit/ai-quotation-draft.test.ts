@@ -107,4 +107,32 @@ describe("prepareQuotationDraft", () => {
       ],
     });
   });
+
+  it("tolera nulos, números como texto y el nombre español de la tarifa enviados por un modelo", async () => {
+    const result = await prepareQuotationDraft(jaguarDatabase(), "company-1", {
+      customerName: "Jaguar",
+      matrixCode: "924",
+      priceTier: "semimayorista",
+      currencyCode: null,
+      validDays: "15",
+      discountRate: null,
+      lines: [
+        { size: "34", quantity: "30", sku: null, primaryColor: null, secondaryColor: null, unitPrice: null },
+        { size: "35", quantity: "30", sku: null, primaryColor: null, secondaryColor: null, unitPrice: null },
+        { size: "36", quantity: "35", sku: null, primaryColor: null, secondaryColor: null, unitPrice: null },
+        { size: "37", quantity: "35", sku: null, primaryColor: null, secondaryColor: null, unitPrice: null },
+      ],
+    });
+
+    expect(result.ready).toBe(true);
+    expect(result.draft).toMatchObject({
+      product: { matrixCode: "A0924RB" },
+      lines: [
+        { size: "J34", quantity: "30", unitPrice: "10.00000" },
+        { size: "J35", quantity: "30", unitPrice: "10.00000" },
+        { size: "J36", quantity: "35", unitPrice: "10.00000" },
+        { size: "J37", quantity: "35", unitPrice: "10.00000" },
+      ],
+    });
+  });
 });

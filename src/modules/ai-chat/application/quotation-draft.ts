@@ -8,20 +8,35 @@ import type { AiQuotationDraft } from "@/modules/ai-chat/domain/types";
 
 const amount = z.union([z.string().trim().min(1), z.number()]);
 
+function normalizePriceTierInput(value: unknown) {
+  if (value === null || value === undefined || value === "") return undefined;
+  if (typeof value !== "string") return value;
+  const key = value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (key === "WHOLESALE" || key === "MAYORISTA") return "WHOLESALE";
+  if (key === "SEMIWHOLESALE" || key === "SEMIMAYORISTA") return "SEMI_WHOLESALE";
+  if (key === "RETAIL" || key === "MINORISTA") return "RETAIL";
+  return value;
+}
+
+const optionalText = (maximum: number) => z.preprocess(
+  (value) => value === null || value === "" ? undefined : value,
+  z.string().trim().min(1).max(maximum).optional(),
+);
+
 export const prepareQuotationSchema = z.object({
   customerName: z.string().trim().min(2).max(200),
   matrixCode: z.string().trim().min(1).max(100),
-  priceTier: z.enum(customerTiers).optional(),
-  currencyCode: z.string().trim().min(3).max(3).optional(),
-  validDays: z.number().int().min(1).max(90).default(15),
-  discountRate: amount.default(0),
+  priceTier: z.preprocess(normalizePriceTierInput, z.enum(customerTiers).optional()),
+  currencyCode: optionalText(3),
+  validDays: z.preprocess((value) => value === null || value === "" ? undefined : value, z.coerce.number().int().min(1).max(90).default(15)),
+  discountRate: z.preprocess((value) => value === null || value === "" ? undefined : value, amount.default(0)),
   lines: z.array(z.object({
     size: z.string().trim().min(1).max(30),
     quantity: amount,
-    sku: z.string().trim().min(1).max(120).optional(),
-    primaryColor: z.string().trim().min(1).max(100).optional(),
-    secondaryColor: z.string().trim().min(1).max(100).optional(),
-    unitPrice: amount.optional(),
+    sku: optionalText(120),
+    primaryColor: optionalText(100),
+    secondaryColor: optionalText(100),
+    unitPrice: z.preprocess((value) => value === null || value === "" ? undefined : value, amount.optional()),
   })).min(1).max(100),
 });
 

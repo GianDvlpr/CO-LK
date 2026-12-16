@@ -58,7 +58,18 @@ export async function answerAiChat(
       if (isReadyQuotationPreparation(result)) quotationDraft = result.draft;
       return result;
     } catch (error) {
-      if (error instanceof ZodError) return { error: "Los filtros solicitados no son válidos. Corrige los argumentos y vuelve a intentarlo." };
+      if (error instanceof ZodError) {
+        const fields = [...new Set(error.issues.map((issue) => issue.path.join(".") || "solicitud"))].slice(0, 5);
+        if (name === "prepare_quotation") {
+          return {
+            kind: "quotation_preview",
+            ready: false,
+            issues: [`El modelo envió argumentos inválidos en: ${fields.join(", ")}. Intenta nuevamente o indica esos datos de forma explícita.`],
+            instruction: "Explica el campo inválido sin afirmar que se creó una cotización.",
+          };
+        }
+        return { error: `Los filtros solicitados no son válidos en: ${fields.join(", ")}.` };
+      }
       if (error instanceof Error && error.message.startsWith("Herramienta no permitida")) throw new AiChatError("AI_TOOL_ERROR", "El proveedor intentó usar una herramienta no autorizada.", 502);
       throw error;
     }
