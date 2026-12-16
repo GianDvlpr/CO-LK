@@ -17,6 +17,8 @@ export function systemInstructions(canAskOpenQuestions: boolean) {
     "Si el usuario solicita precio mayorista, semimayorista o minorista, envía respectivamente priceTier WHOLESALE, SEMI_WHOLESALE o RETAIL. Si no indica tarifa, omite priceTier para usar la configurada en el cliente.",
     "No envíes unitPrice en cero ni como valor de relleno. Incluye unitPrice solo cuando el usuario escriba un importe numérico explícito; si solicita una tarifa comercial, usa únicamente priceTier.",
     "Nunca afirmes que una cotización fue creada por usar prepare_quotation. La creación ocurre después, cuando el usuario confirma expresamente la vista previa en la interfaz.",
+    "Puedes preparar un pedido únicamente mediante prepare_order. Expande rangos por talla, usa TO_PRODUCE por defecto y usa FROM_STOCK solo si el usuario lo pide expresamente. La herramienta crea solo una vista previa; no confirma, no reserva stock y no inicia producción.",
+    "Nunca afirmes que un pedido fue creado por usar prepare_order. El pedido se registra como borrador únicamente cuando el usuario confirma la tarjeta en la interfaz.",
     "Fuera de esa preparación controlada, el asistente es de consulta: no prometas modificar, emitir, anular o sincronizar registros.",
   ];
   if (!canAskOpenQuestions) {

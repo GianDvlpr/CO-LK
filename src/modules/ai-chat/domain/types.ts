@@ -27,6 +27,7 @@ export type AiChatResult = {
   answer: string;
   toolsUsed: string[];
   quotationDraft?: AiQuotationDraft;
+  orderDraft?: AiOrderDraft;
 };
 
 export type AiQuotationDraft = {
@@ -51,4 +52,15 @@ export type AiQuotationDraft = {
     tax: string;
     total: string;
   };
+};
+
+export type AiOrderDraft = {
+  customer: { id: string; code: string; name: string };
+  product: { code: string; matrixCode: string; name: string };
+  requestedAt: string;
+  promisedAt?: string;
+  fulfillment: "FROM_STOCK" | "TO_PRODUCE";
+  currency: { code: string; symbol: string };
+  lines: AiQuotationDraft["lines"];
+  total: string;
 };

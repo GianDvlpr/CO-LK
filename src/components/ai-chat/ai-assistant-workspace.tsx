@@ -4,6 +4,7 @@ import {
   CheckOutlined,
   CloseOutlined,
   DeleteOutlined,
+  FileTextOutlined,
   RobotOutlined,
   SendOutlined,
   SettingOutlined,
@@ -16,7 +17,8 @@ import { toast } from "sonner";
 import { ModuleHeadingIntro } from "@/components/common/module-heading-intro";
 import { AiModelManager } from "@/components/ai-chat/ai-model-manager";
 import { AiModelRating } from "@/components/ai-chat/ai-model-rating";
-import type { AiChatMessage, AiChatResult, AiModelOption, AiQuotationDraft } from "@/modules/ai-chat/domain/types";
+import { AiPromptTemplateManager } from "@/components/ai-chat/ai-prompt-template-manager";
+import type { AiChatMessage, AiChatResult, AiModelOption, AiOrderDraft, AiQuotationDraft } from "@/modules/ai-chat/domain/types";
 
 type DisplayMessage = AiChatMessage & {
   id: string;
@@ -24,6 +26,9 @@ type DisplayMessage = AiChatMessage & {
   quotationDraft?: AiQuotationDraft;
   quotationStatus?: "ready" | "creating" | "created";
   quotationNumber?: string;
+  orderDraft?: AiOrderDraft;
+  orderStatus?: "ready" | "creating" | "created";
+  orderNumber?: string;
 };
 
 const suggestedQuestions = [
@@ -42,6 +47,7 @@ const suggestedQuestions = [
   "¿Cómo consulto el estado de un comprobante SUNAT?",
   "¿Cuál es el flujo para emitir una factura?",
   "Genera una cotización para Clientes varios de la matriz I0034: D39 20 pares y D40 30 pares.",
+  "Prepara un pedido para Jaguar de la matriz 924: J34 y J35 30 pares, J36 y J37 35 pares, para producir.",
 ] as const;
 
 function pickSuggestedQuestions() {
@@ -88,6 +94,27 @@ async function createQuotation(draft: AiQuotationDraft) {
   return payload.data as { id: string; number: string };
 }
 
+async function createOrder(draft: AiOrderDraft) {
+  const response = await fetch("/api/v1/orders", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      customerId: draft.customer.id,
+      requestedAt: draft.requestedAt,
+      promisedAt: draft.promisedAt,
+      fulfillment: draft.fulfillment,
+      lines: draft.lines.map((line) => ({
+        productVariantId: line.productVariantId,
+        quantity: line.quantity,
+        unitPrice: line.unitPrice,
+      })),
+    }),
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(payload?.error?.message ?? "No se pudo crear el pedido.");
+  return payload.data as { id: string; number: string };
+}
+
 function useAiConversation(availableModels: AiModelOption[]) {
   const queryClient = useQueryClient();
   const [modelKey, setModelKey] = useState(availableModels[0]?.key ?? "");
@@ -129,6 +156,8 @@ function useAiConversation(availableModels: AiModelOption[]) {
           content: result.answer,
           quotationDraft: result.quotationDraft,
           quotationStatus: result.quotationDraft ? "ready" : undefined,
+          orderDraft: result.orderDraft,
+          orderStatus: result.orderDraft ? "ready" : undefined,
         },
       ]);
     } catch (error) {
@@ -168,9 +197,35 @@ function useAiConversation(availableModels: AiModelOption[]) {
     });
   };
 
+  const confirmOrder = (messageId: string, orderDraft: AiOrderDraft) => {
+    Modal.confirm({
+      title: "¿Crear este pedido?",
+      content: `Se registrará como borrador para ${orderDraft.customer.name} por ${orderDraft.currency.symbol} ${orderDraft.total}. No se confirmará ni reservará stock.`,
+      okText: "Crear pedido",
+      cancelText: "Seguir revisando",
+      onOk: async () => {
+        setMessages((current) => current.map((message) => message.id === messageId ? { ...message, orderStatus: "creating" } : message));
+        try {
+          const order = await createOrder(orderDraft);
+          setMessages((current) => current.map((message) => message.id === messageId
+            ? { ...message, orderStatus: "created", orderNumber: order.number }
+            : message));
+          await queryClient.invalidateQueries({ queryKey: ["orders"] });
+          toast.success(`Pedido ${order.number} creado como borrador.`);
+        } catch (error) {
+          setMessages((current) => current.map((message) => message.id === messageId ? { ...message, orderStatus: "ready" } : message));
+          const errorMessage = error instanceof Error ? error.message : "No se pudo crear el pedido.";
+          toast.error(errorMessage);
+          throw error;
+        }
+      },
+    });
+  };
+
   return {
     changeModel,
     confirmQuotation,
+    confirmOrder,
     configured,
     draft,
     loading,
@@ -266,6 +321,12 @@ function ConversationMessages({
           quotationNumber={message.quotationNumber}
           onConfirm={() => conversation.confirmQuotation(message.id, message.quotationDraft!)}
         /> : null}
+        {message.orderDraft ? <OrderDraftCard
+          draft={message.orderDraft}
+          status={message.orderStatus ?? "ready"}
+          orderNumber={message.orderNumber}
+          onConfirm={() => conversation.confirmOrder(message.id, message.orderDraft!)}
+        /> : null}
       </div>
     </div>)}
     {conversation.loading ? <div className="ai-chat-message ai-chat-message-assistant">
@@ -314,8 +375,50 @@ function QuotationDraftCard({
   </div>;
 }
 
+function OrderDraftCard({
+  draft,
+  status,
+  orderNumber,
+  onConfirm,
+}: {
+  draft: AiOrderDraft;
+  status: "ready" | "creating" | "created";
+  orderNumber?: string;
+  onConfirm: () => void;
+}) {
+  return <div className="ai-chat-quotation-draft ai-chat-order-draft">
+    <div className="ai-chat-quotation-heading">
+      <strong>Vista previa de pedido</strong>
+      <Tag color={status === "created" ? "green" : "geekblue"}>{status === "created" ? orderNumber ?? "Creado" : "Borrador sin crear"}</Tag>
+    </div>
+    <dl>
+      <div><dt>Cliente</dt><dd>{draft.customer.code} · {draft.customer.name}</dd></div>
+      <div><dt>Matriz</dt><dd>{draft.product.matrixCode} · {draft.product.name}</dd></div>
+      <div><dt>Atención</dt><dd>{draft.fulfillment === "TO_PRODUCE" ? "Para producir" : "Desde stock"}</dd></div>
+      <div><dt>Fecha</dt><dd>{draft.requestedAt}{draft.promisedAt ? ` · Entrega ${draft.promisedAt}` : ""}</dd></div>
+    </dl>
+    <div className="ai-chat-quotation-lines">
+      {draft.lines.map((line) => <div key={line.productVariantId}>
+        <span>{line.sku} · Talla {line.size}</span>
+        <strong>{line.quantity} × {draft.currency.symbol} {line.unitPrice}</strong>
+      </div>)}
+    </div>
+    <div className="ai-chat-quotation-total">
+      <span>Total neto</span>
+      <strong>{draft.currency.symbol} {draft.total}</strong>
+    </div>
+    {status === "created"
+      ? <Typography.Text type="success">El pedido fue registrado como borrador; aún no reserva stock ni inicia producción.</Typography.Text>
+      : <Button type="primary" size="small" icon={<CheckOutlined />} loading={status === "creating"} onClick={onConfirm}>Confirmar y crear pedido</Button>}
+  </div>;
+}
+
 function ChatComposer({ conversation, compact = false }: { conversation: Conversation; compact?: boolean }) {
-  return <div className={`ai-chat-composer${compact ? " ai-chat-composer-compact" : ""}`}>
+  const [templatesOpen, setTemplatesOpen] = useState(false);
+  return <><div className={`ai-chat-composer${compact ? " ai-chat-composer-compact" : ""}`}>
+    <Tooltip title="Usar o administrar plantillas">
+      <Button icon={<FileTextOutlined />} aria-label="Plantillas del chat" onClick={() => setTemplatesOpen(true)}>{compact ? null : "Plantillas"}</Button>
+    </Tooltip>
     <Input.TextArea
       aria-label="Mensaje para el asistente"
       value={conversation.draft}
@@ -326,7 +429,7 @@ function ChatComposer({ conversation, compact = false }: { conversation: Convers
           void conversation.send();
         }
       }}
-      placeholder="Pregunta por ventas, facturas, boletas, notas o guías…"
+      placeholder="Consulta datos o prepara una cotización o pedido…"
       autoSize={{ minRows: compact ? 1 : 2, maxRows: compact ? 4 : 6 }}
       maxLength={4_000}
       disabled={!conversation.configured || conversation.loading}
@@ -341,7 +444,7 @@ function ChatComposer({ conversation, compact = false }: { conversation: Convers
     >
       {compact ? null : "Enviar"}
     </Button>
-  </div>;
+  </div><AiPromptTemplateManager open={templatesOpen} onClose={() => setTemplatesOpen(false)} onUse={conversation.setDraft} /></>;
 }
 
 export function AiAssistantWorkspace({ availableModels }: { availableModels: AiModelOption[] }) {
@@ -355,7 +458,7 @@ export function AiAssistantWorkspace({ availableModels }: { availableModels: AiM
 
   return <div className="ai-assistant-page">
     <div className="page-heading">
-      <ModuleHeadingIntro title="Asistente IA" eyebrow="Comercial" description="Consulta información y prepara cotizaciones para confirmarlas desde el chat." />
+      <ModuleHeadingIntro title="Asistente IA" eyebrow="Comercial" description="Consulta información y prepara cotizaciones o pedidos para confirmarlos desde el chat." />
       <Space wrap className="module-actions">
         <ModelSelect availableModels={availableModels} conversation={conversation} />
         <Button icon={<DeleteOutlined />} disabled={!conversation.messages.length || conversation.loading} onClick={resetConversation}>
@@ -418,7 +521,7 @@ export function AiAssistantWidget({ availableModels, isSuperadmin = false, canAs
     <div className="ai-chat-widget-header">
       <div className="ai-chat-widget-title">
         <span className="ai-chat-widget-logo"><RobotOutlined /></span>
-        <span><strong>Asistente IA</strong><small>Consultas y cotizaciones</small></span>
+        <span><strong>Asistente IA</strong><small>Consultas, cotizaciones y pedidos</small></span>
       </div>
       <Space size={2}>
         {isSuperadmin ? <Tooltip title="Administrar modelos">
@@ -453,7 +556,7 @@ export function AiAssistantWidget({ availableModels, isSuperadmin = false, canAs
 
     <ConversationMessages conversation={conversation} suggestions={suggestions} compact />
     <ChatComposer conversation={conversation} compact />
-    <div className="ai-chat-widget-footnote">{canAskOpenQuestions ? "Consulta datos autorizados y crea cotizaciones solo después de tu confirmación." : "Este asistente responde únicamente consultas sobre LK INNOVACION."}</div>
+    <div className="ai-chat-widget-footnote">{canAskOpenQuestions ? "Consulta datos y crea cotizaciones o pedidos solo después de tu confirmación." : "Este asistente responde únicamente consultas sobre LK INNOVACION."}</div>
   </aside>
   <AiModelManager open={managerOpen} onClose={() => setManagerOpen(false)} onModelsChange={setModelOptions} />
   </>;

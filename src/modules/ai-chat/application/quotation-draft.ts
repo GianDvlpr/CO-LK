@@ -49,7 +49,7 @@ export const prepareQuotationSchema = z.object({
 
 export type PrepareQuotationInput = z.infer<typeof prepareQuotationSchema>;
 
-type PreparationResult = {
+export type QuotationPreparationResult = {
   kind: "quotation_preview";
   ready: boolean;
   issues: string[];
@@ -81,7 +81,7 @@ function addDays(date: string, days: number) {
   return value.toISOString().slice(0, 10);
 }
 
-function invalid(issues: string[], candidates?: Record<string, unknown>): PreparationResult {
+function invalid(issues: string[], candidates?: Record<string, unknown>): QuotationPreparationResult {
   return {
     kind: "quotation_preview",
     ready: false,
@@ -91,7 +91,7 @@ function invalid(issues: string[], candidates?: Record<string, unknown>): Prepar
   };
 }
 
-export async function prepareQuotationDraft(database: PrismaClient, companyId: string, rawInput: unknown): Promise<PreparationResult> {
+export async function prepareQuotationDraft(database: PrismaClient, companyId: string, rawInput: unknown): Promise<QuotationPreparationResult> {
   const input = prepareQuotationSchema.parse(rawInput);
   const [company, customers, currencies, products] = await Promise.all([
     database.company.findUnique({ where: { id: companyId }, select: { igvRate: true } }),
@@ -238,6 +238,6 @@ export async function prepareQuotationDraft(database: PrismaClient, companyId: s
   };
 }
 
-export function isReadyQuotationPreparation(value: unknown): value is PreparationResult & { ready: true; draft: AiQuotationDraft } {
-  return Boolean(value && typeof value === "object" && (value as PreparationResult).kind === "quotation_preview" && (value as PreparationResult).ready && (value as PreparationResult).draft);
+export function isReadyQuotationPreparation(value: unknown): value is QuotationPreparationResult & { ready: true; draft: AiQuotationDraft } {
+  return Boolean(value && typeof value === "object" && (value as QuotationPreparationResult).kind === "quotation_preview" && (value as QuotationPreparationResult).ready && (value as QuotationPreparationResult).draft);
 }

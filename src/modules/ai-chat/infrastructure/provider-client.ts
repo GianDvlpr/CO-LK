@@ -84,18 +84,19 @@ function openAiText(response: JsonObject) {
   }).join("\n").trim();
 }
 
-function quotationToolAnswer(name: string, result: unknown) {
-  if (name !== "prepare_quotation") return null;
+function preparationToolAnswer(name: string, result: unknown) {
+  if (name !== "prepare_quotation" && name !== "prepare_order") return null;
+  const isOrder = name === "prepare_order";
   const preparation = asObject(result);
-  if (preparation?.kind !== "quotation_preview" || typeof preparation.ready !== "boolean") return null;
+  if (preparation?.kind !== (isOrder ? "order_preview" : "quotation_preview") || typeof preparation.ready !== "boolean") return null;
   if (!preparation.ready) {
     const issues = Array.isArray(preparation.issues)
       ? preparation.issues.filter((issue): issue is string => typeof issue === "string" && Boolean(issue.trim()))
       : [];
     return [
-      "No pude preparar la vista previa de la cotización.",
+      `No pude preparar la vista previa ${isOrder ? "del pedido" : "de la cotización"}.`,
       ...issues.map((issue) => `- ${issue}`),
-      "No se creó ninguna cotización.",
+      `No se creó ${isOrder ? "ningún pedido" : "ninguna cotización"}.`,
     ].join("\n");
   }
 
@@ -108,13 +109,15 @@ function quotationToolAnswer(name: string, result: unknown) {
   const customerName = typeof customer?.name === "string" ? customer.name : "el cliente indicado";
   const matrixCode = typeof product?.matrixCode === "string" ? product.matrixCode : "la matriz indicada";
   const symbol = typeof currency?.symbol === "string" ? currency.symbol : "";
-  const total = typeof totals?.total === "string" ? totals.total : "";
-  return `Preparé la vista previa para ${customerName} con la matriz ${matrixCode}: ${lineCount} ${lineCount === 1 ? "talla" : "tallas"}${total ? `, total ${symbol} ${total}` : ""}. Todavía no se creó nada; revisa los datos y usa “Confirmar y crear cotización”.`;
+  const total = isOrder
+    ? typeof draft?.total === "string" ? draft.total : ""
+    : typeof totals?.total === "string" ? totals.total : "";
+  return `Preparé la vista previa ${isOrder ? "del pedido" : "de la cotización"} para ${customerName} con la matriz ${matrixCode}: ${lineCount} ${lineCount === 1 ? "talla" : "tallas"}${total ? `, total ${symbol} ${total}` : ""}. Todavía no se creó nada; revisa los datos y usa “Confirmar y crear ${isOrder ? "pedido" : "cotización"}”.`;
 }
 
 function terminalToolAnswer(executions: Array<{ name: string; result: unknown }>) {
   for (const execution of executions) {
-    const answer = quotationToolAnswer(execution.name, execution.result);
+    const answer = preparationToolAnswer(execution.name, execution.result);
     if (answer) return answer;
   }
   return null;

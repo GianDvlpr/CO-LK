@@ -288,6 +288,7 @@ model Company {
   productionOrders         ProductionOrder[]
   productionOperators      ProductionOperator[]
   aiModelConfigurations    AiModelConfiguration[]
+  aiPromptTemplates        AiPromptTemplate[]
   customers                Customer[]
   quotations               Quotation[]
   salesOrders              SalesOrder[]
@@ -343,6 +344,7 @@ model User {
   productCostStructures  ProductCostStructure[]
   electronicDocumentsCreated ElectronicDocument[]
   orderImageImports        OrderImageImport[]
+  aiPromptTemplates        AiPromptTemplate[]
 
   @@unique([companyId, email])
   @@index([companyId, status])
@@ -1216,6 +1218,22 @@ model AiModelConfiguration {
   @@unique([companyId, provider, model])
   @@index([companyId, active, provider])
   @@map("ai_model_configurations")
+}
+
+model AiPromptTemplate {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  name      String   @db.VarChar(120)
+  content   String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, name])
+  @@index([companyId, userId, updatedAt])
+  @@map("ai_prompt_templates")
 }
 
 model Machine {

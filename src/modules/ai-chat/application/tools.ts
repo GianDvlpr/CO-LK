@@ -4,6 +4,7 @@ import { z } from "zod";
 import { paymentSummary, saleTotals } from "@/modules/sales/domain/sale-calculations";
 import { searchFunctionalKnowledge } from "@/modules/ai-chat/application/knowledge-search";
 import { prepareQuotationDraft } from "@/modules/ai-chat/application/quotation-draft";
+import { prepareOrderDraft } from "@/modules/ai-chat/application/order-draft";
 import { searchArchivedElectronicDocuments } from "@/modules/electronic-billing/application/electronic-document-service";
 import type { AiToolDefinition } from "@/modules/ai-chat/domain/types";
 
@@ -76,6 +77,41 @@ export const aiToolDefinitions: AiToolDefinition[] = [
               primaryColor: { type: "string", description: "Color principal para desambiguar variantes." },
               secondaryColor: { type: "string", description: "Color secundario para desambiguar variantes bicolor." },
               unitPrice: { type: "number", exclusiveMinimum: 0, description: "Precio unitario neto opcional. Inclúyelo únicamente si el usuario indicó un importe numérico explícito; una tarifa como semimayorista se expresa con priceTier y este campo se omite." },
+            },
+            required: ["size", "quantity"],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ["customerName", "matrixCode", "lines"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "prepare_order",
+    description: "Prepara una vista previa de pedido en borrador a partir de un cliente registrado, una matriz y cantidades por talla. Valida cliente, variantes y precios. No confirma el pedido, no reserva stock y no crea producción; la interfaz exige confirmación explícita para registrar el borrador.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        customerName: { type: "string", description: "Nombre o razón social del cliente registrado." },
+        matrixCode: { type: "string", description: "Código de matriz completo o referencia abreviada; por ejemplo, 924 puede resolver A0924RB si la coincidencia es única." },
+        priceTier: { type: "string", enum: ["WHOLESALE", "SEMI_WHOLESALE", "RETAIL"], description: "Tarifa solicitada. Omítela para usar el tipo configurado en el cliente." },
+        requestedAt: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$", description: "Fecha del pedido YYYY-MM-DD. Omítela para usar la fecha actual de Lima." },
+        promisedAt: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$", description: "Fecha prometida opcional YYYY-MM-DD." },
+        fulfillment: { type: "string", enum: ["TO_PRODUCE", "FROM_STOCK"], description: "Modo de atención. Usa TO_PRODUCE por defecto; FROM_STOCK solo cuando el usuario lo pida expresamente." },
+        lines: {
+          type: "array",
+          minItems: 1,
+          maxItems: 100,
+          items: {
+            type: "object",
+            properties: {
+              size: { type: "string", description: "Talla con grupo cuando se conozca. Puede ser solo el número si la matriz permite resolver una única variante. Expande los rangos en una línea por talla." },
+              quantity: { type: "number", exclusiveMinimum: 0, description: "Cantidad solicitada para la talla." },
+              sku: { type: "string", description: "SKU exacto opcional para desambiguar." },
+              primaryColor: { type: "string", description: "Color principal opcional para desambiguar." },
+              secondaryColor: { type: "string", description: "Color secundario opcional para desambiguar." },
+              unitPrice: { type: "number", exclusiveMinimum: 0, description: "Precio neto opcional, únicamente si el usuario indicó un importe explícito. Para una tarifa comercial usa priceTier y omite este campo." },
             },
             required: ["size", "quantity"],
             additionalProperties: false,
@@ -190,6 +226,7 @@ function saleFinancials(sale: {
 
 export async function executeAiTool(database: PrismaClient, companyId: string, name: string, input: unknown) {
   if (name === "prepare_quotation") return prepareQuotationDraft(database, companyId, input);
+  if (name === "prepare_order") return prepareOrderDraft(database, companyId, input);
 
   if (name === "search_knowledge") {
     const parsed = searchKnowledgeSchema.parse(input);

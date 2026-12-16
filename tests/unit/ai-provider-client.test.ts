@@ -26,6 +26,19 @@ const readyQuotation = {
   },
 };
 
+const readyOrder = {
+  kind: "order_preview",
+  ready: true,
+  issues: [],
+  draft: {
+    customer: { name: "CALZADOS JAGUAR SAC" },
+    product: { matrixCode: "A0924RB" },
+    currency: { symbol: "S/" },
+    total: "780.37",
+    lines: [{}, {}, {}, {}],
+  },
+};
+
 describe("clientes de proveedores de IA", () => {
   it("ejecuta herramientas con OpenAI y retorna el texto final", async () => {
     const fetcher = vi.fn<typeof fetch>()
@@ -98,6 +111,26 @@ describe("clientes de proveedores de IA", () => {
 
     expect(result.answer).toBe("Respuesta posterior a la herramienta.");
     expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("finaliza un pedido listo sin repetir la herramienta", async () => {
+    const orderTool = { ...quotationTool, name: "prepare_order", description: "Prepara un pedido" };
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({
+      output: [{ type: "function_call", call_id: "order-1", name: orderTool.name, arguments: "{}" }],
+    }), { status: 200, headers: { "content-type": "application/json" } }));
+
+    const result = await chatWithOpenAi(
+      { provider: "openai", apiKey: "test", model: "test-model", timeoutMs: 5_000, maxToolRounds: 1 },
+      "Responde en español.",
+      [{ role: "user", content: "Prepara un pedido para Jaguar" }],
+      [orderTool],
+      vi.fn(async () => readyOrder),
+      fetcher,
+    );
+
+    expect(result.answer).toContain("vista previa del pedido");
+    expect(result.answer).toContain("Confirmar y crear pedido");
+    expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
   it("ejecuta herramientas con Claude y retorna el texto final", async () => {

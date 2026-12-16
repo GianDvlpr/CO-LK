@@ -21,6 +21,7 @@ export async function POST(request: Request) {
       userId: user.id,
       isSuperadmin: user.roles.includes("SUPERADMIN"),
       canCreateQuotation: user.permissions.includes("quotations.create"),
+      canCreateOrder: user.permissions.includes("orders.create"),
       canAskOpenQuestions: user.roles.includes("SUPERADMIN") || user.roles.includes("ADMIN"),
     }, parsed.data);
 
