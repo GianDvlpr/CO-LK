@@ -1,8 +1,28 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument, PDFName, PDFRawStream, decodePDFRawStream } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { buildQuotationPdf, type QuotationPdfData } from "@/modules/quotations/application/quotation-pdf";
+
+async function pdfText(pdf: Uint8Array) {
+  const document = await PDFDocument.load(pdf);
+  const chunks: string[] = [];
+  for (const [, object] of document.context.enumerateIndirectObjects()) {
+    if (!(object instanceof PDFRawStream)) continue;
+    if (object.dict.get(PDFName.of("Subtype")) === PDFName.of("Image")) continue;
+    try {
+      chunks.push(Buffer.from(decodePDFRawStream(object).decode()).toString("latin1"));
+    } catch {
+      continue;
+    }
+  }
+  return chunks.join("\n");
+}
+
+function containsText(streamText: string, value: string) {
+  const hex = Buffer.from(value, "latin1").toString("hex").toLowerCase();
+  return streamText.toLowerCase().includes(hex);
+}
 
 function makeLine(index: number): QuotationPdfData["lines"][number] {
   return {
@@ -85,5 +105,37 @@ describe("Cotización PDF", () => {
       expect(Math.round(width)).toBe(595);
       expect(Math.round(height)).toBe(842);
     }
+  });
+
+  it("omite el tipo de cambio cuando la moneda es soles", async () => {
+    const text = await pdfText(await buildQuotationPdf(record));
+    expect(containsText(text, "Tipo de cambio")).toBe(false);
+  });
+
+  it("muestra el tipo de cambio cuando la moneda no es soles", async () => {
+    const pdf = await buildQuotationPdf({
+      ...makeRecord([makeLine(0)]),
+      currency: { code: "USD", symbol: "$", isBase: false },
+    });
+    const text = await pdfText(pdf);
+    expect(containsText(text, "Tipo de cambio")).toBe(true);
+  });
+
+  it("titula la columna Producto sin mencionar variante", async () => {
+    const text = await pdfText(await buildQuotationPdf(record));
+    expect(containsText(text, "Producto / variante")).toBe(false);
+    expect(containsText(text, "Producto")).toBe(true);
+  });
+
+  it("no muestra el código del cliente", async () => {
+    const text = await pdfText(await buildQuotationPdf(record));
+    expect(containsText(text, "Código")).toBe(false);
+    expect(containsText(text, "CLI-000101")).toBe(false);
+  });
+
+  it("muestra el SKU completo sin partir un SKU de longitud media", async () => {
+    const lines = [{ ...makeLine(0), productVariant: { ...makeLine(0).productVariant, sku: "A0924RB-NEG-D39" } }];
+    const text = await pdfText(await buildQuotationPdf(makeRecord(lines)));
+    expect(containsText(text, "A0924RB-NEG-D39")).toBe(true);
   });
 });

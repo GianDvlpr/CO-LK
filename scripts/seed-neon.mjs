@@ -19,7 +19,8 @@ const permissionCodes = [
 ];
 
 try {
-  const company = (await prisma.company.findFirst({ where: { name: "LK INNOVACION" } })) ?? await prisma.company.create({ data: { name: "LK INNOVACION" } });
+  const companyName = "Lk Innovacion de Suelas para Calzado E.I.R.L.";
+  const company = (await prisma.company.findFirst({ where: { name: { in: ["LK INNOVACION", companyName] } } })) ?? await prisma.company.create({ data: { name: companyName } });
   await Promise.all([
     prisma.unitOfMeasure.upsert({ where: { companyId_code: { companyId: company.id, code: "KG" } }, update: {}, create: { companyId: company.id, code: "KG", name: "Kilogramo", symbol: "kg", decimalPlaces: 3 } }),
     prisma.unitOfMeasure.upsert({ where: { companyId_code: { companyId: company.id, code: "UND" } }, update: {}, create: { companyId: company.id, code: "UND", name: "Unidad", symbol: "und", decimalPlaces: 0 } }),

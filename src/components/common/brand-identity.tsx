@@ -14,7 +14,7 @@ export function BrandIdentity({ subtitle = "Operaciones", priority = false }: { 
       />
     </span>
     <span className="brand-copy">
-      <strong>LK INNOVACION</strong>
+      <strong>LK INNOVACION DE SUELAS</strong>
       <span>{subtitle}</span>
     </span>
   </div>;

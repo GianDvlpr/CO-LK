@@ -208,7 +208,7 @@ export async function buildQuotationPdf(record: QuotationPdfData, options: Quota
     return false;
   };
 
-  const columns = { sku: 78, product: width - 78 - 52 - 76 - 92, quantity: 52, unitPrice: 76, amount: 92 };
+  const columns = { sku: 104, product: width - 104 - 52 - 76 - 92, quantity: 52, unitPrice: 76, amount: 92 };
 
   const drawTableHeader = () => {
     page.drawRectangle({ x: margin, y: top - 24, width, height: 24, color: petrol });
@@ -216,7 +216,7 @@ export async function buildQuotationPdf(record: QuotationPdfData, options: Quota
     const headerSize = 7.5;
     drawText(page, bold, "SKU", { x: margin + 8, y: baseline, size: headerSize, color: white });
     const productX = margin + columns.sku;
-    drawText(page, bold, "Producto / variante", { x: productX + 8, y: baseline, size: headerSize, color: white, maxWidth: columns.product - 16 });
+    drawText(page, bold, "Producto", { x: productX + 8, y: baseline, size: headerSize, color: white, maxWidth: columns.product - 16 });
     const quantityX = productX + columns.product;
     drawText(page, bold, "Cantidad", { x: quantityX + columns.quantity - 8, y: baseline, size: headerSize, color: white, align: "right" });
     const unitX = quantityX + columns.quantity;
@@ -265,7 +265,7 @@ export async function buildQuotationPdf(record: QuotationPdfData, options: Quota
   const nameLines = wrapText(bold, record.customer.name, 11.5, leftWidth, 2);
   nameLines.forEach((text, index) => drawText(page, bold, text, { x: margin, y: metaTop - 23 - index * 13.5, size: 11.5, color: petrol }));
   let leftY = metaTop - 23 - (nameLines.length - 1) * 13.5 - 14;
-  const customerLine = [`Documento ${record.customer.taxId ?? "—"}`, `Código ${record.customer.code}`].join("  ·  ");
+  const customerLine = `Documento ${record.customer.taxId ?? "—"}`;
   drawText(page, font, customerLine, { x: margin, y: leftY, size: 8.5, color: ink, maxWidth: leftWidth });
   leftY -= 13;
   const addressLines = wrapText(font, record.customer.fiscalAddress ?? "—", 8.5, leftWidth, 2);
@@ -278,8 +278,8 @@ export async function buildQuotationPdf(record: QuotationPdfData, options: Quota
     ["Válida hasta", date.format(record.validUntil)],
     ["Fecha de entrega", record.promisedAt ? date.format(record.promisedAt) : "Por coordinar"],
     ["Moneda", `${record.currency.code} (${record.currency.symbol})`],
-    ["Tipo de cambio", formatRate(String(record.exchangeRate))],
   ];
+  if (!record.currency.isBase) metaRows.push(["Tipo de cambio", formatRate(String(record.exchangeRate))]);
   metaRows.forEach(([label, value], index) => {
     const y = metaTop - 22 - index * 13;
     drawText(page, font, label, { x: rightX, y, size: 7.5, color: muted, maxWidth: 72 });
