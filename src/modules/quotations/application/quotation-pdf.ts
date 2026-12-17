@@ -1,16 +1,27 @@
 import Decimal from "decimal.js";
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import { formatMoney, formatPercentage, formatQuantity, formatRate, formatUnitPrice } from "@/lib/format/number";
 import { sanitizeWinAnsi } from "@/lib/pdf/winansi";
 import { quotationTotals } from "@/modules/quotations/domain/quotation-calculations";
 
 const A4: [number, number] = [595.28, 841.89];
-const navy = rgb(23 / 255, 56 / 255, 77 / 255);
-const light = rgb(232 / 255, 240 / 255, 244 / 255);
-const grid = rgb(130 / 255, 146 / 255, 155 / 255);
+const margin = 40;
+const contentBottom = 52;
+
+type PdfColor = ReturnType<typeof rgb>;
+type Align = "left" | "right" | "center";
+
+const petrol = rgb(18 / 255, 52 / 255, 59 / 255);
+const ink = rgb(31 / 255, 43 / 255, 46 / 255);
+const muted = rgb(107 / 255, 122 / 255, 122 / 255);
+const hairline = rgb(201 / 255, 212 / 255, 210 / 255);
+const paper = rgb(253 / 255, 252 / 255, 249 / 255);
+const logoTile = rgb(247 / 255, 247 / 255, 247 / 255);
+const ochre = rgb(217 / 255, 142 / 255, 43 / 255);
+const ochreSoft = rgb(250 / 255, 240 / 255, 224 / 255);
 const white = rgb(1, 1, 1);
 
-type QuotationPdfData = {
+export type QuotationPdfData = {
   number: string;
   status: string;
   issueDate: Date;
@@ -28,7 +39,18 @@ type QuotationPdfData = {
   lines: { quantity: unknown; unitPrice: unknown; productVariant: { sku: string; product: { name: string }; size: { name: string }; color: { name: string }; secondaryColor: { name: string } | null } }[];
 };
 
+export type QuotationPdfOptions = { logo?: Uint8Array };
+
 const date = new Intl.DateTimeFormat("es-PE", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" });
+
+const statusLabels: Record<string, string> = {
+  DRAFT: "Borrador",
+  SENT: "Enviada",
+  APPROVED: "Aprobada",
+  CONVERTED: "Convertida",
+  REJECTED: "Rechazada",
+  EXPIRED: "Vencida",
+};
 
 function fit(font: PDFFont, text: string, size: number, width: number) {
   const safe = sanitizeWinAnsi(text);
@@ -38,105 +60,302 @@ function fit(font: PDFFont, text: string, size: number, width: number) {
   return `${value}…`;
 }
 
-function cell(page: PDFPage, font: PDFFont, bold: PDFFont, input: { x: number; top: number; width: number; height: number; text: string; header?: boolean; label?: boolean; align?: "left" | "right" | "center"; size?: number }) {
-  page.drawRectangle({ x: input.x, y: input.top - input.height, width: input.width, height: input.height, color: input.header ? navy : input.label ? light : white, borderColor: grid, borderWidth: 0.55 });
-  const selected = input.header || input.label ? bold : font;
-  const size = input.size ?? 8;
-  const text = fit(selected, input.text, size, input.width - 8);
-  const textWidth = selected.widthOfTextAtSize(text, size);
-  const x = input.align === "right" ? input.x + input.width - textWidth - 4 : input.align === "center" ? input.x + (input.width - textWidth) / 2 : input.x + 4;
-  page.drawText(text, { x, y: input.top - input.height + (input.height - size) / 2 + 1, size, font: selected, color: input.header ? white : navy });
+function wrapText(font: PDFFont, text: string, size: number, width: number, maxLines: number) {
+  const safe = sanitizeWinAnsi(text).replace(/\s+/g, " ").trim();
+  if (!safe) return [""];
+  const lines: string[] = [];
+  let current = "";
+  const flush = () => {
+    if (current) {
+      lines.push(current);
+      current = "";
+    }
+  };
+  for (const word of safe.split(" ")) {
+    if (font.widthOfTextAtSize(current ? `${current} ${word}` : word, size) <= width) {
+      current = current ? `${current} ${word}` : word;
+      continue;
+    }
+    flush();
+    if (font.widthOfTextAtSize(word, size) <= width) {
+      current = word;
+      continue;
+    }
+    let chunk = "";
+    for (const char of word) {
+      if (chunk && font.widthOfTextAtSize(`${chunk}${char}`, size) > width) {
+        lines.push(chunk);
+        chunk = char;
+      } else {
+        chunk += char;
+      }
+    }
+    current = chunk;
+  }
+  flush();
+  if (lines.length <= maxLines) return lines;
+  const visible = lines.slice(0, maxLines);
+  let last = visible[maxLines - 1] ?? "";
+  while (last.length > 1 && font.widthOfTextAtSize(`${last}…`, size) > width) last = last.slice(0, -1);
+  visible[maxLines - 1] = `${last}…`;
+  return visible;
 }
 
-export async function buildQuotationPdf(record: QuotationPdfData) {
+function drawText(page: PDFPage, font: PDFFont, value: string, options: { x: number; y: number; size: number; color: PdfColor; align?: Align; maxWidth?: number }) {
+  const text = options.maxWidth !== undefined ? fit(font, value, options.size, options.maxWidth) : sanitizeWinAnsi(value);
+  const textWidth = font.widthOfTextAtSize(text, options.size);
+  const x = options.align === "right" ? options.x - textWidth : options.align === "center" ? options.x - textWidth / 2 : options.x;
+  page.drawText(text, { x, y: options.y, size: options.size, font, color: options.color });
+}
+
+function drawRule(page: PDFPage, y: number, x1 = margin, x2 = A4[0] - margin, color = hairline, thickness = 0.6) {
+  page.drawLine({ start: { x: x1, y }, end: { x: x2, y }, thickness, color });
+}
+
+export async function buildQuotationPdf(record: QuotationPdfData, options: QuotationPdfOptions = {}) {
   const document = await PDFDocument.create();
   const font = await document.embedFont(StandardFonts.Helvetica);
   const bold = await document.embedFont(StandardFonts.HelveticaBold);
-  const margin = 32;
+  let logo: PDFImage | null = null;
+  if (options.logo && options.logo.byteLength > 0) {
+    try {
+      logo = await document.embedJpg(options.logo);
+    } catch {
+      logo = null;
+    }
+  }
+
   const width = A4[0] - margin * 2;
-  let page = document.addPage(A4);
-  let top = A4[1] - margin;
+  const right = margin + width;
+  const pages: PDFPage[] = [];
+  let page!: PDFPage;
+  let top = 0;
 
-  const pageHeader = (continuation = false) => {
-    cell(page, font, bold, { x: margin, top, width, height: 32, text: `${record.company.name.toUpperCase()}  |  COTIZACIÓN ${record.number}${continuation ? "  |  CONTINUACIÓN" : ""}`, header: true, size: 12 });
-    top -= 32;
+  const createPage = () => {
+    page = document.addPage(A4);
+    page.drawRectangle({ x: 0, y: 0, width: A4[0], height: A4[1], color: paper });
+    page.drawRectangle({ x: 0, y: A4[1] - 3, width: A4[0], height: 3, color: petrol });
+    page.drawRectangle({ x: 0, y: A4[1] - 3, width: 64, height: 3, color: ochre });
+    pages.push(page);
   };
-  const newPage = () => { page = document.addPage(A4); top = A4[1] - margin; pageHeader(true); };
-  pageHeader();
 
-  const infoRows: [string, string, string, string][] = [
-    ["Cliente", record.customer.name, "Documento", record.customer.taxId ?? "—"],
-    ["Código cliente", record.customer.code, "Moneda", `${record.currency.code} (${record.currency.symbol})`],
-    ["Fecha emisión", date.format(record.issueDate), "Válida hasta", date.format(record.validUntil)],
-    ["Fecha de entrega", record.promisedAt ? date.format(record.promisedAt) : "Por coordinar", "Estado", record.status],
-    ["Dirección fiscal", record.customer.fiscalAddress ?? "—", "Tipo de cambio", formatRate(String(record.exchangeRate))],
-  ];
-  const half = width / 2;
-  const labelWidth = 82;
-  for (const [l1, v1, l2, v2] of infoRows) {
-    cell(page, font, bold, { x: margin, top, width: labelWidth, height: 22, text: l1, label: true, size: 7 });
-    cell(page, font, bold, { x: margin + labelWidth, top, width: half - labelWidth, height: 22, text: v1, size: 7.5 });
-    cell(page, font, bold, { x: margin + half, top, width: labelWidth, height: 22, text: l2, label: true, size: 7 });
-    cell(page, font, bold, { x: margin + half + labelWidth, top, width: half - labelWidth, height: 22, text: v2, size: 7.5 });
-    top -= 22;
-  }
-  top -= 12;
+  const drawLogo = (x: number, topY: number, size: number) => {
+    if (logo) {
+      const ratio = logo.width / logo.height;
+      let h = size;
+      let w = h * ratio;
+      if (w > size) {
+        w = size;
+        h = w / ratio;
+      }
+      page.drawRectangle({ x, y: topY - size, width: size, height: size, color: logoTile });
+      page.drawImage(logo, { x: x + (size - w) / 2, y: topY - size + (size - h) / 2, width: w, height: h });
+      return size;
+    }
+    page.drawRectangle({ x, y: topY - size, width: size, height: size, color: petrol });
+    const monogram = "LK";
+    const sizeText = size * 0.38;
+    const textWidth = bold.widthOfTextAtSize(monogram, sizeText);
+    page.drawText(monogram, { x: x + (size - textWidth) / 2, y: topY - size + (size - sizeText) / 2 + 1.5, size: sizeText, font: bold, color: white });
+    return size;
+  };
 
-  const columns = [72, 200, 50, 65, width - 387];
-  const headings = ["SKU", "Producto / variante", "Cantidad", "P. unitario", "Importe"];
+  const drawFirstHeader = () => {
+    const headerTop = A4[1] - 26;
+    const logoWidth = drawLogo(margin, headerTop, 52);
+    const brandX = margin + logoWidth + 12;
+    drawText(page, bold, record.company.name, { x: brandX, y: headerTop - 18, size: 12.5, color: petrol, maxWidth: right - brandX - 165 });
+    if (record.company.taxId) drawText(page, font, `RUC ${record.company.taxId}`, { x: brandX, y: headerTop - 33, size: 8.5, color: muted, maxWidth: right - brandX - 165 });
+
+    drawText(page, bold, "COTIZACIÓN", { x: right, y: headerTop - 17, size: 19, color: petrol, align: "right" });
+    drawText(page, bold, record.number, { x: right, y: headerTop - 31, size: 9.5, color: ink, align: "right" });
+
+    const status = sanitizeWinAnsi(statusLabels[record.status] ?? record.status);
+    const statusSize = 8;
+    const badgeWidth = bold.widthOfTextAtSize(status, statusSize) + 16;
+    const badgeHeight = 16;
+    const badgeX = right - badgeWidth;
+    const badgeY = headerTop - 53;
+    page.drawRectangle({ x: badgeX, y: badgeY, width: badgeWidth, height: badgeHeight, color: ochreSoft, borderColor: ochre, borderWidth: 0.7 });
+    page.drawText(status, { x: badgeX + 8, y: badgeY + (badgeHeight - statusSize) / 2 + 1.5, size: statusSize, font: bold, color: petrol });
+
+    drawRule(page, headerTop - 64, margin, right, hairline, 0.8);
+    top = headerTop - 76;
+  };
+
+  const drawContinuationHeader = () => {
+    const headerTop = A4[1] - 22;
+    let x = margin;
+    if (logo) {
+      drawLogo(x, headerTop, 22);
+      x += 30;
+    } else {
+      drawText(page, bold, "LK", { x, y: headerTop - 14, size: 10, color: petrol });
+      x += 22;
+    }
+    drawText(page, bold, record.company.name, { x, y: headerTop - 13, size: 8.5, color: petrol, maxWidth: width - 190 });
+    drawText(page, bold, `Cotización ${record.number}`, { x: right, y: headerTop - 13, size: 8.5, color: petrol, align: "right" });
+    drawRule(page, headerTop - 24, margin, right, hairline, 0.8);
+    top = headerTop - 34;
+  };
+
+  const ensureSpace = (needed: number) => {
+    if (top - needed < contentBottom) {
+      createPage();
+      drawContinuationHeader();
+      return true;
+    }
+    return false;
+  };
+
+  const columns = { sku: 78, product: width - 78 - 52 - 76 - 92, quantity: 52, unitPrice: 76, amount: 92 };
+
   const drawTableHeader = () => {
-    columns.forEach((columnWidth, index) => cell(page, font, bold, { x: margin + columns.slice(0, index).reduce((sum, value) => sum + value, 0), top, width: columnWidth, height: 22, text: headings[index], label: true, align: index >= 2 ? "right" : "left", size: 7 }));
-    top -= 22;
-  };
-  drawTableHeader();
-  record.lines.forEach((line) => {
-    if (top < 150) { newPage(); drawTableHeader(); }
-    const colors = [line.productVariant.color.name, line.productVariant.secondaryColor?.name].filter(Boolean).join(" / ");
-    const values = [
-      line.productVariant.sku,
-      `${line.productVariant.product.name} · Talla ${line.productVariant.size.name} · ${colors}`,
-      formatQuantity(String(line.quantity)),
-      `${record.currency.symbol} ${formatUnitPrice(String(line.unitPrice))}`,
-      `${record.currency.symbol} ${formatMoney(new Decimal(String(line.quantity)).mul(String(line.unitPrice)))}`,
-    ];
-    columns.forEach((columnWidth, index) => cell(page, font, bold, { x: margin + columns.slice(0, index).reduce((sum, value) => sum + value, 0), top, width: columnWidth, height: 24, text: values[index], align: index >= 2 ? "right" : "left", size: 7 }));
+    page.drawRectangle({ x: margin, y: top - 24, width, height: 24, color: petrol });
+    const baseline = top - 15.5;
+    const headerSize = 7.5;
+    drawText(page, bold, "SKU", { x: margin + 8, y: baseline, size: headerSize, color: white });
+    const productX = margin + columns.sku;
+    drawText(page, bold, "Producto / variante", { x: productX + 8, y: baseline, size: headerSize, color: white, maxWidth: columns.product - 16 });
+    const quantityX = productX + columns.product;
+    drawText(page, bold, "Cantidad", { x: quantityX + columns.quantity - 8, y: baseline, size: headerSize, color: white, align: "right" });
+    const unitX = quantityX + columns.quantity;
+    drawText(page, bold, "P. unitario", { x: unitX + columns.unitPrice - 8, y: baseline, size: headerSize, color: white, align: "right" });
+    drawText(page, bold, "Importe", { x: right - 8, y: baseline, size: headerSize, color: white, align: "right" });
     top -= 24;
+  };
+
+  const drawLine = (line: QuotationPdfData["lines"][number]) => {
+    const variant = line.productVariant;
+    const colors = [variant.color.name, variant.secondaryColor?.name].filter(Boolean).join(" / ");
+    const variantText = [`Talla ${variant.size.name}`, colors].filter(Boolean).join(" · ");
+    const productX = margin + columns.sku;
+    const quantityX = productX + columns.product;
+    const unitX = quantityX + columns.quantity;
+
+    const skuLines = wrapText(font, variant.sku, 8, columns.sku - 16, 2);
+    const nameLines = wrapText(bold, variant.product.name, 8.5, columns.product - 16, 2);
+    const variantLines = wrapText(font, variantText, 7.5, columns.product - 16, 2);
+    const bodyHeight = nameLines.length * 10.5 + variantLines.length * 9.5 + 14;
+    const rowHeight = Math.max(34, bodyHeight, skuLines.length * 9.5 + 14);
+
+    if (ensureSpace(rowHeight)) drawTableHeader();
+
+    const y = top - 15;
+    skuLines.forEach((text, index) => drawText(page, font, text, { x: margin + 8, y: y - index * 9.5, size: 8, color: ink }));
+    nameLines.forEach((text, index) => drawText(page, bold, text, { x: productX + 8, y: y - index * 10.5, size: 8.5, color: petrol }));
+    const variantY = y - nameLines.length * 10.5;
+    variantLines.forEach((text, index) => drawText(page, font, text, { x: productX + 8, y: variantY - index * 9.5, size: 7.5, color: muted }));
+
+    drawText(page, font, formatQuantity(String(line.quantity)), { x: quantityX + columns.quantity - 8, y, size: 8.5, color: ink, align: "right" });
+    drawText(page, font, `${record.currency.symbol} ${formatUnitPrice(String(line.unitPrice))}`, { x: unitX + columns.unitPrice - 8, y, size: 8.5, color: ink, align: "right" });
+    const amount = new Decimal(String(line.quantity)).mul(String(line.unitPrice));
+    drawText(page, bold, `${record.currency.symbol} ${formatMoney(amount)}`, { x: right - 8, y, size: 8.5, color: petrol, align: "right" });
+
+    drawRule(page, top - rowHeight, margin, right, hairline, 0.5);
+    top -= rowHeight;
+  };
+
+  createPage();
+  drawFirstHeader();
+
+  const metaTop = top;
+  const leftWidth = width * 0.54;
+  drawText(page, bold, "Cliente", { x: margin, y: metaTop - 8, size: 7.5, color: muted });
+  const nameLines = wrapText(bold, record.customer.name, 11.5, leftWidth, 2);
+  nameLines.forEach((text, index) => drawText(page, bold, text, { x: margin, y: metaTop - 23 - index * 13.5, size: 11.5, color: petrol }));
+  let leftY = metaTop - 23 - (nameLines.length - 1) * 13.5 - 14;
+  const customerLine = [`Documento ${record.customer.taxId ?? "—"}`, `Código ${record.customer.code}`].join("  ·  ");
+  drawText(page, font, customerLine, { x: margin, y: leftY, size: 8.5, color: ink, maxWidth: leftWidth });
+  leftY -= 13;
+  const addressLines = wrapText(font, record.customer.fiscalAddress ?? "—", 8.5, leftWidth, 2);
+  addressLines.forEach((text, index) => drawText(page, font, text, { x: margin, y: leftY - index * 11, size: 8.5, color: muted }));
+
+  const rightX = margin + width * 0.63;
+  drawText(page, bold, "Datos de la cotización", { x: rightX, y: metaTop - 8, size: 7.5, color: muted });
+  const metaRows: [string, string][] = [
+    ["Fecha emisión", date.format(record.issueDate)],
+    ["Válida hasta", date.format(record.validUntil)],
+    ["Fecha de entrega", record.promisedAt ? date.format(record.promisedAt) : "Por coordinar"],
+    ["Moneda", `${record.currency.code} (${record.currency.symbol})`],
+    ["Tipo de cambio", formatRate(String(record.exchangeRate))],
+  ];
+  metaRows.forEach(([label, value], index) => {
+    const y = metaTop - 22 - index * 13;
+    drawText(page, font, label, { x: rightX, y, size: 7.5, color: muted, maxWidth: 72 });
+    drawText(page, font, value, { x: rightX + 76, y, size: 8.5, color: ink, maxWidth: right - rightX - 76 });
   });
 
-  const totals = quotationTotals(record.lines.map((line) => ({ quantity: String(line.quantity), unitPrice: String(line.unitPrice) })), String(record.discountRate), String(record.taxRate), String(record.exchangeRate));
+  top = metaTop - 86;
+  drawTableHeader();
+  record.lines.forEach(drawLine);
+
+  const totals = quotationTotals(
+    record.lines.map((line) => ({ quantity: String(line.quantity), unitPrice: String(line.unitPrice) })),
+    String(record.discountRate),
+    String(record.taxRate),
+    String(record.exchangeRate),
+  );
+
+  const totalsWidth = 238;
+  const totalsX = right - totalsWidth;
+  const totalRows: [string, string][] = [
+    ["Importe bruto", formatMoney(totals.gross)],
+    [`Descuento (${formatPercentage(String(record.discountRate))} %)`, formatMoney(totals.discount.neg())],
+    ["Subtotal", formatMoney(totals.subtotal)],
+    [`IGV (${formatPercentage(String(record.taxRate))} %)`, formatMoney(totals.tax)],
+  ];
+  const totalsHeight = totalRows.length * 19 + 32 + (record.currency.isBase ? 0 : 16);
   top -= 10;
-  const totalLabelWidth = 110;
-  const totalValueWidth = 100;
-  const totalX = margin + width - totalLabelWidth - totalValueWidth;
-  const totalRows = [
-    ["Importe bruto", totals.gross],
-    [`Descuento (${formatPercentage(String(record.discountRate))} %)`, totals.discount.neg()],
-    ["Subtotal", totals.subtotal],
-    [`IGV (${formatPercentage(String(record.taxRate))} %)`, totals.tax],
-    ["TOTAL", totals.total],
-  ] as const;
+  ensureSpace(totalsHeight + 14);
   totalRows.forEach(([label, value], index) => {
-    cell(page, font, bold, { x: totalX, top, width: totalLabelWidth, height: 22, text: label, label: true, align: "right", size: 7.5 });
-    cell(page, font, bold, { x: totalX + totalLabelWidth, top, width: totalValueWidth, height: 22, text: `${record.currency.symbol} ${formatMoney(value)}`, header: index === totalRows.length - 1, align: "right", size: 8 });
-    top -= 22;
+    const y = top - 13;
+    drawText(page, font, label, { x: totalsX, y, size: 8.5, color: muted, maxWidth: totalsWidth - 122 });
+    drawText(page, font, `${record.currency.symbol} ${value}`, { x: right, y, size: 8.5, color: ink, align: "right" });
+    if (index < totalRows.length - 1) drawRule(page, top - 19, totalsX, right, hairline, 0.5);
+    top -= 19;
   });
+
+  const totalTop = top;
+  page.drawRectangle({ x: totalsX, y: totalTop - 32, width: totalsWidth, height: 32, color: ochre });
+  drawText(page, bold, "TOTAL", { x: totalsX + 12, y: totalTop - 20.5, size: 9.5, color: white });
+  drawText(page, bold, `${record.currency.symbol} ${formatMoney(totals.total)}`, { x: right - 12, y: totalTop - 21.5, size: 14, color: white, align: "right" });
+  top = totalTop - 32;
   if (!record.currency.isBase) {
-    cell(page, font, bold, { x: totalX, top, width: totalLabelWidth, height: 22, text: "Equivalente en PEN", label: true, align: "right", size: 7 });
-    cell(page, font, bold, { x: totalX + totalLabelWidth, top, width: totalValueWidth, height: 22, text: `S/ ${formatMoney(totals.totalPen)}`, align: "right", size: 8 });
-    top -= 22;
+    drawText(page, font, "Equivalente en PEN", { x: totalsX, y: top - 11, size: 8, color: muted });
+    drawText(page, font, `S/ ${formatMoney(totals.totalPen)}`, { x: right, y: top - 11, size: 8.5, color: ink, align: "right" });
+    top -= 16;
   }
   top -= 12;
 
-  const detailRows = [
-    ["Condiciones de pago", record.paymentTerms || "Por coordinar"],
-    ["Condiciones de entrega", record.deliveryTerms || "Por coordinar"],
-    ["Observaciones", record.notes || "Sin observaciones"],
+  const half = (width - 24) / 2;
+  const detailBlocks: { label: string; value: string; x: number; width: number }[] = [
+    { label: "Condiciones de pago", value: record.paymentTerms || "Por coordinar", x: margin, width: half },
+    { label: "Condiciones de entrega", value: record.deliveryTerms || "Por coordinar", x: margin + half + 24, width: half },
   ];
-  detailRows.forEach(([label, value]) => {
-    if (top < 70) newPage();
-    cell(page, font, bold, { x: margin, top, width: 112, height: 28, text: label, label: true, size: 7 });
-    cell(page, font, bold, { x: margin + 112, top, width: width - 112, height: 28, text: value, size: 7.5 });
-    top -= 28;
+  const detailLines = detailBlocks.map((block) => wrapText(font, block.value, 8.5, block.width, 4));
+  const detailHeight = 16 + Math.max(...detailLines.map((lines) => lines.length)) * 11 + 10;
+  ensureSpace(detailHeight + 14);
+  drawRule(page, top, margin, right, hairline, 0.8);
+  top -= 14;
+  detailBlocks.forEach((block, blockIndex) => {
+    drawText(page, bold, block.label, { x: block.x, y: top - 8, size: 7.5, color: muted });
+    detailLines[blockIndex]!.forEach((text, index) => drawText(page, font, text, { x: block.x, y: top - 21 - index * 11, size: 8.5, color: ink }));
+  });
+  top -= detailHeight;
+
+  const noteLines = wrapText(font, record.notes || "Sin observaciones", 8.5, width, 5);
+  const noteHeight = 16 + noteLines.length * 11 + 6;
+  ensureSpace(noteHeight);
+  drawText(page, bold, "Observaciones", { x: margin, y: top - 8, size: 7.5, color: muted });
+  noteLines.forEach((text, index) => drawText(page, font, text, { x: margin, y: top - 21 - index * 11, size: 8.5, color: ink }));
+  top -= noteHeight;
+
+  pages.forEach((current, index) => {
+    drawRule(current, 34);
+    const footerLeft = `Cotización ${record.number} · Válida hasta ${date.format(record.validUntil)}`;
+    drawText(current, font, footerLeft, { x: margin, y: 22, size: 7.2, color: muted, maxWidth: width - 90 });
+    drawText(current, font, `Página ${index + 1} de ${pages.length}`, { x: right, y: 22, size: 7.2, color: muted, align: "right" });
   });
 
   document.setTitle(`Cotización ${record.number}`);
