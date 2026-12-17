@@ -37,6 +37,18 @@ export const systemPromptTemplates: AiPromptTemplateItem[] = [
     content: "Prepara la factura para la venta {{venta}}.",
     system: true,
   },
+  {
+    id: "system:sender-guide",
+    name: "Guía remitente desde venta",
+    content: "Prepara una guía remitente para la venta {{venta}}, con traslado el {{fecha_traslado}}, peso total {{peso_kg}} kg y transporte {{modalidad}}. Datos del transportista o del vehículo y conductor: {{transporte}}.",
+    system: true,
+  },
+  {
+    id: "system:carrier-guide",
+    name: "Guía transportista desde venta",
+    content: "Prepara una guía transportista para la venta {{venta}}, relacionada con la guía remitente {{guia_remitente}}, con traslado el {{fecha_traslado}}, peso total {{peso_kg}} kg. Vehículo y conductor: {{vehiculo_conductor}}.",
+    system: true,
+  },
 ];
 
 export const promptTemplateSchema = z.object({

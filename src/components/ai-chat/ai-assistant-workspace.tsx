@@ -18,7 +18,7 @@ import { ModuleHeadingIntro } from "@/components/common/module-heading-intro";
 import { AiModelManager } from "@/components/ai-chat/ai-model-manager";
 import { AiModelRating } from "@/components/ai-chat/ai-model-rating";
 import { AiPromptTemplateManager } from "@/components/ai-chat/ai-prompt-template-manager";
-import type { AiChatMessage, AiChatResult, AiInvoiceDraft, AiModelOption, AiOrderDraft, AiProductionDraft, AiQuotationDraft, AiSaleDraft } from "@/modules/ai-chat/domain/types";
+import type { AiChatMessage, AiChatResult, AiGuideDraft, AiInvoiceDraft, AiModelOption, AiOrderDraft, AiProductionDraft, AiQuotationDraft, AiSaleDraft } from "@/modules/ai-chat/domain/types";
 
 type DisplayMessage = AiChatMessage & {
   id: string;
@@ -38,6 +38,9 @@ type DisplayMessage = AiChatMessage & {
   invoiceDraft?: AiInvoiceDraft;
   invoiceStatus?: "ready" | "issuing" | "issued";
   invoiceNumber?: string;
+  guideDraft?: AiGuideDraft;
+  guideStatus?: "ready" | "issuing" | "issued";
+  guideNumber?: string;
 };
 
 const suggestedQuestions = [
@@ -60,6 +63,8 @@ const suggestedQuestions = [
   "Prepara una orden de producción para el pedido PED-2026-000123 de la matriz 924.",
   "Prepara una venta a crédito para el pedido despachado PED-2026-000123.",
   "Prepara la factura para la venta VTA-2026-000123.",
+  "Prepara una guía remitente para la venta VTA-2026-000123.",
+  "Prepara una guía transportista para la venta VTA-2026-000123.",
 ] as const;
 
 function pickSuggestedQuestions() {
@@ -190,6 +195,17 @@ async function issueInvoice(draft: AiInvoiceDraft) {
   return payload.data as { id: string; number?: string; status: string };
 }
 
+async function issueGuide(draft: AiGuideDraft) {
+  const response = await fetch("/api/v1/ai-guides/issue", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ saleId: draft.sale.id, kind: draft.kind, operationKey: draft.operationKey, payload: draft.payload }),
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(payload?.error?.message ?? "No se pudo emitir la guía.");
+  return payload.data as { id: string; number?: string; status: string };
+}
+
 function useAiConversation(availableModels: AiModelOption[]) {
   const queryClient = useQueryClient();
   const [modelKey, setModelKey] = useState(availableModels[0]?.key ?? "");
@@ -239,6 +255,8 @@ function useAiConversation(availableModels: AiModelOption[]) {
           saleStatus: result.saleDraft ? "ready" : undefined,
           invoiceDraft: result.invoiceDraft,
           invoiceStatus: result.invoiceDraft ? "ready" : undefined,
+          guideDraft: result.guideDraft,
+          guideStatus: result.guideDraft ? "ready" : undefined,
         },
       ]);
     } catch (error) {
@@ -389,6 +407,33 @@ function useAiConversation(availableModels: AiModelOption[]) {
     });
   };
 
+  const confirmGuide = (messageId: string, guideDraft: AiGuideDraft) => {
+    const guideLabel = guideDraft.kind === "SENDER_GUIDE" ? "remitente" : "transportista";
+    Modal.confirm({
+      title: `¿Emitir esta guía ${guideLabel}?`,
+      content: `La guía ${guideLabel} de la serie ${guideDraft.series.code}, asociada a la venta ${guideDraft.sale.number}, se enviará a la plataforma SUNAT. Verifica transporte, peso y direcciones antes de continuar.`,
+      okText: `Emitir guía ${guideLabel}`,
+      okButtonProps: { danger: true },
+      cancelText: "Seguir revisando",
+      onOk: async () => {
+        setMessages((current) => current.map((message) => message.id === messageId ? { ...message, guideStatus: "issuing" } : message));
+        try {
+          const guide = await issueGuide(guideDraft);
+          setMessages((current) => current.map((message) => message.id === messageId
+            ? { ...message, guideStatus: "issued", guideNumber: guide.number ?? `${guideDraft.series.code} · emitida` }
+            : message));
+          await queryClient.invalidateQueries({ queryKey: ["electronic-billing"] });
+          toast.success(`Guía ${guideLabel} ${guide.number ?? guideDraft.series.code} enviada a la plataforma SUNAT.`);
+        } catch (error) {
+          setMessages((current) => current.map((message) => message.id === messageId ? { ...message, guideStatus: "ready" } : message));
+          const errorMessage = error instanceof Error ? error.message : "No se pudo emitir la guía.";
+          toast.error(errorMessage);
+          throw error;
+        }
+      },
+    });
+  };
+
   return {
     changeModel,
     confirmQuotation,
@@ -396,6 +441,7 @@ function useAiConversation(availableModels: AiModelOption[]) {
     confirmProduction,
     confirmSale,
     confirmInvoice,
+    confirmGuide,
     configured,
     draft,
     loading,
@@ -514,6 +560,12 @@ function ConversationMessages({
           status={message.invoiceStatus ?? "ready"}
           invoiceNumber={message.invoiceNumber}
           onConfirm={() => conversation.confirmInvoice(message.id, message.invoiceDraft!)}
+        /> : null}
+        {message.guideDraft ? <GuideDraftCard
+          draft={message.guideDraft}
+          status={message.guideStatus ?? "ready"}
+          guideNumber={message.guideNumber}
+          onConfirm={() => conversation.confirmGuide(message.id, message.guideDraft!)}
         /> : null}
       </div>
     </div>)}
@@ -733,6 +785,48 @@ function InvoiceDraftCard({
   </div>;
 }
 
+function GuideDraftCard({
+  draft,
+  status,
+  guideNumber,
+  onConfirm,
+}: {
+  draft: AiGuideDraft;
+  status: "ready" | "issuing" | "issued";
+  guideNumber?: string;
+  onConfirm: () => void;
+}) {
+  const guideLabel = draft.kind === "SENDER_GUIDE" ? "remitente" : "transportista";
+  return <div className="ai-chat-quotation-draft ai-chat-guide-draft">
+    <div className="ai-chat-quotation-heading">
+      <strong>Vista previa de guía {guideLabel}</strong>
+      <Tag color={status === "issued" ? "green" : draft.kind === "SENDER_GUIDE" ? "gold" : "purple"}>{status === "issued" ? guideNumber ?? "Emitida" : "Sin emitir"}</Tag>
+    </div>
+    <Alert type="warning" showIcon message={`La confirmación enviará una guía ${guideLabel} SUNAT tipo ${draft.kind === "SENDER_GUIDE" ? "09" : "31"}.`} className="ai-chat-invoice-warning" />
+    <dl>
+      <div><dt>Venta</dt><dd>{draft.sale.number}</dd></div>
+      <div><dt>Destinatario</dt><dd>{draft.customer.code} · {draft.customer.name}</dd></div>
+      <div><dt>Serie</dt><dd>{draft.series.code} · siguiente {draft.series.nextNumber}</dd></div>
+      <div><dt>Traslado</dt><dd>{draft.transferDate} · {draft.transferReason.label}</dd></div>
+      <div><dt>Modalidad</dt><dd>{draft.transportMode.label}</dd></div>
+      <div><dt>Peso</dt><dd>{draft.weight.amount} kg{draft.packages ? ` · ${draft.packages} bultos` : ""}</dd></div>
+      <div><dt>Partida</dt><dd>{draft.departure.ubigeo} · {draft.departure.address}</dd></div>
+      <div><dt>Llegada</dt><dd>{draft.arrival.ubigeo} · {draft.arrival.address}</dd></div>
+      {draft.relatedDocument ? <div><dt>Guía relacionada</dt><dd>{draft.relatedDocument}</dd></div> : null}
+      <div><dt>Transporte</dt><dd>{draft.transportSummary}</dd></div>
+    </dl>
+    <div className="ai-chat-quotation-lines">
+      {draft.items.map((item, index) => <div key={`${item.code}-${index}`}>
+        <span>{item.code} · {item.description}</span>
+        <strong>{item.quantity} {item.unit}</strong>
+      </div>)}
+    </div>
+    {status === "issued"
+      ? <Typography.Text type="success">La guía fue enviada; revisa su estado en Facturación electrónica.</Typography.Text>
+      : <Button danger type="primary" size="small" icon={<CheckOutlined />} loading={status === "issuing"} onClick={onConfirm}>Emitir guía {guideLabel}</Button>}
+  </div>;
+}
+
 function ChatComposer({ conversation, compact = false }: { conversation: Conversation; compact?: boolean }) {
   const [templatesOpen, setTemplatesOpen] = useState(false);
   return <><div className={`ai-chat-composer${compact ? " ai-chat-composer-compact" : ""}`}>
@@ -749,7 +843,7 @@ function ChatComposer({ conversation, compact = false }: { conversation: Convers
           void conversation.send();
         }
       }}
-      placeholder="Consulta datos o prepara una cotización, pedido, producción, venta o factura…"
+      placeholder="Consulta datos o prepara una cotización, pedido, producción, venta, factura o guía…"
       autoSize={{ minRows: compact ? 1 : 2, maxRows: compact ? 4 : 6 }}
       maxLength={4_000}
       disabled={!conversation.configured || conversation.loading}

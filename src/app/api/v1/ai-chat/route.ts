@@ -25,6 +25,7 @@ export async function POST(request: Request) {
       canCreateProduction: user.permissions.includes("production.create"),
       canCreateSale: user.permissions.includes("sales.create"),
       canIssueSale: user.permissions.includes("sales.issue"),
+      canIssueGuide: user.permissions.includes("sales.issue"),
       canAskOpenQuestions: user.roles.includes("SUPERADMIN") || user.roles.includes("ADMIN"),
     }, parsed.data);
 

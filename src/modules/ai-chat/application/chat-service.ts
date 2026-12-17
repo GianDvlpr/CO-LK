@@ -8,6 +8,7 @@ import { isReadyOrderPreparation } from "@/modules/ai-chat/application/order-dra
 import { isReadyProductionPreparation } from "@/modules/ai-chat/application/production-draft";
 import { isReadySalePreparation } from "@/modules/ai-chat/application/sale-draft";
 import { isReadyInvoicePreparation } from "@/modules/ai-chat/application/invoice-draft";
+import { isReadyGuidePreparation } from "@/modules/ai-chat/application/guide-draft";
 import type { AiChatRequest } from "@/modules/ai-chat/application/schemas";
 import type { AiChatResult } from "@/modules/ai-chat/domain/types";
 import { readManagedAiProviderConfig } from "@/modules/ai-chat/infrastructure/config";
@@ -34,7 +35,7 @@ async function consumeAiChatQuota(database: PrismaClient, companyId: string, use
 
 export async function answerAiChat(
   database: PrismaClient,
-  actor: { companyId: string; userId: string; isSuperadmin: boolean; canCreateQuotation: boolean; canCreateOrder: boolean; canCreateProduction: boolean; canCreateSale: boolean; canIssueSale: boolean; canAskOpenQuestions: boolean },
+  actor: { companyId: string; userId: string; isSuperadmin: boolean; canCreateQuotation: boolean; canCreateOrder: boolean; canCreateProduction: boolean; canCreateSale: boolean; canIssueSale: boolean; canIssueGuide: boolean; canAskOpenQuestions: boolean },
   request: AiChatRequest,
 ): Promise<AiChatResult> {
   if (request.provider === "nvidia" && !actor.isSuperadmin) {
@@ -54,12 +55,14 @@ export async function answerAiChat(
   let productionDraft: AiChatResult["productionDraft"];
   let saleDraft: AiChatResult["saleDraft"];
   let invoiceDraft: AiChatResult["invoiceDraft"];
+  let guideDraft: AiChatResult["guideDraft"];
   const tools = aiToolDefinitions.filter((tool) =>
     (tool.name !== "prepare_quotation" || actor.canCreateQuotation)
     && (tool.name !== "prepare_order" || actor.canCreateOrder)
     && (tool.name !== "prepare_production" || actor.canCreateProduction)
     && (tool.name !== "prepare_sale" || actor.canCreateSale)
-    && (tool.name !== "prepare_invoice" || actor.canIssueSale));
+    && (tool.name !== "prepare_invoice" || actor.canIssueSale)
+    && ((tool.name !== "prepare_sender_guide" && tool.name !== "prepare_carrier_guide") || actor.canIssueGuide));
   const execute = async (name: string, input: unknown) => {
     try {
       if (name === "prepare_quotation" && !actor.canCreateQuotation) {
@@ -77,26 +80,32 @@ export async function answerAiChat(
       if (name === "prepare_invoice" && !actor.canIssueSale) {
         throw new AiChatError("AI_TOOL_FORBIDDEN", "No tienes permiso para emitir facturas.", 403);
       }
+      if ((name === "prepare_sender_guide" || name === "prepare_carrier_guide") && !actor.canIssueGuide) {
+        throw new AiChatError("AI_TOOL_FORBIDDEN", "No tienes permiso para emitir guías electrónicas.", 403);
+      }
       const result = await executeAiTool(database, actor.companyId, name, input);
       if (isReadyQuotationPreparation(result)) quotationDraft = result.draft;
       if (isReadyOrderPreparation(result)) orderDraft = result.draft;
       if (isReadyProductionPreparation(result)) productionDraft = result.draft;
       if (isReadySalePreparation(result)) saleDraft = result.draft;
       if (isReadyInvoicePreparation(result)) invoiceDraft = result.draft;
+      if (isReadyGuidePreparation(result)) guideDraft = result.draft;
       return result;
     } catch (error) {
       if (error instanceof ZodError) {
         const fields = [...new Set(error.issues.map((issue) => issue.path.join(".") || "solicitud"))].slice(0, 5);
-        if (name === "prepare_quotation" || name === "prepare_order" || name === "prepare_production" || name === "prepare_sale" || name === "prepare_invoice") {
+        if (name === "prepare_quotation" || name === "prepare_order" || name === "prepare_production" || name === "prepare_sale" || name === "prepare_invoice" || name === "prepare_sender_guide" || name === "prepare_carrier_guide") {
           const order = name === "prepare_order";
           const production = name === "prepare_production";
           const sale = name === "prepare_sale";
           const invoice = name === "prepare_invoice";
+          const guide = name === "prepare_sender_guide" || name === "prepare_carrier_guide";
           return {
-            kind: invoice ? "invoice_preview" : sale ? "sale_preview" : production ? "production_preview" : order ? "order_preview" : "quotation_preview",
+            kind: guide ? "guide_preview" : invoice ? "invoice_preview" : sale ? "sale_preview" : production ? "production_preview" : order ? "order_preview" : "quotation_preview",
+            ...(guide ? { guideKind: name === "prepare_sender_guide" ? "SENDER_GUIDE" : "CARRIER_GUIDE" } : {}),
             ready: false,
             issues: [`El modelo envió argumentos inválidos en: ${fields.join(", ")}. Intenta nuevamente o indica esos datos de forma explícita.`],
-            instruction: `Explica el campo inválido sin afirmar que se creó ${invoice ? "una factura" : sale ? "una venta" : production ? "una orden de producción" : order ? "un pedido" : "una cotización"}.`,
+            instruction: `Explica el campo inválido sin afirmar que se creó ${guide ? "una guía" : invoice ? "una factura" : sale ? "una venta" : production ? "una orden de producción" : order ? "un pedido" : "una cotización"}.`,
           };
         }
         return { error: `Los filtros solicitados no son válidos en: ${fields.join(", ")}.` };
@@ -112,5 +121,5 @@ export async function answerAiChat(
     : request.provider === "anthropic"
       ? await chatWithAnthropic(config, instructions, request.messages, tools, execute)
       : await chatWithOpenAiCompatible(config, instructions, request.messages, tools, execute);
-  return { ...result, ...(quotationDraft ? { quotationDraft } : {}), ...(orderDraft ? { orderDraft } : {}), ...(productionDraft ? { productionDraft } : {}), ...(saleDraft ? { saleDraft } : {}), ...(invoiceDraft ? { invoiceDraft } : {}) };
+  return { ...result, ...(quotationDraft ? { quotationDraft } : {}), ...(orderDraft ? { orderDraft } : {}), ...(productionDraft ? { productionDraft } : {}), ...(saleDraft ? { saleDraft } : {}), ...(invoiceDraft ? { invoiceDraft } : {}), ...(guideDraft ? { guideDraft } : {}) };
 }

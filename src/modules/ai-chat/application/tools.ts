@@ -8,6 +8,7 @@ import { prepareOrderDraft } from "@/modules/ai-chat/application/order-draft";
 import { prepareProductionDraft } from "@/modules/ai-chat/application/production-draft";
 import { prepareSaleDraft } from "@/modules/ai-chat/application/sale-draft";
 import { prepareInvoiceDraft } from "@/modules/ai-chat/application/invoice-draft";
+import { prepareGuideDraft } from "@/modules/ai-chat/application/guide-draft";
 import { searchArchivedElectronicDocuments } from "@/modules/electronic-billing/application/electronic-document-service";
 import type { AiToolDefinition } from "@/modules/ai-chat/domain/types";
 
@@ -55,6 +56,67 @@ const commonDateProperties = {
 };
 
 export const aiToolDefinitions: AiToolDefinition[] = [
+  {
+    name: "prepare_sender_guide",
+    description: "Prepara una vista previa de guía de remisión remitente SUNAT (tipo 09) desde una venta. Obtiene destinatario y bienes de la venta, y partida de la sucursal principal. No la confundas con una guía transportista ni la emitas sin confirmación.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        saleReference: { type: "string", description: "Código completo de venta; también admite pedido relacionado o cliente si la coincidencia es única." },
+        series: { type: "string", description: "Serie activa de guía remitente. Omítela si solo existe una." },
+        transferDate: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$", description: "Fecha de inicio del traslado. Omítela para hoy en Lima." },
+        transferReason: { type: "string", enum: ["01", "02", "04", "08", "09", "13"], default: "01", description: "01 venta, 02 compra, 04 entre establecimientos, 08 importación, 09 exportación, 13 otros." },
+        totalWeightKg: { type: "number", exclusiveMinimum: 0, description: "Peso total real en kilogramos. Nunca lo inventes." },
+        packageCount: { type: "integer", minimum: 1, description: "Número de bultos, si el usuario lo indica." },
+        departureUbigeo: { type: "string", description: "Ubigeo de partida de 6 dígitos. Omítelo para usar la sucursal principal." },
+        departureAddress: { type: "string", description: "Dirección de partida. Omítela para usar la sucursal principal." },
+        arrivalUbigeo: { type: "string", description: "Ubigeo de llegada de 6 dígitos. Omítelo para usar el del cliente." },
+        arrivalAddress: { type: "string", description: "Dirección de llegada. Omítela para usar la fiscal del cliente." },
+        transportMode: { type: "string", enum: ["PUBLIC", "PRIVATE"], description: "PUBLIC requiere transportista; PRIVATE requiere vehículo y conductor." },
+        carrierTaxId: { type: "string", description: "RUC del transportista para transporte público." },
+        carrierName: { type: "string", description: "Razón social del transportista para transporte público." },
+        carrierMtc: { type: "string", description: "Número MTC opcional del transportista." },
+        vehiclePlate: { type: "string", description: "Placa para transporte privado." },
+        driverDocumentType: { type: "string", enum: ["DNI", "RUC", "FOREIGN_CARD", "PASSPORT"] },
+        driverDocument: { type: "string" },
+        driverNames: { type: "string" },
+        driverSurnames: { type: "string" },
+        driverLicense: { type: "string" },
+      },
+      required: ["saleReference", "totalWeightKg", "transportMode"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "prepare_carrier_guide",
+    description: "Prepara una vista previa de guía de remisión transportista SUNAT (tipo 31) desde una venta y una guía remitente relacionada. Requiere vehículo y conductor. No la confundas ni sincronices como guía remitente, y no la emitas sin confirmación.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        saleReference: { type: "string", description: "Código completo de venta; también admite pedido relacionado o cliente si la coincidencia es única." },
+        series: { type: "string", description: "Serie activa de guía transportista. Omítela si solo existe una." },
+        relatedSenderGuide: { type: "string", description: "Número completo de la guía remitente relacionada, por ejemplo T001-123." },
+        transferDate: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" },
+        transferReason: { type: "string", enum: ["01", "02", "04", "08", "09", "13"], default: "01" },
+        totalWeightKg: { type: "number", exclusiveMinimum: 0, description: "Peso total real en kilogramos. Nunca lo inventes." },
+        packageCount: { type: "integer", minimum: 1 },
+        departureUbigeo: { type: "string", description: "Omítelo para usar el de la sucursal principal." },
+        departureAddress: { type: "string", description: "Omítela para usar la sucursal principal." },
+        arrivalUbigeo: { type: "string", description: "Omítelo para usar el del cliente." },
+        arrivalAddress: { type: "string", description: "Omítela para usar la fiscal del cliente." },
+        transportMode: { type: "string", enum: ["PUBLIC", "PRIVATE"], default: "PUBLIC" },
+        vehiclePlate: { type: "string" },
+        circulationCertificate: { type: "string" },
+        driverDocumentType: { type: "string", enum: ["DNI", "RUC", "FOREIGN_CARD", "PASSPORT"] },
+        driverDocument: { type: "string" },
+        driverNames: { type: "string" },
+        driverSurnames: { type: "string" },
+        driverLicense: { type: "string" },
+      },
+      required: ["saleReference", "relatedSenderGuide", "totalWeightKg", "vehiclePlate", "driverDocumentType", "driverDocument", "driverNames", "driverSurnames", "driverLicense"],
+      additionalProperties: false,
+    },
+  },
   {
     name: "prepare_quotation",
     description: "Prepara una vista previa de cotización a partir de un cliente registrado, una matriz y cantidades por talla. Contrasta cliente, matriz, variantes, moneda y precios. No crea ningún registro: si la propuesta queda lista, la interfaz pedirá confirmación explícita al usuario.",
@@ -281,6 +343,8 @@ export async function executeAiTool(database: PrismaClient, companyId: string, n
   if (name === "prepare_production") return prepareProductionDraft(database, companyId, input);
   if (name === "prepare_sale") return prepareSaleDraft(database, companyId, input);
   if (name === "prepare_invoice") return prepareInvoiceDraft(database, companyId, input);
+  if (name === "prepare_sender_guide") return prepareGuideDraft(database, companyId, "SENDER_GUIDE", input);
+  if (name === "prepare_carrier_guide") return prepareGuideDraft(database, companyId, "CARRIER_GUIDE", input);
 
   if (name === "search_knowledge") {
     const parsed = searchKnowledgeSchema.parse(input);

@@ -75,6 +75,20 @@ const readyInvoice = {
   },
 };
 
+const readySenderGuide = {
+  kind: "guide_preview",
+  guideKind: "SENDER_GUIDE",
+  ready: true,
+  issues: [],
+  draft: {
+    kind: "SENDER_GUIDE",
+    sale: { number: "VTA-2026-000123" },
+    customer: { name: "CALZADOS JAGUAR SAC" },
+    series: { code: "T001" },
+    items: [{}, {}],
+  },
+};
+
 describe("clientes de proveedores de IA", () => {
   it("ejecuta herramientas con OpenAI y retorna el texto final", async () => {
     const fetcher = vi.fn<typeof fetch>()
@@ -226,6 +240,27 @@ describe("clientes de proveedores de IA", () => {
 
     expect(result.answer).toContain("VTA-2026-000123");
     expect(result.answer).toContain("Emitir factura a SUNAT");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("finaliza una guía remitente sin convertirla en transportista", async () => {
+    const guideTool = { ...quotationTool, name: "prepare_sender_guide", description: "Prepara una guía remitente" };
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({
+      output: [{ type: "function_call", call_id: "guide-1", name: guideTool.name, arguments: "{}" }],
+    }), { status: 200, headers: { "content-type": "application/json" } }));
+
+    const result = await chatWithOpenAi(
+      { provider: "openai", apiKey: "test", model: "test-model", timeoutMs: 5_000, maxToolRounds: 1 },
+      "Responde en español.",
+      [{ role: "user", content: "Prepara la guía remitente de VTA-2026-000123" }],
+      [guideTool],
+      vi.fn(async () => readySenderGuide),
+      fetcher,
+    );
+
+    expect(result.answer).toContain("guía remitente");
+    expect(result.answer).not.toContain("guía transportista");
+    expect(result.answer).toContain("Emitir guía remitente");
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 

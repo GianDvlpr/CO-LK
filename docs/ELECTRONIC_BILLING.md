@@ -90,6 +90,8 @@ npm run start
 
 La API de facturación debe estar levantada antes de emitir. Iniciar LKINNOVA no crea ni envía documentos por sí solo.
 
+El Asistente IA puede preparar guías desde una venta, pero mantiene dos flujos independientes: guía remitente tipo `09` y guía transportista tipo `31`. La vista previa obtiene destinatario y bienes de la venta, usa la sucursal principal como partida cuando tiene dirección y ubigeo, y exige los datos de transporte que no pueden inferirse. La transportista requiere además el número de la guía remitente relacionada. Nada se envía hasta pulsar el botón explícito de emisión; el servidor vuelve a validar permiso, payload y serie activa del tipo exacto antes de llamar a la API.
+
 ## 5. Operación
 
 1. En **Ventas**, crea una venta en borrador y elige `Factura` o `Boleta`.

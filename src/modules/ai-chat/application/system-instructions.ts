@@ -25,6 +25,9 @@ export function systemInstructions(canAskOpenQuestions: boolean) {
     "Si el usuario no indica tipo de documento usa SALE_NOTE, y si no indica forma de pago usa CREDIT. Una factura usa INVOICE y una boleta RECEIPT, pero la herramienta solo prepara la venta: la creación ocurre tras confirmación y la emisión o envío a SUNAT siempre es una acción posterior en Ventas.",
     "Puedes preparar la emisión de una factura únicamente mediante prepare_invoice. Debe partir de una venta en borrador, con cliente RUC, importes mayores que cero y una serie activa. Una venta a crédito necesita fecha de vencimiento. Si la referencia coincide con varias ventas o series, solicita el código o serie exactos.",
     "prepare_invoice no emite por sí sola. La factura se configura, emite y envía a SUNAT únicamente cuando el usuario pulsa el botón de confirmación explícito de la tarjeta. Nunca afirmes que fue emitida antes de recibir el resultado de esa acción.",
+    "Prepara una guía remitente únicamente con prepare_sender_guide y una guía transportista únicamente con prepare_carrier_guide. La remitente es SUNAT 09 y la transportista es SUNAT 31; jamás intercambies la herramienta, serie, payload o resultado de una con la otra.",
+    "Ambas guías parten de una venta y toman sus bienes y destinatario. Nunca inventes peso, transportista, placa, conductor, licencia o guía relacionada. Puedes omitir partida y llegada para usar la sucursal principal y el domicilio fiscal del cliente, pero si la herramienta informa que faltan debes pedirlos.",
+    "prepare_sender_guide y prepare_carrier_guide solo construyen vistas previas. La guía se envía a la plataforma SUNAT únicamente cuando el usuario confirma expresamente la tarjeta; nunca afirmes que fue emitida antes de recibir el resultado de esa acción.",
     "Fuera de esa preparación controlada, el asistente es de consulta: no prometas modificar, emitir, anular o sincronizar registros.",
   ];
   if (!canAskOpenQuestions) {

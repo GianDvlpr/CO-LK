@@ -710,10 +710,15 @@ export async function createStandaloneElectronicDocument(database: PrismaClient,
   companyId: string;
   userId: string;
   input: CreateElectronicDocumentInput;
+  sourceSaleId?: string;
 }) {
   const company = await database.company.findUnique({ where: { id: command.companyId }, select: { taxId: true } });
   if (!company) throw new ElectronicBillingError("COMPANY_NOT_FOUND", "La empresa no existe.", 404, false);
   const { config, client } = billingClient(company.taxId);
+  if (command.sourceSaleId) {
+    const sourceSale = await database.sale.findFirst({ where: { id: command.sourceSaleId, companyId: command.companyId }, select: { id: true } });
+    if (!sourceSale) throw new ElectronicBillingError("SALE_NOT_FOUND", "La venta de origen no existe.", 404, false);
+  }
   const payload = { ...command.input.payload } as Record<string, unknown>;
   if (seriesTypes[command.input.kind]) {
     const requestedSeries = (typeof payload.serie === "string" ? payload.serie : seriesForKind(config, command.input.kind))?.trim().toUpperCase();
@@ -735,6 +740,7 @@ export async function createStandaloneElectronicDocument(database: PrismaClient,
     update: {},
     create: {
       companyId: command.companyId,
+      saleId: command.sourceSaleId,
       createdById: command.userId,
       kind: command.input.kind,
       businessKey,

@@ -31,6 +31,27 @@ export type AiChatResult = {
   productionDraft?: AiProductionDraft;
   saleDraft?: AiSaleDraft;
   invoiceDraft?: AiInvoiceDraft;
+  guideDraft?: AiGuideDraft;
+};
+
+export type AiGuideDraft = {
+  kind: "SENDER_GUIDE" | "CARRIER_GUIDE";
+  sale: { id: string; number: string };
+  customer: { code: string; name: string; taxId: string };
+  series: { code: string; nextNumber: string };
+  operationKey: string;
+  issueDate: string;
+  transferDate: string;
+  transferReason: { code: string; label: string };
+  transportMode: { code: "01" | "02"; label: string };
+  weight: { amount: string; unit: "KGM" };
+  packages?: number;
+  departure: { ubigeo: string; address: string };
+  arrival: { ubigeo: string; address: string };
+  relatedDocument?: string;
+  transportSummary: string;
+  items: Array<{ code: string; description: string; quantity: string; unit: string }>;
+  payload: Record<string, unknown>;
 };
 
 export type AiInvoiceDraft = {

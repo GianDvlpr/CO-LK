@@ -85,26 +85,38 @@ function openAiText(response: JsonObject) {
 }
 
 function preparationToolAnswer(name: string, result: unknown) {
-  if (name !== "prepare_quotation" && name !== "prepare_order" && name !== "prepare_production" && name !== "prepare_sale" && name !== "prepare_invoice") return null;
+  if (name !== "prepare_quotation" && name !== "prepare_order" && name !== "prepare_production" && name !== "prepare_sale" && name !== "prepare_invoice" && name !== "prepare_sender_guide" && name !== "prepare_carrier_guide") return null;
   const isOrder = name === "prepare_order";
   const isProduction = name === "prepare_production";
   const isSale = name === "prepare_sale";
   const isInvoice = name === "prepare_invoice";
+  const isGuide = name === "prepare_sender_guide" || name === "prepare_carrier_guide";
+  const isSenderGuide = name === "prepare_sender_guide";
   const preparation = asObject(result);
-  const expectedKind = isInvoice ? "invoice_preview" : isSale ? "sale_preview" : isProduction ? "production_preview" : isOrder ? "order_preview" : "quotation_preview";
+  const expectedKind = isGuide ? "guide_preview" : isInvoice ? "invoice_preview" : isSale ? "sale_preview" : isProduction ? "production_preview" : isOrder ? "order_preview" : "quotation_preview";
   if (preparation?.kind !== expectedKind || typeof preparation.ready !== "boolean") return null;
   if (!preparation.ready) {
     const issues = Array.isArray(preparation.issues)
       ? preparation.issues.filter((issue): issue is string => typeof issue === "string" && Boolean(issue.trim()))
       : [];
     return [
-      `No pude preparar la vista previa ${isInvoice ? "de la factura" : isSale ? "de la venta" : isProduction ? "de la orden de producción" : isOrder ? "del pedido" : "de la cotización"}.`,
+      `No pude preparar la vista previa ${isGuide ? `de la guía ${isSenderGuide ? "remitente" : "transportista"}` : isInvoice ? "de la factura" : isSale ? "de la venta" : isProduction ? "de la orden de producción" : isOrder ? "del pedido" : "de la cotización"}.`,
       ...issues.map((issue) => `- ${issue}`),
-      `No se creó ${isInvoice ? "ninguna factura" : isSale ? "ninguna venta" : isProduction ? "ninguna orden de producción" : isOrder ? "ningún pedido" : "ninguna cotización"}.`,
+      `No se creó ${isGuide ? `ninguna guía ${isSenderGuide ? "remitente" : "transportista"}` : isInvoice ? "ninguna factura" : isSale ? "ninguna venta" : isProduction ? "ninguna orden de producción" : isOrder ? "ningún pedido" : "ninguna cotización"}.`,
     ].join("\n");
   }
 
   const draft = asObject(preparation.draft);
+  if (isGuide) {
+    const sale = asObject(draft?.sale);
+    const customer = asObject(draft?.customer);
+    const series = asObject(draft?.series);
+    const items = Array.isArray(draft?.items) ? draft.items.length : 0;
+    const saleNumber = typeof sale?.number === "string" ? sale.number : "la venta indicada";
+    const customerName = typeof customer?.name === "string" ? customer.name : "el cliente indicado";
+    const seriesCode = typeof series?.code === "string" ? series.code : "la serie seleccionada";
+    return `Preparé la vista previa de guía ${isSenderGuide ? "remitente" : "transportista"} para ${saleNumber}, ${customerName}, serie ${seriesCode}, con ${items} ${items === 1 ? "bien" : "bienes"}. Todavía no se emitió nada; revisa los datos y usa “Emitir guía ${isSenderGuide ? "remitente" : "transportista"}”.`;
+  }
   if (isInvoice) {
     const sale = asObject(draft?.sale);
     const customer = asObject(draft?.customer);
