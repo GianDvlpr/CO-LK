@@ -30,9 +30,10 @@ const permissionCodes = [
 ] as const;
 
 async function main() {
-  const companyName = "Lk Innovacion de Suelas para Calzado E.I.R.L.";
+  const companyName = "LK Innovacion de Suelas para Calzado E.I.R.L.";
+  const legacyNames = ["LK INNOVACION", "Lk Innovacion de Suelas para Calzado E.I.R.L."];
   const company =
-    (await prisma.company.findFirst({ where: { name: { in: ["LK INNOVACION", companyName] } } })) ??
+    (await prisma.company.findFirst({ where: { name: { in: [...legacyNames, companyName] } } })) ??
     (await prisma.company.create({ data: { name: companyName } }));
 
   await Promise.all([

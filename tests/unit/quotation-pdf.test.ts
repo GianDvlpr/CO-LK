@@ -112,6 +112,26 @@ describe("Cotización PDF", () => {
     expect(containsText(text, "Tipo de cambio")).toBe(false);
   });
 
+  it("omite el tipo de cambio para PEN aunque isBase sea falso", async () => {
+    const pdf = await buildQuotationPdf({
+      ...makeRecord([makeLine(0)]),
+      currency: { code: "PEN", symbol: "S/", isBase: false },
+    });
+    const text = await pdfText(pdf);
+    expect(containsText(text, "Tipo de cambio")).toBe(false);
+  });
+
+  it("muestra el nombre de la empresa en dos líneas", async () => {
+    const pdf = await buildQuotationPdf({
+      ...makeRecord([makeLine(0)]),
+      company: { name: "LK Innovacion de Suelas para Calzado E.I.R.L.", taxId: "20100000001" },
+    });
+    const text = await pdfText(pdf);
+    expect(containsText(text, "LK Innovacion de Suelas para Calzado E.I.R.L.")).toBe(false);
+    expect(containsText(text, "LK Innovacion de Suelas")).toBe(true);
+    expect(containsText(text, "para Calzado E.I.R.L.")).toBe(true);
+  });
+
   it("muestra el tipo de cambio cuando la moneda no es soles", async () => {
     const pdf = await buildQuotationPdf({
       ...makeRecord([makeLine(0)]),

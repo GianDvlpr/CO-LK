@@ -101,6 +101,29 @@ function wrapText(font: PDFFont, text: string, size: number, width: number, maxL
   return visible;
 }
 
+function balancedTwoLines(font: PDFFont, text: string, size: number, width: number) {
+  const safe = sanitizeWinAnsi(text).replace(/\s+/g, " ").trim();
+  const words = safe.split(" ");
+  if (words.length >= 3) {
+    let best: [string, string] | null = null;
+    let bestScore = Number.POSITIVE_INFINITY;
+    for (let index = 1; index < words.length; index += 1) {
+      const first = words.slice(0, index).join(" ");
+      const second = words.slice(index).join(" ");
+      const firstWidth = font.widthOfTextAtSize(first, size);
+      const secondWidth = font.widthOfTextAtSize(second, size);
+      if (firstWidth > width || secondWidth > width) continue;
+      const score = Math.max(firstWidth, secondWidth);
+      if (score < bestScore) {
+        bestScore = score;
+        best = [first, second];
+      }
+    }
+    if (best) return best;
+  }
+  return wrapText(font, safe, size, width, 2);
+}
+
 function drawText(page: PDFPage, font: PDFFont, value: string, options: { x: number; y: number; size: number; color: PdfColor; align?: Align; maxWidth?: number }) {
   const text = options.maxWidth !== undefined ? fit(font, value, options.size, options.maxWidth) : sanitizeWinAnsi(value);
   const textWidth = font.widthOfTextAtSize(text, options.size);
@@ -164,8 +187,11 @@ export async function buildQuotationPdf(record: QuotationPdfData, options: Quota
     const headerTop = A4[1] - 26;
     const logoWidth = drawLogo(margin, headerTop, 52);
     const brandX = margin + logoWidth + 12;
-    drawText(page, bold, record.company.name, { x: brandX, y: headerTop - 18, size: 12.5, color: petrol, maxWidth: right - brandX - 165 });
-    if (record.company.taxId) drawText(page, font, `RUC ${record.company.taxId}`, { x: brandX, y: headerTop - 33, size: 8.5, color: muted, maxWidth: right - brandX - 165 });
+    const brandWidth = right - brandX - 165;
+    const companyLines = balancedTwoLines(bold, record.company.name, 12.5, brandWidth);
+    const nameStart = headerTop - 16;
+    companyLines.forEach((line, index) => drawText(page, bold, line, { x: brandX, y: nameStart - index * 14, size: 12.5, color: petrol }));
+    if (record.company.taxId) drawText(page, font, `RUC ${record.company.taxId}`, { x: brandX, y: nameStart - companyLines.length * 14 + 1, size: 8.5, color: muted, maxWidth: brandWidth });
 
     drawText(page, bold, "COTIZACIÓN", { x: right, y: headerTop - 17, size: 19, color: petrol, align: "right" });
     drawText(page, bold, record.number, { x: right, y: headerTop - 31, size: 9.5, color: ink, align: "right" });
@@ -279,7 +305,7 @@ export async function buildQuotationPdf(record: QuotationPdfData, options: Quota
     ["Fecha de entrega", record.promisedAt ? date.format(record.promisedAt) : "Por coordinar"],
     ["Moneda", `${record.currency.code} (${record.currency.symbol})`],
   ];
-  if (!record.currency.isBase) metaRows.push(["Tipo de cambio", formatRate(String(record.exchangeRate))]);
+  if (!record.currency.isBase && record.currency.code.toUpperCase() !== "PEN") metaRows.push(["Tipo de cambio", formatRate(String(record.exchangeRate))]);
   metaRows.forEach(([label, value], index) => {
     const y = metaTop - 22 - index * 13;
     drawText(page, font, label, { x: rightX, y, size: 7.5, color: muted, maxWidth: 72 });
