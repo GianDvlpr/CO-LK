@@ -337,9 +337,9 @@ function saleFinancials(sale: {
   };
 }
 
-export async function executeAiTool(database: PrismaClient, companyId: string, name: string, input: unknown) {
-  if (name === "prepare_quotation") return prepareQuotationDraft(database, companyId, input);
-  if (name === "prepare_order") return prepareOrderDraft(database, companyId, input);
+export async function executeAiTool(database: PrismaClient, companyId: string, name: string, input: unknown, userMessage = "") {
+  if (name === "prepare_quotation") return prepareQuotationDraft(database, companyId, input, userMessage);
+  if (name === "prepare_order") return prepareOrderDraft(database, companyId, input, userMessage);
   if (name === "prepare_production") return prepareProductionDraft(database, companyId, input);
   if (name === "prepare_sale") return prepareSaleDraft(database, companyId, input);
   if (name === "prepare_invoice") return prepareInvoiceDraft(database, companyId, input);

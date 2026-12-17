@@ -35,11 +35,11 @@ describe("prepareOrderDraft", () => {
       fulfillment: "para producir",
       lines: [
         { size: "34", quantity: 30, unitPrice: 0 },
-        { size: "35", quantity: 30 },
+        { size: "35", quantity: 30, unitPrice: 0.01 },
         { size: "36", quantity: 35 },
         { size: "37", quantity: 35 },
       ],
-    });
+    }, "Prepara pedido para Jaguar de la matriz 924 con tarifa semimayorista.");
 
     expect(result.ready).toBe(true);
     expect(result.draft).toMatchObject({

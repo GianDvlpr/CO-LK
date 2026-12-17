@@ -45,6 +45,28 @@ function jaguarDatabase() {
 }
 
 describe("prepareQuotationDraft", () => {
+  it("usa la tarifa registrada si el proveedor inventa S/ 0.01 al cotizar Jaguar", async () => {
+    const result = await prepareQuotationDraft(jaguarDatabase(), "company-1", {
+      customerName: "Jaguar",
+      matrixCode: "924",
+      priceTier: "semimayorista",
+      lines: [34, 35, 36, 37].map((size) => ({ size: `J${size}`, quantity: size < 36 ? 30 : 35, unitPrice: 0.01 })),
+    }, "Prepara una cotización para Jaguar de la matriz 924, tarifa semimayorista, J34 y J35 30 pares, J36 y J37 35 pares.");
+
+    expect(result.draft?.lines.map((line) => line.unitPrice)).toEqual(Array(4).fill("10.00000"));
+    expect(result.draft?.totals.total).toBe("1534.00");
+  });
+
+  it("acepta un precio manual cuando coincide con el precio unitario escrito", async () => {
+    const result = await prepareQuotationDraft(jaguarDatabase(), "company-1", {
+      customerName: "Jaguar",
+      matrixCode: "924",
+      lines: [{ size: "J34", quantity: 30, unitPrice: "6.50" }],
+    }, "Cotiza 30 pares J34 para Jaguar, matriz 924, con precio unitario S/ 6,50.");
+
+    expect(result.draft?.lines[0]?.unitPrice).toBe("6.50000");
+  });
+
   it("prepara una cotización con el cliente, matriz, tallas y tarifa registrados", async () => {
     const database = databaseWithVariants([
       { id: "variant-39", sku: "I0034-NEG-D39", size: { code: "D39", name: "39" }, color: { code: "NEG", name: "Negro" }, secondaryColor: null },

@@ -46,14 +46,14 @@ function invalid(issues: string[], candidates?: Record<string, unknown>): OrderP
   };
 }
 
-export async function prepareOrderDraft(database: PrismaClient, companyId: string, rawInput: unknown): Promise<OrderPreparationResult> {
+export async function prepareOrderDraft(database: PrismaClient, companyId: string, rawInput: unknown, userMessage = ""): Promise<OrderPreparationResult> {
   const input = prepareOrderSchema.parse(rawInput);
   const quotation = await prepareQuotationDraft(database, companyId, {
     customerName: input.customerName,
     matrixCode: input.matrixCode,
     priceTier: input.priceTier,
     lines: input.lines,
-  });
+  }, userMessage);
   if (!quotation.ready || !quotation.draft) return invalid(quotation.issues, quotation.candidates);
 
   const requestedAt = input.requestedAt ?? quotation.draft.issueDate;

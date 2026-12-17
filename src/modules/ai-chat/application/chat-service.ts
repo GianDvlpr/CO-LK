@@ -63,6 +63,7 @@ export async function answerAiChat(
     && (tool.name !== "prepare_sale" || actor.canCreateSale)
     && (tool.name !== "prepare_invoice" || actor.canIssueSale)
     && ((tool.name !== "prepare_sender_guide" && tool.name !== "prepare_carrier_guide") || actor.canIssueGuide));
+  const latestUserMessage = request.messages.findLast((message) => message.role === "user")?.content ?? "";
   const execute = async (name: string, input: unknown) => {
     try {
       if (name === "prepare_quotation" && !actor.canCreateQuotation) {
@@ -83,7 +84,7 @@ export async function answerAiChat(
       if ((name === "prepare_sender_guide" || name === "prepare_carrier_guide") && !actor.canIssueGuide) {
         throw new AiChatError("AI_TOOL_FORBIDDEN", "No tienes permiso para emitir guías electrónicas.", 403);
       }
-      const result = await executeAiTool(database, actor.companyId, name, input);
+      const result = await executeAiTool(database, actor.companyId, name, input, latestUserMessage);
       if (isReadyQuotationPreparation(result)) quotationDraft = result.draft;
       if (isReadyOrderPreparation(result)) orderDraft = result.draft;
       if (isReadyProductionPreparation(result)) productionDraft = result.draft;

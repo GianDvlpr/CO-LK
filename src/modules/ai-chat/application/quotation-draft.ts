@@ -2,7 +2,7 @@ import type { PrismaClient } from "@prisma/client";
 import Decimal from "decimal.js";
 import { z } from "zod";
 import { matchRegisteredCustomer, matchRegisteredMatrixCodes } from "@/modules/orders/domain/order-image-extraction";
-import { customerTiers, suggestedPrice, tierLabels } from "@/modules/products/domain/customer-pricing";
+import { customerTiers, suggestedPrice, tierLabels, validPrice } from "@/modules/products/domain/customer-pricing";
 import { quotationTotals } from "@/modules/quotations/domain/quotation-calculations";
 import type { AiQuotationDraft } from "@/modules/ai-chat/domain/types";
 
@@ -28,6 +28,20 @@ function normalizeOptionalUnitPrice(value: unknown) {
   if (typeof value === "number" && value === 0) return undefined;
   if (typeof value === "string" && /^[+]?0+(?:\.0+)?$/.test(value.trim())) return undefined;
   return value;
+}
+
+function explicitUnitPrices(message: string) {
+  const prices = new Set<string>();
+  const patterns = [
+    /\bprecio\s+(?:unitario|por\s+par)\s*(?:(?:neto|sin\s+igv)\s*)?(?:de\s+|[:=]\s*)?(?:(?:S\/\.?|PEN|US\$|USD)\s*)?(\d+(?:[.,]\d{1,5})?)(?!\d|[.,]\d|\s*%)/gi,
+    /(?:S\/\.?|\bPEN\b|US\$|\bUSD\b)\s*(\d+(?:[.,]\d{1,5})?)\s*(?:por|el|cada)\s+(?:par|unidad)\b/gi,
+  ];
+  for (const pattern of patterns) {
+    for (const match of message.matchAll(pattern)) {
+      prices.add(new Decimal(match[1].replace(",", ".")).toString());
+    }
+  }
+  return prices;
 }
 
 export const prepareQuotationSchema = z.object({
@@ -91,8 +105,9 @@ function invalid(issues: string[], candidates?: Record<string, unknown>): Quotat
   };
 }
 
-export async function prepareQuotationDraft(database: PrismaClient, companyId: string, rawInput: unknown): Promise<QuotationPreparationResult> {
+export async function prepareQuotationDraft(database: PrismaClient, companyId: string, rawInput: unknown, userMessage = ""): Promise<QuotationPreparationResult> {
   const input = prepareQuotationSchema.parse(rawInput);
+  const allowedPrices = explicitUnitPrices(userMessage);
   const [company, customers, currencies, products] = await Promise.all([
     database.company.findUnique({ where: { id: companyId }, select: { igvRate: true } }),
     database.customer.findMany({
@@ -189,9 +204,13 @@ export async function prepareQuotationDraft(database: PrismaClient, companyId: s
       semiWholesalePrice: product.semiWholesalePrice?.toString() ?? null,
       retailPrice: product.retailPrice?.toString() ?? null,
     }, exchangeRate);
-    const unitPrice = line.unitPrice === undefined ? (catalogPrice === undefined ? null : new Decimal(catalogPrice)) : new Decimal(line.unitPrice);
+    const proposedPrice = String(line.unitPrice ?? "").replace(",", ".");
+    const manualPrice = validPrice.test(proposedPrice) ? new Decimal(proposedPrice) : null;
+    const unitPrice = manualPrice?.gt(0) && allowedPrices.has(manualPrice.toString())
+      ? manualPrice
+      : catalogPrice === undefined ? null : new Decimal(catalogPrice);
     if (!unitPrice?.isFinite() || !unitPrice.gt(0)) {
-      issues.push(`No hay un precio ${tierLabels[priceTier].toLowerCase()} registrado para la matriz ${product.matrixCode}; indica el precio unitario o actualiza el producto.`);
+      issues.push(`No hay un precio ${tierLabels[priceTier].toLowerCase()} registrado para la matriz ${product.matrixCode}; indica el precio unitario (por ejemplo, “precio unitario S/ 6.50”) o actualiza el producto.`);
       continue;
     }
     const existing = resolved.get(variant.id);
