@@ -31,6 +31,12 @@ export const systemPromptTemplates: AiPromptTemplateItem[] = [
     content: "Prepara una venta para el pedido despachado {{pedido}}, con documento {{documento}} y forma de pago {{forma_pago}}.",
     system: true,
   },
+  {
+    id: "system:invoice",
+    name: "Factura desde venta",
+    content: "Prepara la factura para la venta {{venta}}.",
+    system: true,
+  },
 ];
 
 export const promptTemplateSchema = z.object({

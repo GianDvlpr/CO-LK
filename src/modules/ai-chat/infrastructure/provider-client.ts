@@ -85,25 +85,37 @@ function openAiText(response: JsonObject) {
 }
 
 function preparationToolAnswer(name: string, result: unknown) {
-  if (name !== "prepare_quotation" && name !== "prepare_order" && name !== "prepare_production" && name !== "prepare_sale") return null;
+  if (name !== "prepare_quotation" && name !== "prepare_order" && name !== "prepare_production" && name !== "prepare_sale" && name !== "prepare_invoice") return null;
   const isOrder = name === "prepare_order";
   const isProduction = name === "prepare_production";
   const isSale = name === "prepare_sale";
+  const isInvoice = name === "prepare_invoice";
   const preparation = asObject(result);
-  const expectedKind = isSale ? "sale_preview" : isProduction ? "production_preview" : isOrder ? "order_preview" : "quotation_preview";
+  const expectedKind = isInvoice ? "invoice_preview" : isSale ? "sale_preview" : isProduction ? "production_preview" : isOrder ? "order_preview" : "quotation_preview";
   if (preparation?.kind !== expectedKind || typeof preparation.ready !== "boolean") return null;
   if (!preparation.ready) {
     const issues = Array.isArray(preparation.issues)
       ? preparation.issues.filter((issue): issue is string => typeof issue === "string" && Boolean(issue.trim()))
       : [];
     return [
-      `No pude preparar la vista previa ${isSale ? "de la venta" : isProduction ? "de la orden de producción" : isOrder ? "del pedido" : "de la cotización"}.`,
+      `No pude preparar la vista previa ${isInvoice ? "de la factura" : isSale ? "de la venta" : isProduction ? "de la orden de producción" : isOrder ? "del pedido" : "de la cotización"}.`,
       ...issues.map((issue) => `- ${issue}`),
-      `No se creó ${isSale ? "ninguna venta" : isProduction ? "ninguna orden de producción" : isOrder ? "ningún pedido" : "ninguna cotización"}.`,
+      `No se creó ${isInvoice ? "ninguna factura" : isSale ? "ninguna venta" : isProduction ? "ninguna orden de producción" : isOrder ? "ningún pedido" : "ninguna cotización"}.`,
     ].join("\n");
   }
 
   const draft = asObject(preparation.draft);
+  if (isInvoice) {
+    const sale = asObject(draft?.sale);
+    const customer = asObject(draft?.customer);
+    const series = asObject(draft?.series);
+    const totals = asObject(draft?.totals);
+    const saleNumber = typeof sale?.number === "string" ? sale.number : "la venta indicada";
+    const customerName = typeof customer?.name === "string" ? customer.name : "el cliente indicado";
+    const seriesCode = typeof series?.code === "string" ? series.code : "la serie seleccionada";
+    const total = typeof totals?.total === "string" ? totals.total : "";
+    return `Preparé la vista previa de factura para ${saleNumber}, ${customerName}, serie ${seriesCode}${total ? `, total ${total}` : ""}. Todavía no se emitió nada; revisa los datos y usa “Emitir factura a SUNAT”.`;
+  }
   if (isSale) {
     const customer = asObject(draft?.customer);
     const currency = asObject(draft?.currency);

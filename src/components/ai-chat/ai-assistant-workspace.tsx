@@ -18,7 +18,7 @@ import { ModuleHeadingIntro } from "@/components/common/module-heading-intro";
 import { AiModelManager } from "@/components/ai-chat/ai-model-manager";
 import { AiModelRating } from "@/components/ai-chat/ai-model-rating";
 import { AiPromptTemplateManager } from "@/components/ai-chat/ai-prompt-template-manager";
-import type { AiChatMessage, AiChatResult, AiModelOption, AiOrderDraft, AiProductionDraft, AiQuotationDraft, AiSaleDraft } from "@/modules/ai-chat/domain/types";
+import type { AiChatMessage, AiChatResult, AiInvoiceDraft, AiModelOption, AiOrderDraft, AiProductionDraft, AiQuotationDraft, AiSaleDraft } from "@/modules/ai-chat/domain/types";
 
 type DisplayMessage = AiChatMessage & {
   id: string;
@@ -35,6 +35,9 @@ type DisplayMessage = AiChatMessage & {
   saleDraft?: AiSaleDraft;
   saleStatus?: "ready" | "creating" | "created";
   saleNumber?: string;
+  invoiceDraft?: AiInvoiceDraft;
+  invoiceStatus?: "ready" | "issuing" | "issued";
+  invoiceNumber?: string;
 };
 
 const suggestedQuestions = [
@@ -56,6 +59,7 @@ const suggestedQuestions = [
   "Prepara un pedido para Jaguar de la matriz 924: J34 y J35 30 pares, J36 y J37 35 pares, para producir.",
   "Prepara una orden de producción para el pedido PED-2026-000123 de la matriz 924.",
   "Prepara una venta a crédito para el pedido despachado PED-2026-000123.",
+  "Prepara la factura para la venta VTA-2026-000123.",
 ] as const;
 
 function pickSuggestedQuestions() {
@@ -175,6 +179,17 @@ async function createSale(draft: AiSaleDraft) {
   return payload.data as { id: string; number: string };
 }
 
+async function issueInvoice(draft: AiInvoiceDraft) {
+  const response = await fetch(`/api/v1/ai-invoices/${draft.sale.id}/issue`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ series: draft.series.code }),
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(payload?.error?.message ?? "No se pudo emitir la factura.");
+  return payload.data as { id: string; number?: string; status: string };
+}
+
 function useAiConversation(availableModels: AiModelOption[]) {
   const queryClient = useQueryClient();
   const [modelKey, setModelKey] = useState(availableModels[0]?.key ?? "");
@@ -222,6 +237,8 @@ function useAiConversation(availableModels: AiModelOption[]) {
           productionStatus: result.productionDraft ? "ready" : undefined,
           saleDraft: result.saleDraft,
           saleStatus: result.saleDraft ? "ready" : undefined,
+          invoiceDraft: result.invoiceDraft,
+          invoiceStatus: result.invoiceDraft ? "ready" : undefined,
         },
       ]);
     } catch (error) {
@@ -342,12 +359,43 @@ function useAiConversation(availableModels: AiModelOption[]) {
     });
   };
 
+  const confirmInvoice = (messageId: string, invoiceDraft: AiInvoiceDraft) => {
+    Modal.confirm({
+      title: "¿Emitir esta factura a SUNAT?",
+      content: `La venta ${invoiceDraft.sale.number} se configurará como factura de la serie ${invoiceDraft.series.code} y se enviará a SUNAT por ${invoiceDraft.currency.symbol} ${invoiceDraft.totals.total}. Después de emitirse ya no podrá editarse como borrador.`,
+      okText: "Emitir factura a SUNAT",
+      okButtonProps: { danger: true },
+      cancelText: "Seguir revisando",
+      onOk: async () => {
+        setMessages((current) => current.map((message) => message.id === messageId ? { ...message, invoiceStatus: "issuing" } : message));
+        try {
+          const invoice = await issueInvoice(invoiceDraft);
+          setMessages((current) => current.map((message) => message.id === messageId
+            ? { ...message, invoiceStatus: "issued", invoiceNumber: invoice.number ?? `${invoiceDraft.series.code} · emitida` }
+            : message));
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: ["sales"] }),
+            queryClient.invalidateQueries({ queryKey: ["sale-options"] }),
+            queryClient.invalidateQueries({ queryKey: ["electronic-billing"] }),
+          ]);
+          toast.success(`Factura ${invoice.number ?? invoiceDraft.series.code} enviada a SUNAT.`);
+        } catch (error) {
+          setMessages((current) => current.map((message) => message.id === messageId ? { ...message, invoiceStatus: "ready" } : message));
+          const errorMessage = error instanceof Error ? error.message : "No se pudo emitir la factura.";
+          toast.error(errorMessage);
+          throw error;
+        }
+      },
+    });
+  };
+
   return {
     changeModel,
     confirmQuotation,
     confirmOrder,
     confirmProduction,
     confirmSale,
+    confirmInvoice,
     configured,
     draft,
     loading,
@@ -460,6 +508,12 @@ function ConversationMessages({
           status={message.saleStatus ?? "ready"}
           saleNumber={message.saleNumber}
           onConfirm={() => conversation.confirmSale(message.id, message.saleDraft!)}
+        /> : null}
+        {message.invoiceDraft ? <InvoiceDraftCard
+          draft={message.invoiceDraft}
+          status={message.invoiceStatus ?? "ready"}
+          invoiceNumber={message.invoiceNumber}
+          onConfirm={() => conversation.confirmInvoice(message.id, message.invoiceDraft!)}
         /> : null}
       </div>
     </div>)}
@@ -633,6 +687,52 @@ function SaleDraftCard({
   </div>;
 }
 
+function InvoiceDraftCard({
+  draft,
+  status,
+  invoiceNumber,
+  onConfirm,
+}: {
+  draft: AiInvoiceDraft;
+  status: "ready" | "issuing" | "issued";
+  invoiceNumber?: string;
+  onConfirm: () => void;
+}) {
+  return <div className="ai-chat-quotation-draft ai-chat-invoice-draft">
+    <div className="ai-chat-quotation-heading">
+      <strong>Vista previa de factura</strong>
+      <Tag color={status === "issued" ? "green" : "volcano"}>{status === "issued" ? invoiceNumber ?? "Emitida" : "Sin emitir"}</Tag>
+    </div>
+    <Alert
+      type="warning"
+      showIcon
+      message="La confirmación enviará esta factura a SUNAT."
+      className="ai-chat-invoice-warning"
+    />
+    <dl>
+      <div><dt>Venta</dt><dd>{draft.sale.number}</dd></div>
+      <div><dt>Cliente</dt><dd>{draft.customer.name} · RUC {draft.customer.taxId}</dd></div>
+      <div><dt>Serie</dt><dd>{draft.series.code} · siguiente {draft.series.nextNumber}</dd></div>
+      <div><dt>Emisión</dt><dd>{draft.issueDate}{draft.dueDate ? ` · Vence ${draft.dueDate}` : ""}</dd></div>
+      <div><dt>Pedidos</dt><dd>{draft.salesOrders.join(", ") || "—"}</dd></div>
+      <div><dt>Moneda</dt><dd>{draft.currency.code}</dd></div>
+    </dl>
+    <div className="ai-chat-quotation-lines">
+      {draft.lines.map((line) => <div key={line.sku}>
+        <span>{line.sku} · Talla {line.size}</span>
+        <strong>{line.quantity} × {draft.currency.symbol} {line.unitPrice}</strong>
+      </div>)}
+    </div>
+    <div className="ai-chat-quotation-total">
+      <span>Total con IGV</span>
+      <strong>{draft.currency.symbol} {draft.totals.total}</strong>
+    </div>
+    {status === "issued"
+      ? <Typography.Text type="success">La factura fue enviada; revisa su estado SUNAT en Facturación electrónica.</Typography.Text>
+      : <Button danger type="primary" size="small" icon={<CheckOutlined />} loading={status === "issuing"} onClick={onConfirm}>Emitir factura a SUNAT</Button>}
+  </div>;
+}
+
 function ChatComposer({ conversation, compact = false }: { conversation: Conversation; compact?: boolean }) {
   const [templatesOpen, setTemplatesOpen] = useState(false);
   return <><div className={`ai-chat-composer${compact ? " ai-chat-composer-compact" : ""}`}>
@@ -649,7 +749,7 @@ function ChatComposer({ conversation, compact = false }: { conversation: Convers
           void conversation.send();
         }
       }}
-      placeholder="Consulta datos o prepara una cotización, pedido, producción o venta…"
+      placeholder="Consulta datos o prepara una cotización, pedido, producción, venta o factura…"
       autoSize={{ minRows: compact ? 1 : 2, maxRows: compact ? 4 : 6 }}
       maxLength={4_000}
       disabled={!conversation.configured || conversation.loading}
@@ -678,7 +778,7 @@ export function AiAssistantWorkspace({ availableModels }: { availableModels: AiM
 
   return <div className="ai-assistant-page">
     <div className="page-heading">
-      <ModuleHeadingIntro title="Asistente IA" eyebrow="Operaciones" description="Consulta información y prepara cotizaciones, pedidos, producción o ventas para confirmarlos desde el chat." />
+      <ModuleHeadingIntro title="Asistente IA" eyebrow="Operaciones" description="Consulta información y prepara documentos comerciales o de producción para confirmarlos desde el chat." />
       <Space wrap className="module-actions">
         <ModelSelect availableModels={availableModels} conversation={conversation} />
         <Button icon={<DeleteOutlined />} disabled={!conversation.messages.length || conversation.loading} onClick={resetConversation}>

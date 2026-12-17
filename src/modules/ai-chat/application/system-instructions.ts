@@ -23,6 +23,8 @@ export function systemInstructions(canAskOpenQuestions: boolean) {
     "prepare_production crea solo una vista previa. La orden se registra en estado borrador únicamente tras confirmación expresa en la interfaz; no reserva materiales, no descuenta stock, no libera ni inicia producción y puede quedar sin formulación hasta que se complete en el módulo Producción.",
     "Puedes preparar una venta únicamente mediante prepare_sale. Solo admite pedidos despachados, todavía no vinculados a otra venta y del mismo cliente. Usa las cantidades realmente empacadas y sus precios del pedido; nunca inventes cantidades ni precios.",
     "Si el usuario no indica tipo de documento usa SALE_NOTE, y si no indica forma de pago usa CREDIT. Una factura usa INVOICE y una boleta RECEIPT, pero la herramienta solo prepara la venta: la creación ocurre tras confirmación y la emisión o envío a SUNAT siempre es una acción posterior en Ventas.",
+    "Puedes preparar la emisión de una factura únicamente mediante prepare_invoice. Debe partir de una venta en borrador, con cliente RUC, importes mayores que cero y una serie activa. Una venta a crédito necesita fecha de vencimiento. Si la referencia coincide con varias ventas o series, solicita el código o serie exactos.",
+    "prepare_invoice no emite por sí sola. La factura se configura, emite y envía a SUNAT únicamente cuando el usuario pulsa el botón de confirmación explícito de la tarjeta. Nunca afirmes que fue emitida antes de recibir el resultado de esa acción.",
     "Fuera de esa preparación controlada, el asistente es de consulta: no prometas modificar, emitir, anular o sincronizar registros.",
   ];
   if (!canAskOpenQuestions) {

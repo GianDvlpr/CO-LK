@@ -7,6 +7,7 @@ import { prepareQuotationDraft } from "@/modules/ai-chat/application/quotation-d
 import { prepareOrderDraft } from "@/modules/ai-chat/application/order-draft";
 import { prepareProductionDraft } from "@/modules/ai-chat/application/production-draft";
 import { prepareSaleDraft } from "@/modules/ai-chat/application/sale-draft";
+import { prepareInvoiceDraft } from "@/modules/ai-chat/application/invoice-draft";
 import { searchArchivedElectronicDocuments } from "@/modules/electronic-billing/application/electronic-document-service";
 import type { AiToolDefinition } from "@/modules/ai-chat/domain/types";
 
@@ -160,6 +161,19 @@ export const aiToolDefinitions: AiToolDefinition[] = [
     },
   },
   {
+    name: "prepare_invoice",
+    description: "Prepara la vista previa para emitir a SUNAT una factura desde una venta en borrador. Valida RUC, importes, crédito, serie activa y datos del comprobante. No emite nada por sí sola; la interfaz muestra una confirmación explícita antes del envío.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        saleReference: { type: "string", description: "Código de venta, código de pedido relacionado o nombre del cliente. Usa el código completo de venta cuando haya varias coincidencias." },
+        series: { type: "string", description: "Serie de factura activa, por ejemplo F001. Omítela si la venta ya tiene una serie activa o solo existe una opción." },
+      },
+      required: ["saleReference"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "search_knowledge",
     description: "Busca en la documentación funcional vigente de LKINNOVA. Úsala para preguntas sobre procedimientos, permisos, reglas de negocio, estados, importaciones y uso de módulos. No la uses para obtener datos transaccionales actuales.",
     inputSchema: {
@@ -266,6 +280,7 @@ export async function executeAiTool(database: PrismaClient, companyId: string, n
   if (name === "prepare_order") return prepareOrderDraft(database, companyId, input);
   if (name === "prepare_production") return prepareProductionDraft(database, companyId, input);
   if (name === "prepare_sale") return prepareSaleDraft(database, companyId, input);
+  if (name === "prepare_invoice") return prepareInvoiceDraft(database, companyId, input);
 
   if (name === "search_knowledge") {
     const parsed = searchKnowledgeSchema.parse(input);

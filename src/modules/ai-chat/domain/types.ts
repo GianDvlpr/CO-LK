@@ -30,6 +30,20 @@ export type AiChatResult = {
   orderDraft?: AiOrderDraft;
   productionDraft?: AiProductionDraft;
   saleDraft?: AiSaleDraft;
+  invoiceDraft?: AiInvoiceDraft;
+};
+
+export type AiInvoiceDraft = {
+  sale: { id: string; number: string };
+  customer: { id: string; code: string; name: string; taxId: string; fiscalAddress?: string };
+  salesOrders: string[];
+  series: { code: string; nextNumber: string };
+  issueDate: string;
+  dueDate?: string;
+  paymentMethod: "CASH" | "TRANSFER" | "CARD" | "CREDIT" | "OTHER";
+  currency: { code: string; symbol: string };
+  lines: Array<{ sku: string; product: string; size: string; colors: string; quantity: string; unitPrice: string }>;
+  totals: { subtotal: string; tax: string; total: string };
 };
 
 export type AiSaleDraft = {

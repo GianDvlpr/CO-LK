@@ -63,6 +63,18 @@ const readySale = {
   },
 };
 
+const readyInvoice = {
+  kind: "invoice_preview",
+  ready: true,
+  issues: [],
+  draft: {
+    sale: { number: "VTA-2026-000123" },
+    customer: { name: "CALZADOS JAGUAR SAC" },
+    series: { code: "F001" },
+    totals: { total: "212.49" },
+  },
+};
+
 describe("clientes de proveedores de IA", () => {
   it("ejecuta herramientas con OpenAI y retorna el texto final", async () => {
     const fetcher = vi.fn<typeof fetch>()
@@ -194,6 +206,26 @@ describe("clientes de proveedores de IA", () => {
 
     expect(result.answer).toContain("CALZADOS JAGUAR SAC");
     expect(result.answer).toContain("Confirmar y crear venta");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("finaliza una vista previa de factura sin repetir la herramienta", async () => {
+    const invoiceTool = { ...quotationTool, name: "prepare_invoice", description: "Prepara una factura" };
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({
+      output: [{ type: "function_call", call_id: "invoice-1", name: invoiceTool.name, arguments: "{}" }],
+    }), { status: 200, headers: { "content-type": "application/json" } }));
+
+    const result = await chatWithOpenAi(
+      { provider: "openai", apiKey: "test", model: "test-model", timeoutMs: 5_000, maxToolRounds: 1 },
+      "Responde en español.",
+      [{ role: "user", content: "Prepara la factura de VTA-2026-000123" }],
+      [invoiceTool],
+      vi.fn(async () => readyInvoice),
+      fetcher,
+    );
+
+    expect(result.answer).toContain("VTA-2026-000123");
+    expect(result.answer).toContain("Emitir factura a SUNAT");
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
