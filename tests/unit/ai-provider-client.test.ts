@@ -51,6 +51,18 @@ const readyProduction = {
   },
 };
 
+const readySale = {
+  kind: "sale_preview",
+  ready: true,
+  issues: [],
+  draft: {
+    customer: { name: "CALZADOS JAGUAR SAC" },
+    salesOrders: [{ number: "PED-2026-000123" }],
+    currency: { symbol: "S/" },
+    totals: { total: "460.41" },
+  },
+};
+
 describe("clientes de proveedores de IA", () => {
   it("ejecuta herramientas con OpenAI y retorna el texto final", async () => {
     const fetcher = vi.fn<typeof fetch>()
@@ -162,6 +174,26 @@ describe("clientes de proveedores de IA", () => {
 
     expect(result.answer).toContain("PED-2026-000123");
     expect(result.answer).toContain("Confirmar y crear orden");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("finaliza una vista previa de venta sin repetir la herramienta", async () => {
+    const saleTool = { ...quotationTool, name: "prepare_sale", description: "Prepara una venta" };
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({
+      output: [{ type: "function_call", call_id: "sale-1", name: saleTool.name, arguments: "{}" }],
+    }), { status: 200, headers: { "content-type": "application/json" } }));
+
+    const result = await chatWithOpenAi(
+      { provider: "openai", apiKey: "test", model: "test-model", timeoutMs: 5_000, maxToolRounds: 1 },
+      "Responde en español.",
+      [{ role: "user", content: "Prepara la venta de PED-2026-000123" }],
+      [saleTool],
+      vi.fn(async () => readySale),
+      fetcher,
+    );
+
+    expect(result.answer).toContain("CALZADOS JAGUAR SAC");
+    expect(result.answer).toContain("Confirmar y crear venta");
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 

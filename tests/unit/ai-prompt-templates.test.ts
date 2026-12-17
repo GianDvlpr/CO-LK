@@ -3,7 +3,7 @@ import { fillPromptTemplate, promptTemplateVariables, systemPromptTemplates } fr
 
 describe("plantillas del chat", () => {
   it("mantiene plantillas principales para cotización, pedido y producción", () => {
-    expect(systemPromptTemplates.map((item) => item.id)).toEqual(["system:quotation", "system:order", "system:production"]);
+    expect(systemPromptTemplates.map((item) => item.id)).toEqual(["system:quotation", "system:order", "system:production", "system:sale"]);
     expect(systemPromptTemplates.every((item) => item.system)).toBe(true);
   });
 

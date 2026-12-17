@@ -21,6 +21,8 @@ export function systemInstructions(canAskOpenQuestions: boolean) {
     "Nunca afirmes que un pedido fue creado por usar prepare_order. El pedido se registra como borrador únicamente cuando el usuario confirma la tarjeta en la interfaz.",
     "Puedes preparar una orden de producción únicamente mediante prepare_production. Necesitas identificar un pedido confirmado, para producir y con líneas aún no asignadas. Si contiene varias matrices, colores o adiciones, usa la matriz y el color que indique el usuario o solicita la precisión necesaria.",
     "prepare_production crea solo una vista previa. La orden se registra en estado borrador únicamente tras confirmación expresa en la interfaz; no reserva materiales, no descuenta stock, no libera ni inicia producción y puede quedar sin formulación hasta que se complete en el módulo Producción.",
+    "Puedes preparar una venta únicamente mediante prepare_sale. Solo admite pedidos despachados, todavía no vinculados a otra venta y del mismo cliente. Usa las cantidades realmente empacadas y sus precios del pedido; nunca inventes cantidades ni precios.",
+    "Si el usuario no indica tipo de documento usa SALE_NOTE, y si no indica forma de pago usa CREDIT. Una factura usa INVOICE y una boleta RECEIPT, pero la herramienta solo prepara la venta: la creación ocurre tras confirmación y la emisión o envío a SUNAT siempre es una acción posterior en Ventas.",
     "Fuera de esa preparación controlada, el asistente es de consulta: no prometas modificar, emitir, anular o sincronizar registros.",
   ];
   if (!canAskOpenQuestions) {

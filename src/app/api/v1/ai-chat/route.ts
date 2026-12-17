@@ -23,6 +23,7 @@ export async function POST(request: Request) {
       canCreateQuotation: user.permissions.includes("quotations.create"),
       canCreateOrder: user.permissions.includes("orders.create"),
       canCreateProduction: user.permissions.includes("production.create"),
+      canCreateSale: user.permissions.includes("sales.create"),
       canAskOpenQuestions: user.roles.includes("SUPERADMIN") || user.roles.includes("ADMIN"),
     }, parsed.data);
 

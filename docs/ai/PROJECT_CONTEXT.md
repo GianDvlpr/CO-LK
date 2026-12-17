@@ -216,7 +216,7 @@ El sistema ya implementa:
 - producción por pedido, talla, color, formulaciones C1/C2, máquina, turnos, componentes, reserva, consumo, merma real al cierre y entrada terminada;
 - Excel y PDF de la orden de producción;
 - cotizaciones con PDF, aprobación y conversión a pedido; pedidos manuales o desde foto de producción ya fabricada, Pick & Pack, despacho y ventas con pagos parciales;
-- facturación electrónica SUNAT y asistente IA flotante para consultar datos comerciales y documentación funcional citada; además prepara cotizaciones y pedidos por cliente, matriz y talla, y órdenes de producción a partir de pedidos confirmados pendientes. Todos se crean como borrador solo tras confirmación explícita del usuario. El chat ofrece plantillas principales protegidas y copias personales editables por usuario;
+- facturación electrónica SUNAT y asistente IA flotante para consultar datos comerciales y documentación funcional citada; además prepara cotizaciones y pedidos por cliente, matriz y talla, órdenes de producción a partir de pedidos confirmados pendientes y ventas desde pedidos despachados. Todos se crean como borrador solo tras confirmación explícita del usuario. El chat ofrece plantillas principales protegidas y copias personales editables por usuario;
 - maquinaria y mantenimientos;
 - analítica, calendario, Kanban, biblioteca de pizarras compartidas y notificaciones;
 - plantillas, reportes e importaciones Excel para Compras, Almacén, Recetas, Productos y Pedidos.

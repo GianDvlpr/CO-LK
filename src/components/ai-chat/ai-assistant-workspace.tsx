@@ -18,7 +18,7 @@ import { ModuleHeadingIntro } from "@/components/common/module-heading-intro";
 import { AiModelManager } from "@/components/ai-chat/ai-model-manager";
 import { AiModelRating } from "@/components/ai-chat/ai-model-rating";
 import { AiPromptTemplateManager } from "@/components/ai-chat/ai-prompt-template-manager";
-import type { AiChatMessage, AiChatResult, AiModelOption, AiOrderDraft, AiProductionDraft, AiQuotationDraft } from "@/modules/ai-chat/domain/types";
+import type { AiChatMessage, AiChatResult, AiModelOption, AiOrderDraft, AiProductionDraft, AiQuotationDraft, AiSaleDraft } from "@/modules/ai-chat/domain/types";
 
 type DisplayMessage = AiChatMessage & {
   id: string;
@@ -32,6 +32,9 @@ type DisplayMessage = AiChatMessage & {
   productionDraft?: AiProductionDraft;
   productionStatus?: "ready" | "creating" | "created";
   productionNumber?: string;
+  saleDraft?: AiSaleDraft;
+  saleStatus?: "ready" | "creating" | "created";
+  saleNumber?: string;
 };
 
 const suggestedQuestions = [
@@ -52,6 +55,7 @@ const suggestedQuestions = [
   "Genera una cotización para Clientes varios de la matriz I0034: D39 20 pares y D40 30 pares.",
   "Prepara un pedido para Jaguar de la matriz 924: J34 y J35 30 pares, J36 y J37 35 pares, para producir.",
   "Prepara una orden de producción para el pedido PED-2026-000123 de la matriz 924.",
+  "Prepara una venta a crédito para el pedido despachado PED-2026-000123.",
 ] as const;
 
 function pickSuggestedQuestions() {
@@ -150,6 +154,27 @@ async function createProduction(draft: AiProductionDraft) {
   return payload.data as { id: string; number: string };
 }
 
+async function createSale(draft: AiSaleDraft) {
+  const response = await fetch("/api/v1/sales", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      salesOrderIds: draft.salesOrders.map((order) => order.id),
+      currencyId: draft.currency.id,
+      documentType: draft.documentType,
+      issueDate: draft.issueDate,
+      dueDate: draft.dueDate,
+      exchangeRate: draft.currency.exchangeRate,
+      discountRate: draft.discountRate,
+      paymentMethod: draft.paymentMethod,
+      lines: draft.lines.map((line) => ({ productVariantId: line.productVariantId, unitPrice: line.unitPrice })),
+    }),
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(payload?.error?.message ?? "No se pudo crear la venta.");
+  return payload.data as { id: string; number: string };
+}
+
 function useAiConversation(availableModels: AiModelOption[]) {
   const queryClient = useQueryClient();
   const [modelKey, setModelKey] = useState(availableModels[0]?.key ?? "");
@@ -195,6 +220,8 @@ function useAiConversation(availableModels: AiModelOption[]) {
           orderStatus: result.orderDraft ? "ready" : undefined,
           productionDraft: result.productionDraft,
           productionStatus: result.productionDraft ? "ready" : undefined,
+          saleDraft: result.saleDraft,
+          saleStatus: result.saleDraft ? "ready" : undefined,
         },
       ]);
     } catch (error) {
@@ -287,11 +314,40 @@ function useAiConversation(availableModels: AiModelOption[]) {
     });
   };
 
+  const confirmSale = (messageId: string, saleDraft: AiSaleDraft) => {
+    Modal.confirm({
+      title: "¿Crear esta venta?",
+      content: `Se registrará como borrador para ${saleDraft.customer.name} por ${saleDraft.currency.symbol} ${saleDraft.totals.total}. No se emitirá ni se enviará a SUNAT.`,
+      okText: "Crear venta",
+      cancelText: "Seguir revisando",
+      onOk: async () => {
+        setMessages((current) => current.map((message) => message.id === messageId ? { ...message, saleStatus: "creating" } : message));
+        try {
+          const sale = await createSale(saleDraft);
+          setMessages((current) => current.map((message) => message.id === messageId
+            ? { ...message, saleStatus: "created", saleNumber: sale.number }
+            : message));
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: ["sales"] }),
+            queryClient.invalidateQueries({ queryKey: ["sale-options"] }),
+          ]);
+          toast.success(`Venta ${sale.number} creada como borrador.`);
+        } catch (error) {
+          setMessages((current) => current.map((message) => message.id === messageId ? { ...message, saleStatus: "ready" } : message));
+          const errorMessage = error instanceof Error ? error.message : "No se pudo crear la venta.";
+          toast.error(errorMessage);
+          throw error;
+        }
+      },
+    });
+  };
+
   return {
     changeModel,
     confirmQuotation,
     confirmOrder,
     confirmProduction,
+    confirmSale,
     configured,
     draft,
     loading,
@@ -398,6 +454,12 @@ function ConversationMessages({
           status={message.productionStatus ?? "ready"}
           productionNumber={message.productionNumber}
           onConfirm={() => conversation.confirmProduction(message.id, message.productionDraft!)}
+        /> : null}
+        {message.saleDraft ? <SaleDraftCard
+          draft={message.saleDraft}
+          status={message.saleStatus ?? "ready"}
+          saleNumber={message.saleNumber}
+          onConfirm={() => conversation.confirmSale(message.id, message.saleDraft!)}
         /> : null}
       </div>
     </div>)}
@@ -529,6 +591,48 @@ function ProductionDraftCard({
   </div>;
 }
 
+function SaleDraftCard({
+  draft,
+  status,
+  saleNumber,
+  onConfirm,
+}: {
+  draft: AiSaleDraft;
+  status: "ready" | "creating" | "created";
+  saleNumber?: string;
+  onConfirm: () => void;
+}) {
+  const documentLabels = { INVOICE: "Factura", RECEIPT: "Boleta", SALE_NOTE: "Nota de venta", OTHER: "Otro" } as const;
+  const paymentLabels = { CASH: "Efectivo", TRANSFER: "Transferencia", CARD: "Tarjeta", CREDIT: "Crédito", OTHER: "Otro" } as const;
+  return <div className="ai-chat-quotation-draft ai-chat-sale-draft">
+    <div className="ai-chat-quotation-heading">
+      <strong>Vista previa de venta</strong>
+      <Tag color={status === "created" ? "green" : "cyan"}>{status === "created" ? saleNumber ?? "Creada" : "Borrador sin crear"}</Tag>
+    </div>
+    <dl>
+      <div><dt>Cliente</dt><dd>{draft.customer.code} · {draft.customer.name}</dd></div>
+      <div><dt>Pedidos</dt><dd>{draft.salesOrders.map((order) => order.number).join(", ")}</dd></div>
+      <div><dt>Documento</dt><dd>{documentLabels[draft.documentType]}</dd></div>
+      <div><dt>Forma de pago</dt><dd>{paymentLabels[draft.paymentMethod]}</dd></div>
+      <div><dt>Emisión</dt><dd>{draft.issueDate}{draft.dueDate ? ` · Vence ${draft.dueDate}` : ""}</dd></div>
+      <div><dt>Moneda</dt><dd>{draft.currency.code}{draft.currency.code !== "PEN" ? ` · TC ${draft.currency.exchangeRate}` : ""}</dd></div>
+    </dl>
+    <div className="ai-chat-quotation-lines">
+      {draft.lines.map((line) => <div key={line.productVariantId}>
+        <span>{line.sku} · Talla {line.size}</span>
+        <strong>{line.quantity} × {draft.currency.symbol} {line.unitPrice}</strong>
+      </div>)}
+    </div>
+    <div className="ai-chat-quotation-total">
+      <span>Total con IGV</span>
+      <strong>{draft.currency.symbol} {draft.totals.total}</strong>
+    </div>
+    {status === "created"
+      ? <Typography.Text type="success">La venta quedó en borrador; aún no fue emitida ni enviada a SUNAT.</Typography.Text>
+      : <Button type="primary" size="small" icon={<CheckOutlined />} loading={status === "creating"} onClick={onConfirm}>Confirmar y crear venta</Button>}
+  </div>;
+}
+
 function ChatComposer({ conversation, compact = false }: { conversation: Conversation; compact?: boolean }) {
   const [templatesOpen, setTemplatesOpen] = useState(false);
   return <><div className={`ai-chat-composer${compact ? " ai-chat-composer-compact" : ""}`}>
@@ -545,7 +649,7 @@ function ChatComposer({ conversation, compact = false }: { conversation: Convers
           void conversation.send();
         }
       }}
-      placeholder="Consulta datos o prepara una cotización, pedido u orden de producción…"
+      placeholder="Consulta datos o prepara una cotización, pedido, producción o venta…"
       autoSize={{ minRows: compact ? 1 : 2, maxRows: compact ? 4 : 6 }}
       maxLength={4_000}
       disabled={!conversation.configured || conversation.loading}
@@ -574,7 +678,7 @@ export function AiAssistantWorkspace({ availableModels }: { availableModels: AiM
 
   return <div className="ai-assistant-page">
     <div className="page-heading">
-      <ModuleHeadingIntro title="Asistente IA" eyebrow="Operaciones" description="Consulta información y prepara cotizaciones, pedidos u órdenes de producción para confirmarlos desde el chat." />
+      <ModuleHeadingIntro title="Asistente IA" eyebrow="Operaciones" description="Consulta información y prepara cotizaciones, pedidos, producción o ventas para confirmarlos desde el chat." />
       <Space wrap className="module-actions">
         <ModelSelect availableModels={availableModels} conversation={conversation} />
         <Button icon={<DeleteOutlined />} disabled={!conversation.messages.length || conversation.loading} onClick={resetConversation}>
@@ -672,7 +776,7 @@ export function AiAssistantWidget({ availableModels, isSuperadmin = false, canAs
 
     <ConversationMessages conversation={conversation} suggestions={suggestions} compact />
     <ChatComposer conversation={conversation} compact />
-    <div className="ai-chat-widget-footnote">{canAskOpenQuestions ? "Los borradores de cotización, pedido y producción se crean solo después de tu confirmación." : "Este asistente responde únicamente consultas sobre LK INNOVACION."}</div>
+    <div className="ai-chat-widget-footnote">{canAskOpenQuestions ? "Los borradores comerciales y de producción se crean solo después de tu confirmación." : "Este asistente responde únicamente consultas sobre LK INNOVACION."}</div>
   </aside>
   <AiModelManager open={managerOpen} onClose={() => setManagerOpen(false)} onModelsChange={setModelOptions} />
   </>;

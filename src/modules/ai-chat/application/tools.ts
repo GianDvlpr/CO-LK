@@ -6,6 +6,7 @@ import { searchFunctionalKnowledge } from "@/modules/ai-chat/application/knowled
 import { prepareQuotationDraft } from "@/modules/ai-chat/application/quotation-draft";
 import { prepareOrderDraft } from "@/modules/ai-chat/application/order-draft";
 import { prepareProductionDraft } from "@/modules/ai-chat/application/production-draft";
+import { prepareSaleDraft } from "@/modules/ai-chat/application/sale-draft";
 import { searchArchivedElectronicDocuments } from "@/modules/electronic-billing/application/electronic-document-service";
 import type { AiToolDefinition } from "@/modules/ai-chat/domain/types";
 
@@ -141,6 +142,24 @@ export const aiToolDefinitions: AiToolDefinition[] = [
     },
   },
   {
+    name: "prepare_sale",
+    description: "Prepara una vista previa de venta a partir de uno o varios pedidos despachados del mismo cliente. Usa las cantidades realmente empacadas, conserva los precios de los pedidos y valida que no exista otra venta. No emite ni envía documentos a SUNAT; la interfaz exige confirmación para crear el borrador.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        orderReferences: { type: "array", minItems: 1, maxItems: 20, items: { type: "string" }, description: "Códigos completos de pedidos despachados. Un nombre de cliente solo es válido si identifica un único pedido disponible." },
+        documentType: { type: "string", enum: ["INVOICE", "RECEIPT", "SALE_NOTE", "OTHER"], default: "SALE_NOTE", description: "INVOICE=factura, RECEIPT=boleta, SALE_NOTE=nota de venta. Usa SALE_NOTE si el usuario no indica un tipo." },
+        currencyCode: { type: "string", description: "Código de moneda de tres letras. Omítelo para usar la moneda base de la empresa." },
+        issueDate: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$", description: "Fecha de emisión YYYY-MM-DD. Omítela para usar la fecha actual de Lima." },
+        dueDate: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$", description: "Fecha de vencimiento opcional YYYY-MM-DD." },
+        discountRate: { type: "number", minimum: 0, maximum: 100, default: 0 },
+        paymentMethod: { type: "string", enum: ["CASH", "TRANSFER", "CARD", "CREDIT", "OTHER"], default: "CREDIT", description: "Forma de pago. Usa CREDIT por defecto." },
+      },
+      required: ["orderReferences"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "search_knowledge",
     description: "Busca en la documentación funcional vigente de LKINNOVA. Úsala para preguntas sobre procedimientos, permisos, reglas de negocio, estados, importaciones y uso de módulos. No la uses para obtener datos transaccionales actuales.",
     inputSchema: {
@@ -246,6 +265,7 @@ export async function executeAiTool(database: PrismaClient, companyId: string, n
   if (name === "prepare_quotation") return prepareQuotationDraft(database, companyId, input);
   if (name === "prepare_order") return prepareOrderDraft(database, companyId, input);
   if (name === "prepare_production") return prepareProductionDraft(database, companyId, input);
+  if (name === "prepare_sale") return prepareSaleDraft(database, companyId, input);
 
   if (name === "search_knowledge") {
     const parsed = searchKnowledgeSchema.parse(input);
