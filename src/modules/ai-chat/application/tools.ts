@@ -5,6 +5,8 @@ import { paymentSummary, saleTotals } from "@/modules/sales/domain/sale-calculat
 import { searchFunctionalKnowledge } from "@/modules/ai-chat/application/knowledge-search";
 import { prepareQuotationDraft } from "@/modules/ai-chat/application/quotation-draft";
 import { prepareOrderDraft } from "@/modules/ai-chat/application/order-draft";
+import { prepareOrderConfirmation } from "@/modules/ai-chat/application/order-confirmation";
+import { prepareQuotationAction, quotationActionForTool } from "@/modules/ai-chat/application/quotation-action";
 import { prepareProductionDraft } from "@/modules/ai-chat/application/production-draft";
 import { prepareSaleDraft } from "@/modules/ai-chat/application/sale-draft";
 import { prepareInvoiceDraft } from "@/modules/ai-chat/application/invoice-draft";
@@ -58,6 +60,28 @@ const commonDateProperties = {
 
 export const aiToolDefinitions: AiToolDefinition[] = [
   ...operationalSearchTools,
+  ...[
+    { name: "prepare_quotation_approval", description: "Prepara la vista previa de aprobación de una cotización existente vigente, en borrador o enviada. No la aprueba." },
+    { name: "prepare_quotation_conversion", description: "Prepara la vista previa para convertir una cotización aprobada en un pedido en borrador. No crea ni confirma el pedido." },
+  ].map((tool) => ({
+    ...tool,
+    inputSchema: {
+      type: "object",
+      properties: { quotationReference: { type: "string", description: "Código completo o correlativo tal como lo escribió el usuario, por ejemplo COT-2026-000003 o 0003." } },
+      required: ["quotationReference"],
+      additionalProperties: false,
+    },
+  })),
+  {
+    name: "prepare_order_confirmation",
+    description: "Prepara la confirmación de un pedido existente en borrador. Úsala si el usuario pide confirmar un pedido. Devuelve solo una vista previa y la acción se ejecuta al pulsar Confirmar pedido en la interfaz.",
+    inputSchema: {
+      type: "object",
+      properties: { orderReference: { type: "string", description: "Código completo o correlativo del pedido, por ejemplo PED-2026-000003 o 0003. Envía la referencia tal como la escribió el usuario." } },
+      required: ["orderReference"],
+      additionalProperties: false,
+    },
+  },
   {
     name: "prepare_sender_guide",
     description: "Prepara una vista previa de guía de remisión remitente SUNAT (tipo 09) desde una venta. Obtiene destinatario y bienes de la venta, y partida de la sucursal principal. No la confundas con una guía transportista ni la emitas sin confirmación.",
@@ -340,9 +364,12 @@ function saleFinancials(sale: {
 }
 
 export async function executeAiTool(database: PrismaClient, companyId: string, name: string, input: unknown, userMessage = "") {
+  const quotationAction = quotationActionForTool(name);
+  if (quotationAction) return prepareQuotationAction(database, companyId, quotationAction, input);
   if (isOperationalTool(name)) return searchOperations(database, companyId, name, input);
   if (name === "prepare_quotation") return prepareQuotationDraft(database, companyId, input, userMessage);
   if (name === "prepare_order") return prepareOrderDraft(database, companyId, input, userMessage);
+  if (name === "prepare_order_confirmation") return prepareOrderConfirmation(database, companyId, input);
   if (name === "prepare_production") return prepareProductionDraft(database, companyId, input);
   if (name === "prepare_sale") return prepareSaleDraft(database, companyId, input);
   if (name === "prepare_invoice") return prepareInvoiceDraft(database, companyId, input);

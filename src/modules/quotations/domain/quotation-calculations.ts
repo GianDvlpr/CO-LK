@@ -5,6 +5,10 @@ export type QuotationAmountInput = {
   unitPrice: Decimal.Value;
 };
 
+export function convertedOrderUnitPrice(unitPrice: Decimal.Value, exchangeRate: Decimal.Value, discountRate: Decimal.Value) {
+  return new Decimal(unitPrice).mul(exchangeRate).mul(new Decimal(1).sub(new Decimal(discountRate).div(100))).toDecimalPlaces(5);
+}
+
 export function quotationTotals(
   lines: QuotationAmountInput[],
   discountRate: Decimal.Value,

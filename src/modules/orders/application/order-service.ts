@@ -48,10 +48,13 @@ export async function updateSalesOrder(database: PrismaClient, command: { compan
   });
 }
 
-export async function confirmSalesOrder(database: PrismaClient, command: { companyId: string; userId: string; orderId: string }) {
+export async function confirmSalesOrder(database: PrismaClient, command: { companyId: string; userId: string; orderId: string; expectedUpdatedAt?: Date }) {
   return database.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM sales_orders WHERE id = ${command.orderId}::uuid FOR UPDATE`; const order = await tx.salesOrder.findFirst({ where: { id: command.orderId, companyId: command.companyId }, include: { lines: { include: { productVariant: true } } } });
     if (!order) throw new OrderError("ORDER_NOT_FOUND", "El pedido no existe."); if (order.status !== "DRAFT") throw new OrderError("ORDER_INVALID_STATE", "Solo puede confirmarse un pedido en borrador.");
+    if (command.expectedUpdatedAt && order.updatedAt.getTime() !== command.expectedUpdatedAt.getTime()) {
+      throw new OrderError("ORDER_CHANGED", "El pedido cambió después de la vista previa. Solicita una nueva antes de confirmarlo.");
+    }
     if (order.fulfillment !== "TO_PRODUCE") {
       const warehouse = await mainWarehouse(tx, command.companyId); if (!warehouse) throw new OrderError("ORDER_NO_WAREHOUSE", "No existe un almacén activo para reservar stock.");
       for (const line of order.lines) { const itemId = line.productVariant.inventoryItemId; await lock(tx, warehouse.id, itemId); const balance = await tx.stockBalance.findFirst({ where: { warehouseId: warehouse.id, itemId, lotId: null } }); const available = new Decimal(balance?.onHandQuantity.toString() ?? 0).sub(balance?.reservedQuantity.toString() ?? 0); if (!balance || available.lessThan(line.quantity.toString())) throw new OrderError("ORDER_INSUFFICIENT_STOCK", `No existe stock disponible suficiente para ${line.productVariant.sku}.`); await tx.stockBalance.update({ where: { id: balance.id }, data: { reservedQuantity: { increment: line.quantity } } }); await tx.stockReservation.create({ data: { itemId, warehouseId: warehouse.id, referenceType: "SALES_ORDER", referenceId: order.id, quantity: line.quantity } }); }

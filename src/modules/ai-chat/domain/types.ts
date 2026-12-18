@@ -27,11 +27,35 @@ export type AiChatResult = {
   answer: string;
   toolsUsed: string[];
   quotationDraft?: AiQuotationDraft;
+  quotationAction?: AiQuotationAction;
   orderDraft?: AiOrderDraft;
+  orderConfirmation?: AiOrderConfirmation;
   productionDraft?: AiProductionDraft;
   saleDraft?: AiSaleDraft;
   invoiceDraft?: AiInvoiceDraft;
   guideDraft?: AiGuideDraft;
+};
+
+export type AiQuotationAction = {
+  id: string;
+  number: string;
+  action: "approve" | "convert";
+  status: "DRAFT" | "SENT" | "APPROVED";
+  customer: { code: string; name: string };
+  validUntil: string;
+  updatedAt: string;
+  currencyCode: string;
+  total: string;
+  lines: { sku: string; quantity: string; unitPrice: string }[];
+};
+
+export type AiOrderConfirmation = {
+  id: string;
+  number: string;
+  customer: { code: string; name: string };
+  fulfillment: "TO_PRODUCE" | "FROM_STOCK";
+  totalPairs: string;
+  updatedAt: string;
 };
 
 export type AiGuideDraft = {

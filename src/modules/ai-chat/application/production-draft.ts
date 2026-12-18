@@ -3,6 +3,7 @@ import Decimal from "decimal.js";
 import { z } from "zod";
 import { productVariantColorLabel } from "@/modules/products/domain/product-sku";
 import type { AiProductionDraft } from "@/modules/ai-chat/domain/types";
+import { orderNumberFilter, orderReferenceSchema } from "@/modules/ai-chat/application/order-reference";
 
 const isoDate = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -12,10 +13,7 @@ const optionalText = z.preprocess(
 );
 
 export const prepareProductionSchema = z.object({
-  orderReference: z.preprocess(
-    (value) => typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? String(value) : value,
-    z.string().trim().min(1).max(120),
-  ),
+  orderReference: orderReferenceSchema,
   matrixCode: optionalText,
   color: optionalText,
   warehouseCode: optionalText,
@@ -61,14 +59,11 @@ function limaDate() {
 export async function prepareProductionDraft(database: PrismaClient, companyId: string, rawInput: unknown): Promise<ProductionPreparationResult> {
   const input = prepareProductionSchema.parse(rawInput);
   const reference = input.orderReference;
-  const fullCode = /^PED-(\d{4})-(\d{1,12})$/i.exec(reference);
-  const suffix = /^\d{1,12}$/.test(reference) ? reference.replace(/^0+(?=\d)/, "").padStart(6, "0") : undefined;
-  const explicitCode = Boolean(fullCode || suffix);
+  const number = orderNumberFilter(reference);
   const orders = await database.salesOrder.findMany({
     where: {
       companyId,
-      ...(fullCode ? { number: `PED-${fullCode[1]}-${fullCode[2].replace(/^0+(?=\d)/, "").padStart(6, "0")}` }
-        : suffix ? { number: { startsWith: "PED-", endsWith: `-${suffix}` } }
+      ...(number ? { number }
         : {
           fulfillment: "TO_PRODUCE" as const,
           status: { in: ["CONFIRMED" as const, "IN_PRODUCTION" as const] },
@@ -118,7 +113,7 @@ export async function prepareProductionDraft(database: PrismaClient, companyId: 
     const examples = orders.slice(0, 5).map((item) => item.number).join(", ");
     return invalid(
       [orders.length ? `La referencia coincide con varios pedidos (${examples}). Indica el código completo del pedido.`
-        : explicitCode ? `No encontré un pedido que coincida con «${reference}».`
+        : number ? `No encontré un pedido que coincida con «${reference}».`
         : "No encontré un pedido confirmado, para producir y con líneas pendientes que coincida con la referencia."],
       orders.length ? { orders: orders.map((item) => ({ number: item.number, customer: item.customer.name })) } : undefined,
     );

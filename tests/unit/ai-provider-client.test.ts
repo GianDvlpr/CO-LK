@@ -90,6 +90,27 @@ const readySenderGuide = {
 };
 
 describe("clientes de proveedores de IA", () => {
+  it("prepara la confirmación de un pedido y deja la acción en el botón", async () => {
+    const confirmationTool = { ...tool, name: "prepare_order_confirmation" };
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({
+      output: [{
+        type: "function_call", call_id: "confirm-1", name: confirmationTool.name,
+        arguments: JSON.stringify({ orderReference: "0003" }),
+      }],
+    }));
+    const execute = vi.fn(async () => ({ kind: "order_confirmation", ready: true, draft: { number: "PED-2026-000003" } }));
+    const result = await chatWithOpenAi(
+      { provider: "openai", apiKey: "test", model: "test-model", timeoutMs: 5_000, maxToolRounds: 1 },
+      "Responde en español.",
+      [{ role: "user", content: "Confirma el pedido 0003" }],
+      [confirmationTool], execute, fetcher,
+    );
+    expect(result.answer).toContain("pulsa «Confirmar pedido»");
+    expect(result.answer).toContain("PED-2026-000003");
+    expect(execute).toHaveBeenCalledWith(confirmationTool.name, { orderReference: "0003" });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
   it("ejecuta herramientas con OpenAI y retorna el texto final", async () => {
     const fetcher = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(new Response(JSON.stringify({

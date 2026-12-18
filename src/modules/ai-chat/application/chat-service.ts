@@ -5,6 +5,8 @@ import { AiChatError } from "@/modules/ai-chat/application/errors";
 import { aiToolDefinitions, executeAiTool } from "@/modules/ai-chat/application/tools";
 import { isReadyQuotationPreparation } from "@/modules/ai-chat/application/quotation-draft";
 import { isReadyOrderPreparation } from "@/modules/ai-chat/application/order-draft";
+import { isReadyOrderConfirmation } from "@/modules/ai-chat/application/order-confirmation";
+import { isReadyQuotationAction, quotationActionForTool } from "@/modules/ai-chat/application/quotation-action";
 import { isReadyProductionPreparation } from "@/modules/ai-chat/application/production-draft";
 import { isReadySalePreparation } from "@/modules/ai-chat/application/sale-draft";
 import { isReadyInvoicePreparation } from "@/modules/ai-chat/application/invoice-draft";
@@ -52,16 +54,24 @@ export async function answerAiChat(
   await consumeAiChatQuota(database, actor.companyId, actor.userId);
 
   let quotationDraft: AiChatResult["quotationDraft"];
+  let quotationAction: AiChatResult["quotationAction"];
   let orderDraft: AiChatResult["orderDraft"];
+  let orderConfirmation: AiChatResult["orderConfirmation"];
   let productionDraft: AiChatResult["productionDraft"];
   let saleDraft: AiChatResult["saleDraft"];
   let invoiceDraft: AiChatResult["invoiceDraft"];
   let guideDraft: AiChatResult["guideDraft"];
   const canReadOperations = (name: string) => !isOperationalTool(name) || actor.permissions.includes(operationalReadPermissions[name]);
+  const canActOnQuotation = (name: string) => {
+    const action = quotationActionForTool(name);
+    return !action || actor.permissions.includes(`quotations.${action}`);
+  };
   const tools = aiToolDefinitions.filter((tool) =>
     canReadOperations(tool.name)
+    && canActOnQuotation(tool.name)
     && (tool.name !== "prepare_quotation" || actor.canCreateQuotation)
     && (tool.name !== "prepare_order" || actor.canCreateOrder)
+    && (tool.name !== "prepare_order_confirmation" || actor.permissions.includes("orders.confirm"))
     && (tool.name !== "prepare_production" || actor.canCreateProduction)
     && (tool.name !== "prepare_sale" || actor.canCreateSale)
     && (tool.name !== "prepare_invoice" || actor.canIssueSale)
@@ -71,6 +81,12 @@ export async function answerAiChat(
     try {
       if (!canReadOperations(name)) {
         throw new AiChatError("AI_TOOL_FORBIDDEN", "No tienes permiso para consultar ese módulo.", 403);
+      }
+      if (!canActOnQuotation(name)) {
+        throw new AiChatError("AI_TOOL_FORBIDDEN", "No tienes permiso para aplicar esa acción en Cotizaciones.", 403);
+      }
+      if (name === "prepare_order_confirmation" && !actor.permissions.includes("orders.confirm")) {
+        throw new AiChatError("AI_TOOL_FORBIDDEN", "No tienes permiso para confirmar pedidos.", 403);
       }
       if (name === "prepare_quotation" && !actor.canCreateQuotation) {
         throw new AiChatError("AI_TOOL_FORBIDDEN", "No tienes permiso para crear cotizaciones.", 403);
@@ -92,7 +108,9 @@ export async function answerAiChat(
       }
       const result = await executeAiTool(database, actor.companyId, name, input, latestUserMessage);
       if (isReadyQuotationPreparation(result)) quotationDraft = result.draft;
+      if (isReadyQuotationAction(result)) quotationAction = result.draft;
       if (isReadyOrderPreparation(result)) orderDraft = result.draft;
+      if (isReadyOrderConfirmation(result)) orderConfirmation = result.draft;
       if (isReadyProductionPreparation(result)) productionDraft = result.draft;
       if (isReadySalePreparation(result)) saleDraft = result.draft;
       if (isReadyInvoicePreparation(result)) invoiceDraft = result.draft;
@@ -128,5 +146,5 @@ export async function answerAiChat(
     : request.provider === "anthropic"
       ? await chatWithAnthropic(config, instructions, request.messages, tools, execute)
       : await chatWithOpenAiCompatible(config, instructions, request.messages, tools, execute);
-  return { ...result, ...(quotationDraft ? { quotationDraft } : {}), ...(orderDraft ? { orderDraft } : {}), ...(productionDraft ? { productionDraft } : {}), ...(saleDraft ? { saleDraft } : {}), ...(invoiceDraft ? { invoiceDraft } : {}), ...(guideDraft ? { guideDraft } : {}) };
+  return { ...result, ...(quotationDraft ? { quotationDraft } : {}), ...(quotationAction ? { quotationAction } : {}), ...(orderDraft ? { orderDraft } : {}), ...(orderConfirmation ? { orderConfirmation } : {}), ...(productionDraft ? { productionDraft } : {}), ...(saleDraft ? { saleDraft } : {}), ...(invoiceDraft ? { invoiceDraft } : {}), ...(guideDraft ? { guideDraft } : {}) };
 }

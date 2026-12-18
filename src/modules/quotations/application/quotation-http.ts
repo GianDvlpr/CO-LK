@@ -22,7 +22,7 @@ export const quotationInputSchema = z.object({
 
 export function knownQuotationError(error: unknown) {
   if (error instanceof AuthError) return apiError(error.code, error.message, error.status);
-  if (error instanceof QuotationError) return apiError(error.code, error.message, error.code === "QUOTATION_NOT_FOUND" ? 404 : 422);
+  if (error instanceof QuotationError) return apiError(error.code, error.message, error.code === "QUOTATION_NOT_FOUND" ? 404 : error.code === "QUOTATION_CHANGED" ? 409 : 422);
   if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return apiError("QUOTATION_DUPLICATE", "El número de cotización ya existe.", 409);
   return null;
 }

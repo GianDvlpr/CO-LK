@@ -85,6 +85,31 @@ function openAiText(response: JsonObject) {
 }
 
 function preparationToolAnswer(name: string, result: unknown) {
+  if (name === "prepare_quotation_approval" || name === "prepare_quotation_conversion") {
+    const preparation = asObject(result);
+    if (preparation?.kind !== "quotation_action") return null;
+    if (preparation.ready === false && Array.isArray(preparation.issues)) {
+      return preparation.issues.filter((issue): issue is string => typeof issue === "string").join("\n");
+    }
+    const draft = asObject(preparation.draft);
+    if (preparation.ready === true && typeof draft?.number === "string") {
+      const button = name === "prepare_quotation_approval" ? "Aprobar cotización" : "Convertir en pedido";
+      return `Revisa la cotización ${draft.number} y pulsa «${button}» para aplicar el cambio.`;
+    }
+    return null;
+  }
+  if (name === "prepare_order_confirmation") {
+    const preparation = asObject(result);
+    if (preparation?.kind !== "order_confirmation") return null;
+    if (preparation.ready === false && Array.isArray(preparation.issues)) {
+      return preparation.issues.filter((issue): issue is string => typeof issue === "string").join("\n");
+    }
+    const draft = asObject(preparation.draft);
+    if (preparation.ready === true && typeof draft?.number === "string") {
+      return `Revisa el pedido ${draft.number} y pulsa «Confirmar pedido» para aplicar el cambio.`;
+    }
+    return null;
+  }
   if (name !== "prepare_quotation" && name !== "prepare_order" && name !== "prepare_production" && name !== "prepare_sale" && name !== "prepare_invoice" && name !== "prepare_sender_guide" && name !== "prepare_carrier_guide") return null;
   const isOrder = name === "prepare_order";
   const isProduction = name === "prepare_production";

@@ -1,7 +1,7 @@
 import Decimal from "decimal.js";
 import { Prisma, type PrismaClient, type QuotationStatus } from "@prisma/client";
 import { nextBusinessCode } from "@/lib/database/business-code";
-import { effectiveQuotationStatus } from "@/modules/quotations/domain/quotation-calculations";
+import { convertedOrderUnitPrice, effectiveQuotationStatus } from "@/modules/quotations/domain/quotation-calculations";
 
 export class QuotationError extends Error {
   constructor(public readonly code: string, message: string) {
@@ -124,11 +124,18 @@ const transitions: Record<"send" | "approve" | "reject", { from: QuotationStatus
   reject: { from: ["DRAFT", "SENT"], to: "REJECTED", action: "REJECT" },
 };
 
-export async function transitionQuotation(database: PrismaClient, command: { companyId: string; userId: string; quotationId: string; transition: keyof typeof transitions }) {
+function checkQuotationRevision(current: { updatedAt: Date }, expectedUpdatedAt?: Date) {
+  if (expectedUpdatedAt && current.updatedAt.getTime() !== expectedUpdatedAt.getTime()) {
+    throw new QuotationError("QUOTATION_CHANGED", "La cotización cambió. Solicita una nueva vista previa antes de continuar.");
+  }
+}
+
+export async function transitionQuotation(database: PrismaClient, command: { companyId: string; userId: string; quotationId: string; transition: keyof typeof transitions; expectedUpdatedAt?: Date }) {
   return database.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM quotations WHERE id = ${command.quotationId}::uuid FOR UPDATE`;
     const current = await tx.quotation.findFirst({ where: { id: command.quotationId, companyId: command.companyId } });
     if (!current) throw new QuotationError("QUOTATION_NOT_FOUND", "La cotización no existe.");
+    checkQuotationRevision(current, command.expectedUpdatedAt);
     const effective = effectiveQuotationStatus(current.status, current.validUntil);
     if (effective === "EXPIRED") {
       throw new QuotationError("QUOTATION_EXPIRED", "La cotización está vencida.");
@@ -141,16 +148,16 @@ export async function transitionQuotation(database: PrismaClient, command: { com
   });
 }
 
-export async function convertQuotationToOrder(database: PrismaClient, command: { companyId: string; userId: string; quotationId: string }) {
+export async function convertQuotationToOrder(database: PrismaClient, command: { companyId: string; userId: string; quotationId: string; expectedUpdatedAt?: Date }) {
   return database.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM quotations WHERE id = ${command.quotationId}::uuid FOR UPDATE`;
     const quotation = await tx.quotation.findFirst({ where: { id: command.quotationId, companyId: command.companyId }, include: { lines: { include: { productVariant: { select: { active: true, product: { select: { active: true } } } } } } } });
     if (!quotation) throw new QuotationError("QUOTATION_NOT_FOUND", "La cotización no existe.");
+    checkQuotationRevision(quotation, command.expectedUpdatedAt);
     if (quotation.status !== "APPROVED" || quotation.salesOrderId) throw new QuotationError("QUOTATION_INVALID_STATE", "Solo una cotización aprobada y no convertida puede generar un pedido.");
     if (quotation.lines.some((line) => !line.productVariant.active || !line.productVariant.product.active)) throw new QuotationError("QUOTATION_INVALID_REFERENCE", "Algún producto de la cotización ya no está activo.");
     const requestedAt = new Date();
     const number = await nextBusinessCode(tx, command.companyId, "SALES_ORDER", requestedAt);
-    const factor = new Decimal(1).sub(new Decimal(quotation.discountRate.toString()).div(100));
     const order = await tx.salesOrder.create({
       data: {
         companyId: command.companyId,
@@ -159,7 +166,7 @@ export async function convertQuotationToOrder(database: PrismaClient, command: {
         requestedAt,
         promisedAt: quotation.promisedAt,
         notes: [`Generado desde ${quotation.number}.`, quotation.notes].filter(Boolean).join(" "),
-        lines: { create: quotation.lines.map((line) => ({ productVariantId: line.productVariantId, quantity: line.quantity, unitPrice: new Decimal(line.unitPrice.toString()).mul(quotation.exchangeRate.toString()).mul(factor).toDecimalPlaces(5) })) },
+        lines: { create: quotation.lines.map((line) => ({ productVariantId: line.productVariantId, quantity: line.quantity, unitPrice: convertedOrderUnitPrice(line.unitPrice.toString(), quotation.exchangeRate.toString(), quotation.discountRate.toString()) })) },
       },
     });
     await tx.quotation.update({ where: { id: quotation.id }, data: { status: "CONVERTED", salesOrderId: order.id } });

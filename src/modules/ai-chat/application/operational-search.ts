@@ -1,6 +1,7 @@
 import { Prisma, ProductionOrderStatus, QuotationStatus, SalesOrderStatus, type PrismaClient } from "@prisma/client";
 import { z } from "zod";
 import type { AiToolDefinition } from "@/modules/ai-chat/domain/types";
+import { orderNumberFilter } from "@/modules/ai-chat/application/order-reference";
 
 export const operationalReadPermissions = {
   search_orders: "orders.read",
@@ -112,7 +113,7 @@ export async function searchOperations(database: PrismaClient, companyId: string
   if (name === "search_orders") {
     const unassigned = status === "UNASSIGNED_PRODUCTION";
     const where: Prisma.SalesOrderWhereInput = {
-      companyId, customerId: customer?.id, number: code, requestedAt: dateRange,
+      companyId, customerId: customer?.id, number: code ? orderNumberFilter(code) ?? code : undefined, requestedAt: dateRange,
       status: status === "PENDING" ? { notIn: ["CANCELLED", "DISPATCHED"] }
         : unassigned ? { in: ["CONFIRMED", "IN_PRODUCTION"] } : status as SalesOrderStatus | undefined,
       ...(unassigned ? { fulfillment: "TO_PRODUCE", lines: { some: { productionOrderId: null } } } : {}),

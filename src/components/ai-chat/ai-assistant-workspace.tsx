@@ -19,7 +19,7 @@ import { ModuleHeadingIntro } from "@/components/common/module-heading-intro";
 import { AiModelManager } from "@/components/ai-chat/ai-model-manager";
 import { AiModelRating } from "@/components/ai-chat/ai-model-rating";
 import { AiPromptTemplateManager } from "@/components/ai-chat/ai-prompt-template-manager";
-import type { AiChatMessage, AiChatResult, AiGuideDraft, AiInvoiceDraft, AiModelOption, AiOrderDraft, AiProductionDraft, AiQuotationDraft, AiSaleDraft } from "@/modules/ai-chat/domain/types";
+import type { AiChatMessage, AiChatResult, AiGuideDraft, AiInvoiceDraft, AiModelOption, AiOrderConfirmation, AiOrderDraft, AiProductionDraft, AiQuotationAction, AiQuotationDraft, AiSaleDraft } from "@/modules/ai-chat/domain/types";
 
 type DisplayMessage = AiChatMessage & {
   id: string;
@@ -27,9 +27,14 @@ type DisplayMessage = AiChatMessage & {
   quotationDraft?: AiQuotationDraft;
   quotationStatus?: "ready" | "creating" | "created";
   quotationNumber?: string;
+  quotationAction?: AiQuotationAction;
+  quotationActionStatus?: "saving" | "done" | "stale";
+  convertedOrderNumber?: string;
   orderDraft?: AiOrderDraft;
   orderStatus?: "ready" | "creating" | "created";
   orderNumber?: string;
+  orderConfirmation?: AiOrderConfirmation;
+  orderConfirmationStatus?: "confirming" | "confirmed" | "stale";
   productionDraft?: AiProductionDraft;
   productionStatus?: "ready" | "creating" | "created";
   productionNumber?: string;
@@ -247,8 +252,10 @@ function useAiConversation(availableModels: AiModelOption[]) {
           role: "assistant",
           content: result.answer,
           quotationDraft: result.quotationDraft,
+          quotationAction: result.quotationAction,
           quotationStatus: result.quotationDraft ? "ready" : undefined,
           orderDraft: result.orderDraft,
+          orderConfirmation: result.orderConfirmation,
           orderStatus: result.orderDraft ? "ready" : undefined,
           productionDraft: result.productionDraft,
           productionStatus: result.productionDraft ? "ready" : undefined,
@@ -297,6 +304,37 @@ function useAiConversation(availableModels: AiModelOption[]) {
     });
   };
 
+  const applyQuotationAction = async (preview: AiQuotationAction) => {
+    const update = (status: DisplayMessage["quotationActionStatus"], convertedOrderNumber?: string) => setMessages((current) => current.map((message) =>
+      message.quotationAction?.id === preview.id && message.quotationAction.action === preview.action && message.quotationAction.updatedAt === preview.updatedAt
+        ? { ...message, quotationActionStatus: status, convertedOrderNumber } : message,
+    ));
+    update("saving");
+    try {
+      const response = await fetch(`/api/v1/quotations/${encodeURIComponent(preview.id)}/${preview.action}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ expectedUpdatedAt: preview.updatedAt }),
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) {
+        const code = payload?.error?.code;
+        update(["QUOTATION_CHANGED", "QUOTATION_INVALID_STATE", "QUOTATION_EXPIRED", "QUOTATION_NOT_FOUND", "QUOTATION_INVALID_REFERENCE"].includes(code) ? "stale" : undefined);
+        toast.error(payload?.error?.message ?? "No se pudo aplicar la acción.");
+        return;
+      }
+      const number = payload?.data?.salesOrderNumber;
+      update("done", number);
+      toast.success(preview.action === "approve" ? `Cotización ${preview.number} aprobada.`
+        : number ? `Pedido ${number} creado como borrador.` : "Pedido creado como borrador.");
+      const keys = preview.action === "convert" ? ["quotations", "orders"] : ["quotations"];
+      void Promise.all(keys.map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
+    } catch {
+      update("stale");
+      toast.error("No se pudo verificar el resultado. Consulta el estado de la cotización antes de reintentar.");
+    }
+  };
+
   const confirmOrder = (messageId: string, orderDraft: AiOrderDraft) => {
     Modal.confirm({
       title: "¿Crear este pedido?",
@@ -320,6 +358,35 @@ function useAiConversation(availableModels: AiModelOption[]) {
         }
       },
     });
+  };
+
+  const confirmExistingOrder = async (preview: AiOrderConfirmation) => {
+    const update = (status: DisplayMessage["orderConfirmationStatus"]) => setMessages((current) => current.map((message) =>
+      message.orderConfirmation?.id === preview.id && message.orderConfirmation.updatedAt === preview.updatedAt
+        ? { ...message, orderConfirmationStatus: status } : message,
+    ));
+    update("confirming");
+    try {
+      const response = await fetch(`/api/v1/orders/${encodeURIComponent(preview.id)}/confirm`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ expectedUpdatedAt: preview.updatedAt }),
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) {
+        const code = payload?.error?.code;
+        update(["ORDER_CHANGED", "ORDER_INVALID_STATE", "ORDER_NOT_FOUND"].includes(code) ? "stale" : undefined);
+        toast.error(payload?.error?.message ?? "No se pudo confirmar el pedido.");
+        return;
+      }
+      update("confirmed");
+      toast.success(`Pedido ${preview.number} confirmado.`);
+      void Promise.all(["orders", "production-pending-orders", "pick-pack-options", "inventory", "kardex", "calendar"].map((key) =>
+        queryClient.invalidateQueries({ queryKey: [key] })));
+    } catch {
+      update(undefined);
+      toast.error("No se pudo verificar la confirmación. Consulta el estado del pedido antes de reintentar.");
+    }
   };
 
   const confirmProduction = (messageId: string, productionDraft: AiProductionDraft) => {
@@ -438,7 +505,9 @@ function useAiConversation(availableModels: AiModelOption[]) {
   return {
     changeModel,
     confirmQuotation,
+    applyQuotationAction,
     confirmOrder,
+    confirmExistingOrder,
     confirmProduction,
     confirmSale,
     confirmInvoice,
@@ -538,11 +607,22 @@ function ConversationMessages({
           quotationNumber={message.quotationNumber}
           onConfirm={() => conversation.confirmQuotation(message.id, message.quotationDraft!)}
         /> : null}
+        {message.quotationAction ? <QuotationActionCard
+          preview={message.quotationAction}
+          status={message.quotationActionStatus}
+          orderNumber={message.convertedOrderNumber}
+          onConfirm={() => void conversation.applyQuotationAction(message.quotationAction!)}
+        /> : null}
         {message.orderDraft ? <OrderDraftCard
           draft={message.orderDraft}
           status={message.orderStatus ?? "ready"}
           orderNumber={message.orderNumber}
           onConfirm={() => conversation.confirmOrder(message.id, message.orderDraft!)}
+        /> : null}
+        {message.orderConfirmation ? <OrderConfirmationCard
+          preview={message.orderConfirmation}
+          status={message.orderConfirmationStatus}
+          onConfirm={() => void conversation.confirmExistingOrder(message.orderConfirmation!)}
         /> : null}
         {message.productionDraft ? <ProductionDraftCard
           draft={message.productionDraft}
@@ -616,6 +696,49 @@ function QuotationDraftCard({
   </div>;
 }
 
+function QuotationActionCard({ preview, status, orderNumber, onConfirm }: {
+  preview: AiQuotationAction;
+  status?: DisplayMessage["quotationActionStatus"];
+  orderNumber?: string;
+  onConfirm: () => void;
+}) {
+  const convert = preview.action === "convert";
+  const labels = { DRAFT: "Borrador", SENT: "Enviada", APPROVED: "Aprobada" };
+  return <div className="ai-chat-quotation-draft">
+    <div className="ai-chat-quotation-heading">
+      <strong>{preview.number}</strong>
+      <Tag color={status === "done" ? "green" : status === "stale" ? "gold" : "default"}>
+        {status === "done" ? convert ? "Convertida" : "Aprobada"
+          : status === "stale" ? "Vista previa desactualizada" : labels[preview.status]}
+      </Tag>
+    </div>
+    <dl>
+      <div><dt>Cliente</dt><dd>{preview.customer.name}</dd></div>
+      <div><dt>Vigencia</dt><dd>{preview.validUntil}</dd></div>
+    </dl>
+    <div className="ai-chat-quotation-lines">
+      {preview.lines.map((line) => <div key={line.sku}>
+        <span>{line.sku}</span>
+        <strong>{line.quantity} × {preview.currencyCode} {line.unitPrice}</strong>
+      </div>)}
+    </div>
+    <div className="ai-chat-quotation-total">
+      <span>{convert ? "Total neto del pedido" : "Total con IGV"}</span>
+      <strong>{preview.currencyCode} {preview.total}</strong>
+    </div>
+    {status === "done" && convert && orderNumber ? <Typography.Text type="success">Pedido {orderNumber} creado en borrador.</Typography.Text> : null}
+    {status === "stale" ? <Typography.Text>Solicita una nueva vista previa para continuar.</Typography.Text> : null}
+    {status !== "done" && status !== "stale" ? <>
+      <Typography.Text type="secondary">{convert
+        ? "Se creará un pedido en borrador. La reserva de stock ocurre al confirmar el pedido."
+        : "La cotización quedará aprobada y disponible para convertirla en pedido."}</Typography.Text>
+      <Button type="primary" size="small" icon={<CheckOutlined />} loading={status === "saving"} onClick={onConfirm}>
+        {convert ? "Convertir en pedido" : "Aprobar cotización"}
+      </Button>
+    </> : null}
+  </div>;
+}
+
 function OrderDraftCard({
   draft,
   status,
@@ -651,6 +774,34 @@ function OrderDraftCard({
     {status === "created"
       ? <Typography.Text type="success">El pedido fue registrado como borrador; aún no reserva stock ni inicia producción.</Typography.Text>
       : <Button type="primary" size="small" icon={<CheckOutlined />} loading={status === "creating"} onClick={onConfirm}>Confirmar y crear pedido</Button>}
+  </div>;
+}
+
+function OrderConfirmationCard({ preview, status, onConfirm }: {
+  preview: AiOrderConfirmation;
+  status?: DisplayMessage["orderConfirmationStatus"];
+  onConfirm: () => void;
+}) {
+  const fromStock = preview.fulfillment === "FROM_STOCK";
+  return <div className="ai-chat-quotation-draft ai-chat-order-draft">
+    <div className="ai-chat-quotation-heading">
+      <strong>{preview.number}</strong>
+      <Tag color={status === "confirmed" ? "green" : status === "stale" ? "gold" : "default"}>
+        {status === "confirmed" ? "Confirmado" : status === "stale" ? "Vista previa desactualizada" : "Borrador"}
+      </Tag>
+    </div>
+    <dl>
+      <div><dt>Cliente</dt><dd>{preview.customer.name}</dd></div>
+      <div><dt>Atención</dt><dd>{fromStock ? "Desde stock" : "Para producir"}</dd></div>
+      <div><dt>Cantidad</dt><dd>{preview.totalPairs} {preview.totalPairs === "1" ? "par" : "pares"}</dd></div>
+    </dl>
+    {status === "stale" ? <Typography.Text>Solicita una nueva vista previa para ver el estado actual.</Typography.Text> : null}
+    {status !== "confirmed" && status !== "stale" ? <>
+      <Alert type={fromStock ? "warning" : "info"} showIcon message={fromStock
+        ? "Al confirmar, se validará y reservará el stock disponible."
+        : "Al confirmar, el pedido quedará disponible para programar producción."} />
+      <Button type="primary" size="small" icon={<CheckOutlined />} loading={status === "confirming"} onClick={onConfirm}>Confirmar pedido</Button>
+    </> : null}
   </div>;
 }
 
