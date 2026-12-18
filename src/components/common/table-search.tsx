@@ -14,5 +14,5 @@ export function matchesSearch(search: string, ...fields: (string | null | undefi
 }
 
 export function TableSearch({ value, onChange, placeholder }: { value: string; onChange: (value: string) => void; placeholder: string }) {
-  return <Input allowClear prefix={<SearchOutlined />} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} style={{ width: 260 }} />;
+  return <Input className="table-search" allowClear prefix={<SearchOutlined />} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} />;
 }

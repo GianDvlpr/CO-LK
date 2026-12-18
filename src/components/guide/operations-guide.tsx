@@ -1,7 +1,8 @@
 "use client";
 
 import { AuditOutlined, CheckCircleOutlined, LinkOutlined, OrderedListOutlined } from "@ant-design/icons";
-import { Alert, Card, Col, Collapse, Row, Space, Steps, Table, Tabs, Tag, Timeline, Typography } from "antd";
+import { Alert, Card, Col, Collapse, Row, Space, Steps, Table, Tabs, Timeline, Typography } from "antd";
+import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import type { ColumnsType } from "antd/es/table";
 import { ModuleHeadingIntro } from "@/components/common/module-heading-intro";
 import { SystemDopGuide } from "@/components/guide/system-dop-guide";

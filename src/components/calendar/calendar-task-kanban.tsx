@@ -2,7 +2,8 @@
 
 import { DragOutlined } from "@ant-design/icons";
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
-import { Empty, Tag } from "antd";
+import { Empty } from "antd";
+import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import dayjs from "dayjs";
 import { useState } from "react";
 import type { CalendarEvent } from "@/components/calendar/calendar-workspace";

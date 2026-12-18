@@ -30,10 +30,10 @@ import {
   Segmented,
   Select,
   Space,
-  Tag,
   Tooltip,
   Typography,
 } from "antd";
+import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import type { ColumnsType } from "antd/es/table";
 import dayjs, { type Dayjs } from "dayjs";
 import { useMemo, useState } from "react";

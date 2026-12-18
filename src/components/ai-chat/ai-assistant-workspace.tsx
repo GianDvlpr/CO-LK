@@ -11,7 +11,8 @@ import {
   UserOutlined,
 } from "@ant-design/icons";
 import { useQueryClient } from "@tanstack/react-query";
-import { Alert, Avatar, Button, Card, Empty, Input, Modal, Select, Space, Spin, Tag, Tooltip, Typography } from "antd";
+import { Alert, Avatar, Button, Card, Empty, Input, Modal, Select, Space, Spin, Tooltip, Typography } from "antd";
+import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ModuleHeadingIntro } from "@/components/common/module-heading-intro";

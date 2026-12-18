@@ -2,7 +2,8 @@
 
 import { DragOutlined } from "@ant-design/icons";
 import { DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
-import { Empty, Select, Tag } from "antd";
+import { Empty, Select } from "antd";
+import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import dayjs from "dayjs";
 import Decimal from "decimal.js";
 import { useMemo, useState } from "react";

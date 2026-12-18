@@ -31,9 +31,9 @@ import {
   Space,
   Statistic,
   Switch,
-  Tag,
   Typography,
 } from "antd";
+import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import type { Dayjs } from "dayjs";
 import dayjs from "dayjs";
 import "dayjs/locale/es";

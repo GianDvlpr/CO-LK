@@ -2,7 +2,8 @@
 
 import { ReloadOutlined, WarningOutlined } from "@ant-design/icons";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button, Card, Col, DatePicker, Descriptions, Empty, Row, Space, Statistic, Table, Tag, Tooltip, Typography } from "antd";
+import { Alert, Button, Card, Col, DatePicker, Descriptions, Empty, Row, Space, Statistic, Table, Tooltip, Typography } from "antd";
+import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import dayjs, { type Dayjs } from "dayjs";
 import { useState } from "react";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from "recharts";

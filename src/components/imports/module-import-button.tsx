@@ -2,7 +2,8 @@
 
 import { CheckOutlined, DownloadOutlined, InboxOutlined, UploadOutlined } from "@ant-design/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, DatePicker, Modal, Radio, Space, Tag, Typography, Upload } from "antd";
+import { Alert, Button, DatePicker, Modal, Radio, Space, Typography, Upload } from "antd";
+import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import dayjs, { type Dayjs } from "dayjs";
 import { useState } from "react";
 import { toast } from "sonner";

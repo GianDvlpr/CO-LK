@@ -27,7 +27,8 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Empty, Input, Modal, Select, Space, Tag, Tooltip, Upload, Typography } from "antd";
+import { Alert, Button, Empty, Input, Modal, Select, Space, Tooltip, Upload, Typography } from "antd";
+import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import dayjs from "dayjs";
 import Image from "next/image";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";

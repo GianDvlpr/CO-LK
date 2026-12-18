@@ -2,7 +2,8 @@
 
 import { TableAction } from "@/components/common/table-action";
 import { ClockCircleOutlined, EyeOutlined, RedoOutlined, ReloadOutlined, WarningOutlined } from "@ant-design/icons";
-import { Alert, Button, Card, Col, Empty, Row, Space, Statistic, Table, Tag, Tooltip, Typography } from "antd";
+import { Alert, Button, Card, Col, Empty, Row, Space, Statistic, Table, Tooltip, Typography } from "antd";
+import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import type { ColumnsType } from "antd/es/table";
 import dayjs from "dayjs";
 

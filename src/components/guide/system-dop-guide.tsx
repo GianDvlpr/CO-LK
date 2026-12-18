@@ -13,7 +13,8 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Alert, Button, Card, Grid, Space, Tabs, Tag, Typography } from "antd";
+import { Alert, Button, Card, Grid, Space, Tabs, Typography } from "antd";
+import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import { useMemo, useState } from "react";
 
 type DopSymbol = "operation" | "inspection" | "combined" | "inventory";

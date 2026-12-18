@@ -15,10 +15,10 @@ export function truncateLabel(value: string, maxLength = 26) {
 }
 
 const STATUS_LABELS: Record<string, string> = { DRAFT: "Borrador", PENDING: "Pendiente", APPROVED: "Aprobado", REJECTED: "Rechazado", CANCELLED: "Cancelado", CONFIRMED: "Confirmado", IN_PRODUCTION: "En producción", READY: "Listo", DISPATCHED: "Despachado", RELEASED: "Liberada", IN_PROGRESS: "En proceso", COMPLETED: "Completada" };
-const STATUS_COLORS: Record<string, string> = { DRAFT: "#2563eb", PENDING: "#d97706", APPROVED: "#16a34a", REJECTED: "#dc2626", CANCELLED: "#64748b", CONFIRMED: "#0ea5e9", IN_PRODUCTION: "#7c3aed", READY: "#0d9488", DISPATCHED: "#16a34a", RELEASED: "#f59e0b", IN_PROGRESS: "#2563eb", COMPLETED: "#16a34a" };
+const STATUS_COLORS: Record<string, string> = { DRAFT: "var(--info)", PENDING: "var(--warning)", APPROVED: "var(--success)", REJECTED: "var(--danger)", CANCELLED: "var(--muted)", CONFIRMED: "var(--chart-3)", IN_PRODUCTION: "var(--chart-5)", READY: "var(--chart-3)", DISPATCHED: "var(--success)", RELEASED: "var(--warning)", IN_PROGRESS: "var(--info)", COMPLETED: "var(--success)" };
 
 export function statusSlices(statuses: Record<string, number>): ChartSlice[] {
-  return Object.entries(statuses).filter(([, value]) => value > 0).map(([key, value]) => ({ name: STATUS_LABELS[key] ?? key, value, color: STATUS_COLORS[key] ?? "#64748b" }));
+  return Object.entries(statuses).filter(([, value]) => value > 0).map(([key, value]) => ({ name: STATUS_LABELS[key] ?? key, value, color: STATUS_COLORS[key] ?? "var(--muted)" }));
 }
 
 function useChartTheme() {
@@ -40,8 +40,8 @@ export function ActivityLineChart({ data }: { data: ActivityPoint[] }) {
       <Tooltip labelFormatter={(value) => dayjs(String(value)).format("DD/MM/YYYY")} contentStyle={theme.tooltip} />
       <Legend />
       <Line type="monotone" dataKey="purchases" name="Compras" stroke="var(--brand)" strokeWidth={2} dot={false} />
-      <Line type="monotone" dataKey="orders" name="Pedidos" stroke="#d97706" strokeWidth={2} dot={false} />
-      <Line type="monotone" dataKey="production" name="Producción" stroke="#2563eb" strokeWidth={2} dot={false} />
+      <Line type="monotone" dataKey="orders" name="Pedidos" stroke="var(--chart-4)" strokeWidth={2} dot={false} />
+      <Line type="monotone" dataKey="production" name="Producción" stroke="var(--chart-2)" strokeWidth={2} dot={false} />
     </LineChart>
   </ResponsiveContainer>;
 }

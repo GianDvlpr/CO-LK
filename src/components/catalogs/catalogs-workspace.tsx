@@ -3,7 +3,8 @@
 import { TableAction } from "@/components/common/table-action";
 import { CheckCircleOutlined, CloudSyncOutlined, DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined, StopOutlined, TagsOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Card, Checkbox, Empty, Form, Input, InputNumber, Modal, Select, Space, Tabs, Tag, Tooltip } from "antd";
+import { Alert, Button, Card, Checkbox, Empty, Form, Input, InputNumber, Modal, Select, Space, Tabs, Tooltip } from "antd";
+import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import type { ColumnsType, ColumnType } from "antd/es/table";
 import { useState } from "react";
 import { toast } from "sonner";

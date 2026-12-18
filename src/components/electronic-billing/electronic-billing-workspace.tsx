@@ -3,7 +3,8 @@
 import { TableAction } from "@/components/common/table-action";
 import { SafetyCertificateOutlined, CodeOutlined, CloudSyncOutlined, DownloadOutlined, EyeOutlined, InfoCircleOutlined, PlusOutlined, RedoOutlined, ReloadOutlined, SaveOutlined, SendOutlined, StopOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Card, DatePicker, Dropdown, Empty, Form, Modal, Segmented, Select, Space, Tabs, Tag, Tooltip, Typography } from "antd";
+import { Alert, Button, Card, DatePicker, Dropdown, Empty, Form, Modal, Segmented, Select, Space, Tabs, Tooltip, Typography } from "antd";
+import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import type { ColumnsType } from "antd/es/table";
 import dayjs from "dayjs";
 import { useMemo, useState } from "react";

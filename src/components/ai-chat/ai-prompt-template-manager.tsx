@@ -2,7 +2,8 @@
 
 import { CopyOutlined, DeleteOutlined, EditOutlined, FileTextOutlined, PlusOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Form, Input, List, Modal, Space, Tag, Typography } from "antd";
+import { Alert, Button, Form, Input, List, Modal, Space, Typography } from "antd";
+import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { fillPromptTemplate, promptTemplateVariables, type AiPromptTemplateItem } from "@/modules/ai-chat/application/prompt-templates";

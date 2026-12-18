@@ -1,6 +1,7 @@
 "use client";
 
-import { List, Space, Tag, Typography } from "antd";
+import { List, Space, Typography } from "antd";
+import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 
 export type ImportIssue = {
   id?: string;

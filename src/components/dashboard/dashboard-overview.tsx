@@ -2,7 +2,8 @@
 
 import { AlertOutlined, DollarOutlined, ReloadOutlined, ShoppingCartOutlined, WarningOutlined } from "@ant-design/icons";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button, Card, Col, DatePicker, Empty, List, Row, Space, Statistic, Tag, Tooltip, Typography } from "antd";
+import { Alert, Button, Card, Col, DatePicker, Empty, List, Row, Space, Statistic, Tooltip, Typography } from "antd";
+import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import dayjs, { type Dayjs } from "dayjs";
 import Link from "next/link";
 import { useState } from "react";
@@ -27,11 +28,11 @@ export function DashboardOverview() {
   const data = analytics.data;
   const pendingPurchases = (data?.purchases.statuses.PENDING ?? 0) + (data?.purchases.statuses.DRAFT ?? 0);
   const inventoryTypeSlices: ChartSlice[] = [
-    { name: "Materia prima", value: data?.inventory.byType.RAW_MATERIAL ?? 0, color: "var(--brand)" },
-    { name: "Componente", value: data?.inventory.byType.COMPONENT ?? 0, color: "#2563eb" },
-    { name: "Insumo elaborado", value: data?.inventory.byType.INTERMEDIATE ?? 0, color: "#0891b2" },
-    { name: "Merma", value: data?.inventory.byType.WASTE ?? 0, color: "#d97706" },
-    { name: "Producto terminado", value: data?.inventory.byType.FINISHED_PRODUCT ?? 0, color: "#7c3aed" },
+    { name: "Materia prima", value: data?.inventory.byType.RAW_MATERIAL ?? 0, color: "var(--chart-1)" },
+    { name: "Componente", value: data?.inventory.byType.COMPONENT ?? 0, color: "var(--chart-2)" },
+    { name: "Insumo elaborado", value: data?.inventory.byType.INTERMEDIATE ?? 0, color: "var(--chart-3)" },
+    { name: "Merma", value: data?.inventory.byType.WASTE ?? 0, color: "var(--chart-4)" },
+    { name: "Producto terminado", value: data?.inventory.byType.FINISHED_PRODUCT ?? 0, color: "var(--chart-5)" },
   ];
   const warehouseBars = (data?.inventory.byWarehouse ?? []).map((warehouse) => ({ label: warehouse.code, fullName: `${warehouse.code} · ${warehouse.name}`, value: warehouse.value }));
   const productBars = (data?.orders.topProducts ?? []).map((product) => ({ label: truncateLabel(product.name, 22), fullName: `${product.code} · ${product.name}`, value: product.quantity }));

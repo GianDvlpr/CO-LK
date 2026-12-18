@@ -3,7 +3,8 @@
 import { TableAction } from "@/components/common/table-action";
 import { DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Card, Checkbox, Form, Input, InputNumber, Modal, Select, Space, Table, Tag, Tabs } from "antd";
+import { Alert, Button, Card, Checkbox, Form, Input, InputNumber, Modal, Select, Space, Table, Tabs } from "antd";
+import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import { useState } from "react";
 import { toast } from "sonner";
 

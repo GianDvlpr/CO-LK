@@ -4,7 +4,8 @@ import { DeleteOutlined, EditOutlined, PlusOutlined, StopOutlined } from "@ant-d
 import { Background, Controls, MiniMap, ReactFlow, useNodesState, type Node, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Card, Empty, Form, Input, Modal, Select, Space, Tag, Typography } from "antd";
+import { Button, Card, Empty, Form, Input, Modal, Select, Space, Typography } from "antd";
+import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { toast } from "sonner";
 
