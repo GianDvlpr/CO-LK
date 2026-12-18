@@ -210,6 +210,7 @@ Reglas:
 - Las ejecuciones de receta se calculan a partir del total de pares y su rendimiento.
 - Componentes opcionales se seleccionan desde Almacén y forman parte del material planificado.
 - Liberar reserva materiales sin reducir el stock físico.
+- El asistente consulta faltantes de materiales y el avance del pedido con los permisos de lectura correspondientes. Para liberar, iniciar o finalizar producción o para despachar, el chat presenta una acción por vez y espera la confirmación del usuario. La confirmación ejecuta las validaciones y movimientos del módulo habitual y vuelve a comprobar la vista previa dentro de la transacción.
 - Iniciar consume las cantidades estándar planificadas y desactiva reservas.
 - Finalizar registra por talla la cantidad buena y por material la merma real.
 - La merma real debe ser mayor o igual a cero y no superar la cantidad consumida del material.

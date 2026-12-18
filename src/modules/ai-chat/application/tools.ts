@@ -7,6 +7,7 @@ import { prepareQuotationDraft } from "@/modules/ai-chat/application/quotation-d
 import { prepareOrderDraft } from "@/modules/ai-chat/application/order-draft";
 import { prepareOrderConfirmation } from "@/modules/ai-chat/application/order-confirmation";
 import { prepareQuotationAction, quotationActionForTool } from "@/modules/ai-chat/application/quotation-action";
+import { inventoryActionTools, inventoryToolPermissions, prepareInventoryOperation } from "@/modules/ai-chat/application/inventory-actions";
 import { prepareProductionDraft } from "@/modules/ai-chat/application/production-draft";
 import { prepareSaleDraft } from "@/modules/ai-chat/application/sale-draft";
 import { prepareInvoiceDraft } from "@/modules/ai-chat/application/invoice-draft";
@@ -60,6 +61,7 @@ const commonDateProperties = {
 
 export const aiToolDefinitions: AiToolDefinition[] = [
   ...operationalSearchTools,
+  ...inventoryActionTools,
   ...[
     { name: "prepare_quotation_approval", description: "Prepara la vista previa de aprobación de una cotización existente vigente, en borrador o enviada. No la aprueba." },
     { name: "prepare_quotation_conversion", description: "Prepara la vista previa para convertir una cotización aprobada en un pedido en borrador. No crea ni confirma el pedido." },
@@ -364,6 +366,7 @@ function saleFinancials(sale: {
 }
 
 export async function executeAiTool(database: PrismaClient, companyId: string, name: string, input: unknown, userMessage = "") {
+  if (inventoryToolPermissions(name).length) return prepareInventoryOperation(database, companyId, name, input);
   const quotationAction = quotationActionForTool(name);
   if (quotationAction) return prepareQuotationAction(database, companyId, quotationAction, input);
   if (isOperationalTool(name)) return searchOperations(database, companyId, name, input);

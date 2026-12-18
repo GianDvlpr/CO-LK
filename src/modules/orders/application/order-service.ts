@@ -63,12 +63,13 @@ export async function confirmSalesOrder(database: PrismaClient, command: { compa
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 }
 
-export async function dispatchSalesOrder(database: PrismaClient, command: { companyId: string; userId: string; orderId: string }) {
+export async function dispatchSalesOrder(database: PrismaClient, command: { companyId: string; userId: string; orderId: string; beforeTransition?: (tx: Prisma.TransactionClient) => Promise<void> }) {
   return database.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM sales_orders WHERE id = ${command.orderId}::uuid FOR UPDATE`;
     const order = await tx.salesOrder.findFirst({ where: { id: command.orderId, companyId: command.companyId }, include: { lines: { include: { productVariant: true } }, pickPackOrder: { include: { lines: true } } } });
     if (!order) throw new OrderError("ORDER_NOT_FOUND", "El pedido no existe.");
     if (order.status !== "READY" || order.pickPackOrder?.status !== "READY") throw new OrderError("ORDER_INVALID_STATE", "El pedido debe completar Pick & Pack antes del despacho.");
+    await command.beforeTransition?.(tx);
     const warehouse = await tx.warehouse.findFirst({ where: { id: order.pickPackOrder.warehouseId, companyId: command.companyId, active: true } });
     if (!warehouse) throw new OrderError("ORDER_NO_WAREHOUSE", "El almacén de preparación no está disponible.");
     const packedByLine = new Map(order.pickPackOrder.lines.map((line) => [line.salesOrderLineId, new Decimal(line.packedQuantity.toString())]));

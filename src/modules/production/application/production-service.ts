@@ -173,12 +173,13 @@ export async function createIntermediateProductionOrder(database: PrismaClient, 
   });
 }
 
-export async function releaseProductionOrder(database: PrismaClient, command: { companyId: string; userId: string; orderId: string }) {
+export async function releaseProductionOrder(database: PrismaClient, command: { companyId: string; userId: string; orderId: string; beforeTransition?: (tx: Prisma.TransactionClient) => Promise<void> }) {
   return database.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM production_orders WHERE id = ${command.orderId}::uuid FOR UPDATE`;
     const order = await tx.productionOrder.findFirst({ where: { id: command.orderId, companyId: command.companyId }, include: { materials: true } });
     if (!order) throw new ProductionError("PRODUCTION_NOT_FOUND", "La orden no existe."); if (order.status !== "DRAFT") throw new ProductionError("PRODUCTION_INVALID_STATE", "Solo puede liberarse una orden en borrador.");
     if (!order.recipeVersionId) throw new ProductionError("PRODUCTION_RECIPE_REQUIRED", "Asigna una formulación activa en la ficha antes de liberar la orden.");
+    await command.beforeTransition?.(tx);
     for (const material of order.materials) {
       await lock(tx, order.warehouseId, material.itemId, null); const balance = await tx.stockBalance.findFirst({ where: { warehouseId: order.warehouseId, itemId: material.itemId, lotId: null } }); const available = new Decimal(balance?.onHandQuantity.toString() ?? 0).sub(balance?.reservedQuantity.toString() ?? 0);
       if (!balance || available.lessThan(material.plannedQuantity.toString())) throw new ProductionError("PRODUCTION_INSUFFICIENT_STOCK", "No existe stock disponible suficiente para liberar la orden.");
@@ -212,10 +213,11 @@ async function consumeMaterial(tx: Prisma.TransactionClient, companyId: string, 
   await tx.productionMaterial.update({ where: { id: material.id }, data: { consumedQuantity: required } });
 }
 
-export async function startProductionOrder(database: PrismaClient, command: { companyId: string; userId: string; orderId: string }) {
+export async function startProductionOrder(database: PrismaClient, command: { companyId: string; userId: string; orderId: string; beforeTransition?: (tx: Prisma.TransactionClient) => Promise<void> }) {
   return database.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM production_orders WHERE id = ${command.orderId}::uuid FOR UPDATE`; const order = await tx.productionOrder.findFirst({ where: { id: command.orderId, companyId: command.companyId }, include: { materials: true, salesOrders: { select: { salesOrderId: true } } } });
     if (!order) throw new ProductionError("PRODUCTION_NOT_FOUND", "La orden no existe."); if (order.status !== "RELEASED") throw new ProductionError("PRODUCTION_INVALID_STATE", "Solo puede iniciarse una orden liberada.");
+    await command.beforeTransition?.(tx);
     for (const material of order.materials) await consumeMaterial(tx, command.companyId, command.userId, order, material);
     await tx.stockReservation.updateMany({ where: { referenceType: "PRODUCTION_ORDER", referenceId: order.id, active: true }, data: { active: false } });
     const result = await tx.productionOrder.update({ where: { id: order.id }, data: { status: "IN_PROGRESS", startedAt: new Date() } });
@@ -224,7 +226,7 @@ export async function startProductionOrder(database: PrismaClient, command: { co
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 }
 
-export async function completeProductionOrder(database: PrismaClient, command: { companyId: string; userId: string; orderId: string; producedQuantity?: Decimal.Value; outputs?: ProductionOutput[]; waste?: ProductionWaste[] }) {
+export async function completeProductionOrder(database: PrismaClient, command: { companyId: string; userId: string; orderId: string; producedQuantity?: Decimal.Value; outputs?: ProductionOutput[]; waste?: ProductionWaste[]; beforeTransition?: (tx: Prisma.TransactionClient) => Promise<void> }) {
   const rawOutputs = command.outputs?.map((output) => ({ productVariantId: output.productVariantId, quantity: new Decimal(output.quantity) })) ?? [];
   if (rawOutputs.some((output) => output.quantity.lessThan(0))) throw new ProductionError("PRODUCTION_INVALID_QUANTITY", "Las cantidades producidas no pueden ser negativas.");
   if (new Set(rawOutputs.map((output) => output.productVariantId)).size !== rawOutputs.length) throw new ProductionError("PRODUCTION_DUPLICATE_VARIANT", "Cada combinación de talla y color debe aparecer una sola vez.");
@@ -236,6 +238,7 @@ export async function completeProductionOrder(database: PrismaClient, command: {
   return database.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM production_orders WHERE id = ${command.orderId}::uuid FOR UPDATE`; const order = await tx.productionOrder.findFirst({ where: { id: command.orderId, companyId: command.companyId }, include: { productVariant: true, outputItem: true, materials: true, salesOrders: { select: { salesOrderId: true } } } });
     if (!order) throw new ProductionError("PRODUCTION_NOT_FOUND", "La orden no existe."); if (order.status !== "IN_PROGRESS") throw new ProductionError("PRODUCTION_INVALID_STATE", "Solo puede completarse una orden en proceso.");
+    await command.beforeTransition?.(tx);
     const materialById = new Map(order.materials.map((material) => [material.id, material]));
     for (const waste of rawWaste) {
       const material = materialById.get(waste.productionMaterialId);

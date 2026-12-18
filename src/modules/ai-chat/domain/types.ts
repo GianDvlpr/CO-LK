@@ -28,12 +28,29 @@ export type AiChatResult = {
   toolsUsed: string[];
   quotationDraft?: AiQuotationDraft;
   quotationAction?: AiQuotationAction;
+  inventoryAction?: AiInventoryAction;
   orderDraft?: AiOrderDraft;
   orderConfirmation?: AiOrderConfirmation;
   productionDraft?: AiProductionDraft;
   saleDraft?: AiSaleDraft;
   invoiceDraft?: AiInvoiceDraft;
   guideDraft?: AiGuideDraft;
+};
+
+export type AiInventoryActionKind = "release" | "start" | "complete" | "dispatch";
+export type AiInventoryAction = {
+  id: string;
+  number: string;
+  action: AiInventoryActionKind;
+  warehouse: string;
+  lines: { label: string; detail: string }[];
+  completion?: {
+    reference: string;
+    outputs?: { variant: string; quantity: string }[];
+    producedQuantity?: string;
+    waste?: { material: string; quantity: string }[];
+  };
+  revision: string;
 };
 
 export type AiQuotationAction = {

@@ -10,8 +10,8 @@ export function orderNumberFilter(reference: string): Prisma.SalesOrderWhereInpu
   return commercialNumberFilter("PED", reference);
 }
 
-export function commercialNumberFilter(prefix: "PED" | "COT", reference: string) {
-  const match = /^(PED|COT)-(\d{4})-(\d{1,12})$/i.exec(reference);
+export function commercialNumberFilter(prefix: "PED" | "COT" | "OP", reference: string) {
+  const match = /^(PED|COT|OP)-(\d{4})-(\d{1,12})$/i.exec(reference);
   if (match && match[1].toUpperCase() !== prefix) return undefined;
   const digits = match?.[3] ?? reference;
   if (!/^\d{1,12}$/.test(digits)) return undefined;

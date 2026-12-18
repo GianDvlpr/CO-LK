@@ -19,7 +19,7 @@ import { ModuleHeadingIntro } from "@/components/common/module-heading-intro";
 import { AiModelManager } from "@/components/ai-chat/ai-model-manager";
 import { AiModelRating } from "@/components/ai-chat/ai-model-rating";
 import { AiPromptTemplateManager } from "@/components/ai-chat/ai-prompt-template-manager";
-import type { AiChatMessage, AiChatResult, AiGuideDraft, AiInvoiceDraft, AiModelOption, AiOrderConfirmation, AiOrderDraft, AiProductionDraft, AiQuotationAction, AiQuotationDraft, AiSaleDraft } from "@/modules/ai-chat/domain/types";
+import type { AiChatMessage, AiChatResult, AiGuideDraft, AiInventoryAction, AiInvoiceDraft, AiModelOption, AiOrderConfirmation, AiOrderDraft, AiProductionDraft, AiQuotationAction, AiQuotationDraft, AiSaleDraft } from "@/modules/ai-chat/domain/types";
 
 type DisplayMessage = AiChatMessage & {
   id: string;
@@ -30,6 +30,8 @@ type DisplayMessage = AiChatMessage & {
   quotationAction?: AiQuotationAction;
   quotationActionStatus?: "saving" | "done" | "stale";
   convertedOrderNumber?: string;
+  inventoryAction?: AiInventoryAction;
+  inventoryActionStatus?: "saving" | "done" | "stale";
   orderDraft?: AiOrderDraft;
   orderStatus?: "ready" | "creating" | "created";
   orderNumber?: string;
@@ -253,6 +255,7 @@ function useAiConversation(availableModels: AiModelOption[]) {
           content: result.answer,
           quotationDraft: result.quotationDraft,
           quotationAction: result.quotationAction,
+          inventoryAction: result.inventoryAction,
           quotationStatus: result.quotationDraft ? "ready" : undefined,
           orderDraft: result.orderDraft,
           orderConfirmation: result.orderConfirmation,
@@ -302,6 +305,33 @@ function useAiConversation(availableModels: AiModelOption[]) {
         }
       },
     });
+  };
+
+  const applyInventoryAction = async (preview: AiInventoryAction) => {
+    const update = (status: DisplayMessage["inventoryActionStatus"]) => setMessages((current) => current.map((message) =>
+      message.inventoryAction?.revision === preview.revision ? { ...message, inventoryActionStatus: status } : message,
+    ));
+    update("saving");
+    try {
+      const response = await fetch("/api/v1/ai-chat/inventory-action", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id: preview.id, reference: preview.number, action: preview.action, revision: preview.revision, completion: preview.completion }),
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || payload?.data?.action !== preview.action) {
+        update("stale");
+        toast.error(payload?.error?.message ?? "Consulta el estado antes de volver a intentar la acción.");
+        return;
+      }
+      update("done");
+      toast.success(`${preview.number}: ${inventoryActionLabels[preview.action].done.toLowerCase()}.`);
+      void Promise.all(["orders", "production", "production-pending-orders", "pick-pack", "pick-pack-options", "inventory", "kardex", "calendar", "sale-options"].map((key) =>
+        queryClient.invalidateQueries({ queryKey: [key] })));
+    } catch {
+      update("stale");
+      toast.error("No se pudo verificar el resultado. Consulta el estado antes de reintentar.");
+    }
   };
 
   const applyQuotationAction = async (preview: AiQuotationAction) => {
@@ -506,6 +536,7 @@ function useAiConversation(availableModels: AiModelOption[]) {
     changeModel,
     confirmQuotation,
     applyQuotationAction,
+    applyInventoryAction,
     confirmOrder,
     confirmExistingOrder,
     confirmProduction,
@@ -613,6 +644,11 @@ function ConversationMessages({
           orderNumber={message.convertedOrderNumber}
           onConfirm={() => void conversation.applyQuotationAction(message.quotationAction!)}
         /> : null}
+        {message.inventoryAction ? <InventoryActionCard
+          preview={message.inventoryAction}
+          status={message.inventoryActionStatus}
+          onConfirm={() => void conversation.applyInventoryAction(message.inventoryAction!)}
+        /> : null}
         {message.orderDraft ? <OrderDraftCard
           draft={message.orderDraft}
           status={message.orderStatus ?? "ready"}
@@ -693,6 +729,38 @@ function QuotationDraftCard({
     {status === "created"
       ? <Typography.Text type="success">La cotización fue registrada como borrador.</Typography.Text>
       : <Button type="primary" size="small" icon={<CheckOutlined />} loading={status === "creating"} onClick={onConfirm}>Confirmar y crear cotización</Button>}
+  </div>;
+}
+
+const inventoryActionLabels = {
+  release: { button: "Liberar orden", done: "Liberada", consequence: "Se reservarán los materiales indicados." },
+  start: { button: "Iniciar orden", done: "En curso", consequence: "Se registrará el consumo de los materiales indicados." },
+  complete: { button: "Finalizar orden", done: "Finalizada", consequence: "Se registrarán la producción obtenida y la merma indicada." },
+  dispatch: { button: "Despachar pedido", done: "Despachado", consequence: "Se descontarán del almacén las cantidades empacadas." },
+} as const;
+
+function InventoryActionCard({ preview, status, onConfirm }: {
+  preview: AiInventoryAction;
+  status?: DisplayMessage["inventoryActionStatus"];
+  onConfirm: () => void;
+}) {
+  const labels = inventoryActionLabels[preview.action];
+  return <div className="ai-chat-quotation-draft">
+    <div className="ai-chat-quotation-heading">
+      <strong>{preview.number}</strong>
+      <Tag color={status === "done" ? "green" : status === "stale" ? "gold" : "default"}>
+        {status === "done" ? labels.done : status === "stale" ? "Vuelve a consultar" : "Por confirmar"}
+      </Tag>
+    </div>
+    <dl><div><dt>Almacén</dt><dd>{preview.warehouse}</dd></div></dl>
+    <div className="ai-chat-quotation-lines">
+      {preview.lines.map((line) => <div key={line.label}><span>{line.label}</span><strong>{line.detail}</strong></div>)}
+    </div>
+    {status === "stale" ? <Typography.Text>Consulta el estado y solicita otra vista previa si corresponde.</Typography.Text> : null}
+    {status !== "done" && status !== "stale" ? <>
+      <Typography.Text type="secondary">{labels.consequence}</Typography.Text>
+      <Button type="primary" size="small" icon={<CheckOutlined />} loading={status === "saving"} onClick={onConfirm}>{labels.button}</Button>
+    </> : null}
   </div>;
 }
 

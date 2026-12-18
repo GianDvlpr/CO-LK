@@ -85,6 +85,12 @@ function openAiText(response: JsonObject) {
 }
 
 function preparationToolAnswer(name: string, result: unknown) {
+  const operation = asObject(result);
+  if (operation?.kind === "inventory_action") {
+    if (Array.isArray(operation.issues)) return operation.issues.filter((issue): issue is string => typeof issue === "string").join("\n");
+    const draft = asObject(operation.draft);
+    if (typeof draft?.number === "string") return `Revisa las cantidades de ${draft.number} y confirma la acción en la tarjeta.`;
+  }
   if (name === "prepare_quotation_approval" || name === "prepare_quotation_conversion") {
     const preparation = asObject(result);
     if (preparation?.kind !== "quotation_action") return null;
