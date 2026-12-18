@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts, type PDFFont, type PDFPage } from "pdf-lib";
 import { drawPageBackground } from "@/lib/pdf/primitives";
-import { A4, A5_LANDSCAPE, hairline, ochreSoft, petrol, surface, white } from "@/lib/pdf/theme";
+import { A4, A5_LANDSCAPE, hairline, headerSoft, ochreSoft, petrol, surface, white } from "@/lib/pdf/theme";
 import { sanitizeWinAnsi } from "@/lib/pdf/winansi";
 import {
   componentNames, componentRows, formatDate, productionTurns, programEntries, salesOrderReferences, skuPattern,
@@ -8,7 +8,7 @@ import {
 } from "@/modules/production/application/production-order-document";
 
 const navy = petrol;
-const header = petrol;
+const header = headerSoft;
 const light = surface;
 const input = ochreSoft;
 const grid = hairline;
@@ -31,7 +31,7 @@ function cell(page: PDFPage, font: PDFFont, bold: PDFFont, inputValue: { x: numb
   const fitted = fitText(selectedFont, inputValue.text ?? "", inputValue.size ?? 6.2, width - 6, inputValue.minSize);
   const { text, size } = fitted;
   const textWidth = selectedFont.widthOfTextAtSize(text, size);
-  page.drawText(text, { x: inputValue.center ? x + Math.max(3, (width - textWidth) / 2) : x + 3, y: top - height + (height - size) / 2 + 1, size, font: selectedFont, color: inputValue.dark ? white : navy });
+  page.drawText(text, { x: inputValue.center ? x + Math.max(3, (width - textWidth) / 2) : x + 3, y: top - height + (height - size) / 2 + 1, size, font: selectedFont, color: navy });
 }
 
 function section(page: PDFPage, bold: PDFFont, top: number, text: string, left: number, width: number, size = 7.2) {
