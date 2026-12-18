@@ -1,16 +1,15 @@
 import Decimal from "decimal.js";
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { PDFDocument, StandardFonts, type PDFPage } from "pdf-lib";
 import { formatMoney, formatPercentage, formatQuantity, formatRate, formatUnitPrice } from "@/lib/format/number";
+import { balancedTwoLines, drawFooter, drawPageBackground, drawRule, drawText, wrapText } from "@/lib/pdf/primitives";
+import { A4, hairline, ink, muted, ochre, ochreSoft, petrol, white } from "@/lib/pdf/theme";
 import { sanitizeWinAnsi } from "@/lib/pdf/winansi";
 import { paymentSummary, saleTotals } from "@/modules/sales/domain/sale-calculations";
 
-const A4: [number, number] = [595.28, 841.89];
-const navy = rgb(23 / 255, 56 / 255, 77 / 255);
-const light = rgb(232 / 255, 240 / 255, 244 / 255);
-const grid = rgb(130 / 255, 146 / 255, 155 / 255);
-const white = rgb(1, 1, 1);
+const margin = 40;
+const contentBottom = 52;
 
-type SalePdfData = {
+export type SalePdfData = {
   number: string; status: string; paymentStatus: string; documentType: string; documentSeries: string | null; documentNumber: string | null;
   issueDate: Date; dueDate: Date | null; exchangeRate: unknown; discountRate: unknown; taxRate: unknown; paymentMethod: string; notes: string | null;
   company: { name: string; taxId: string | null };
@@ -24,83 +23,250 @@ type SalePdfData = {
 const date = new Intl.DateTimeFormat("es-PE", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" });
 const documentLabels: Record<string, string> = { INVOICE: "Factura", RECEIPT: "Boleta", SALE_NOTE: "Nota de venta", OTHER: "Otro" };
 const paymentLabels: Record<string, string> = { CASH: "Efectivo", TRANSFER: "Transferencia", CARD: "Tarjeta", CREDIT: "Crédito", OTHER: "Otro" };
-
-function fit(font: PDFFont, text: string, size: number, width: number) {
-  const safe = sanitizeWinAnsi(text);
-  if (font.widthOfTextAtSize(safe, size) <= width) return safe;
-  let value = safe;
-  while (value.length > 1 && font.widthOfTextAtSize(`${value}…`, size) > width) value = value.slice(0, -1);
-  return `${value}…`;
-}
-
-function cell(page: PDFPage, font: PDFFont, bold: PDFFont, input: { x: number; top: number; width: number; height: number; text: string; header?: boolean; label?: boolean; align?: "left" | "right" | "center"; size?: number }) {
-  page.drawRectangle({ x: input.x, y: input.top - input.height, width: input.width, height: input.height, color: input.header ? navy : input.label ? light : white, borderColor: grid, borderWidth: 0.55 });
-  const selected = input.header || input.label ? bold : font;
-  const size = input.size ?? 8;
-  const text = fit(selected, input.text, size, input.width - 8);
-  const textWidth = selected.widthOfTextAtSize(text, size);
-  const x = input.align === "right" ? input.x + input.width - textWidth - 4 : input.align === "center" ? input.x + (input.width - textWidth) / 2 : input.x + 4;
-  page.drawText(text, { x, y: input.top - input.height + (input.height - size) / 2 + 1, size, font: selected, color: input.header ? white : navy });
-}
+const saleStatusLabels: Record<string, string> = { DRAFT: "Borrador", ISSUED: "Emitida", VOIDED: "Anulada", VOID_PENDING: "Anulación en trámite" };
+const paymentStatusLabels: Record<string, string> = { PENDING: "Pendiente", PARTIAL: "Parcial", PAID: "Pagada" };
 
 export async function buildSalePdf(record: SalePdfData) {
   const document = await PDFDocument.create();
   const font = await document.embedFont(StandardFonts.Helvetica);
   const bold = await document.embedFont(StandardFonts.HelveticaBold);
-  const margin = 32;
+
   const width = A4[0] - margin * 2;
-  let page = document.addPage(A4);
-  let top = A4[1] - margin;
-  const header = (continuation = false) => { cell(page, font, bold, { x: margin, top, width, height: 32, text: `${record.company.name.toUpperCase()}  |  VENTA ${record.number}${continuation ? "  |  CONTINUACIÓN" : ""}`, header: true, size: 12 }); top -= 32; };
-  const nextPage = () => { page = document.addPage(A4); top = A4[1] - margin; header(true); };
-  header();
+  const right = margin + width;
+  const pages: PDFPage[] = [];
+  let page!: PDFPage;
+
+  const createPage = () => {
+    page = document.addPage(A4);
+    drawPageBackground(page, A4);
+    pages.push(page);
+  };
+
+  let top = 0;
 
   const documentName = `${documentLabels[record.documentType] ?? record.documentType}${record.documentSeries && record.documentNumber ? ` ${record.documentSeries}-${record.documentNumber}` : ""}`;
-  const info: [string, string, string, string][] = [
-    ["Cliente", record.customer.name, "Documento cliente", record.customer.taxId ?? "—"],
-    ["Comprobante", documentName, "Pedidos", record.salesOrders.map((item) => item.salesOrder.number).join(", ")],
-    ["Fecha emisión", date.format(record.issueDate), "Vencimiento", record.dueDate ? date.format(record.dueDate) : "—"],
-    ["Moneda", `${record.currency.code} (${record.currency.symbol})`, "Forma de pago", paymentLabels[record.paymentMethod] ?? record.paymentMethod],
-    ["Estado", record.status, "Estado de pago", record.paymentStatus],
-    ["Dirección", record.customer.fiscalAddress ?? "—", "Tipo de cambio", formatRate(String(record.exchangeRate))],
+  const statusLabel = saleStatusLabels[record.status] ?? record.status;
+  const paymentStatusLabel = paymentStatusLabels[record.paymentStatus] ?? record.paymentStatus;
+
+  const drawFirstHeader = () => {
+    const headerTop = A4[1] - 26;
+    const brandWidth = right - margin - 175;
+    const companyLines = balancedTwoLines(bold, record.company.name, 12.5, brandWidth);
+    const nameStart = headerTop - 16;
+    companyLines.forEach((line, index) => drawText(page, bold, line, { x: margin, y: nameStart - index * 14, size: 12.5, color: petrol }));
+    if (record.company.taxId) drawText(page, font, `RUC ${record.company.taxId}`, { x: margin, y: nameStart - companyLines.length * 14 + 1, size: 8.5, color: muted, maxWidth: brandWidth });
+
+    drawText(page, bold, "VENTA", { x: right, y: headerTop - 17, size: 19, color: petrol, align: "right" });
+    drawText(page, bold, record.number, { x: right, y: headerTop - 31, size: 9.5, color: ink, align: "right" });
+
+    const status = sanitizeWinAnsi(statusLabel);
+    const statusSize = 8;
+    const badgeWidth = bold.widthOfTextAtSize(status, statusSize) + 16;
+    const badgeHeight = 16;
+    const badgeX = right - badgeWidth;
+    const badgeY = headerTop - 53;
+    page.drawRectangle({ x: badgeX, y: badgeY, width: badgeWidth, height: badgeHeight, color: ochreSoft, borderColor: ochre, borderWidth: 0.7 });
+    page.drawText(status, { x: badgeX + 8, y: badgeY + (badgeHeight - statusSize) / 2 + 1.5, size: statusSize, font: bold, color: petrol });
+
+    drawRule(page, headerTop - 64, margin, right, hairline, 0.8);
+    top = headerTop - 76;
+  };
+
+  const drawContinuationHeader = () => {
+    const headerTop = A4[1] - 22;
+    drawText(page, bold, record.company.name, { x: margin, y: headerTop - 13, size: 8.5, color: petrol, maxWidth: width - 190 });
+    drawText(page, bold, `Venta ${record.number}`, { x: right, y: headerTop - 13, size: 8.5, color: petrol, align: "right" });
+    drawRule(page, headerTop - 24, margin, right, hairline, 0.8);
+    top = headerTop - 34;
+  };
+
+  const ensureSpace = (needed: number) => {
+    if (top - needed < contentBottom) {
+      createPage();
+      drawContinuationHeader();
+      return true;
+    }
+    return false;
+  };
+
+  const columns = { sku: 104, product: width - 104 - 52 - 76 - 92, quantity: 52, unitPrice: 76, amount: 92 };
+
+  const drawTableHeader = () => {
+    page.drawRectangle({ x: margin, y: top - 24, width, height: 24, color: petrol });
+    const baseline = top - 15.5;
+    const headerSize = 7.5;
+    drawText(page, bold, "SKU", { x: margin + 8, y: baseline, size: headerSize, color: white });
+    const productX = margin + columns.sku;
+    drawText(page, bold, "Producto", { x: productX + 8, y: baseline, size: headerSize, color: white, maxWidth: columns.product - 16 });
+    const quantityX = productX + columns.product;
+    drawText(page, bold, "Cantidad", { x: quantityX + columns.quantity - 8, y: baseline, size: headerSize, color: white, align: "right" });
+    const unitX = quantityX + columns.quantity;
+    drawText(page, bold, "P. unitario", { x: unitX + columns.unitPrice - 8, y: baseline, size: headerSize, color: white, align: "right" });
+    drawText(page, bold, "Importe", { x: right - 8, y: baseline, size: headerSize, color: white, align: "right" });
+    top -= 24;
+  };
+
+  const drawLine = (line: SalePdfData["lines"][number]) => {
+    const variant = line.productVariant;
+    const colors = [variant.color.name, variant.secondaryColor?.name].filter(Boolean).join(" / ");
+    const variantText = [`Talla ${variant.size.name}`, colors].filter(Boolean).join(" · ");
+    const productX = margin + columns.sku;
+    const quantityX = productX + columns.product;
+    const unitX = quantityX + columns.quantity;
+
+    const skuLines = wrapText(font, variant.sku, 8, columns.sku - 16, 2);
+    const nameLines = wrapText(bold, variant.product.name, 8.5, columns.product - 16, 2);
+    const variantLines = wrapText(font, variantText, 7.5, columns.product - 16, 2);
+    const rowHeight = Math.max(34, nameLines.length * 10.5 + variantLines.length * 9.5 + 14, skuLines.length * 9.5 + 14);
+
+    if (ensureSpace(rowHeight)) drawTableHeader();
+
+    const y = top - 15;
+    skuLines.forEach((text, index) => drawText(page, font, text, { x: margin + 8, y: y - index * 9.5, size: 8, color: ink }));
+    nameLines.forEach((text, index) => drawText(page, bold, text, { x: productX + 8, y: y - index * 10.5, size: 8.5, color: petrol }));
+    const variantY = y - nameLines.length * 10.5;
+    variantLines.forEach((text, index) => drawText(page, font, text, { x: productX + 8, y: variantY - index * 9.5, size: 7.5, color: muted }));
+
+    drawText(page, font, formatQuantity(String(line.quantity)), { x: quantityX + columns.quantity - 8, y, size: 8.5, color: ink, align: "right" });
+    drawText(page, font, `${record.currency.symbol} ${formatUnitPrice(String(line.unitPrice))}`, { x: unitX + columns.unitPrice - 8, y, size: 8.5, color: ink, align: "right" });
+    const amount = new Decimal(String(line.quantity)).mul(String(line.unitPrice));
+    drawText(page, bold, `${record.currency.symbol} ${formatMoney(amount)}`, { x: right - 8, y, size: 8.5, color: petrol, align: "right" });
+
+    drawRule(page, top - rowHeight, margin, right, hairline, 0.5);
+    top -= rowHeight;
+  };
+
+  createPage();
+  drawFirstHeader();
+
+  const metaTop = top;
+  const leftWidth = width * 0.54;
+  drawText(page, bold, "Cliente", { x: margin, y: metaTop - 8, size: 7.5, color: muted });
+  const nameLines = wrapText(bold, record.customer.name, 11.5, leftWidth, 2);
+  nameLines.forEach((text, index) => drawText(page, bold, text, { x: margin, y: metaTop - 23 - index * 13.5, size: 11.5, color: petrol }));
+  let leftY = metaTop - 23 - (nameLines.length - 1) * 13.5 - 14;
+  drawText(page, font, `Documento ${record.customer.taxId ?? "—"}`, { x: margin, y: leftY, size: 8.5, color: ink, maxWidth: leftWidth });
+  leftY -= 13;
+  const addressLines = wrapText(font, record.customer.fiscalAddress ?? "—", 8.5, leftWidth, 2);
+  addressLines.forEach((text, index) => drawText(page, font, text, { x: margin, y: leftY - index * 11, size: 8.5, color: muted }));
+
+  const rightX = margin + width * 0.63;
+  drawText(page, bold, "Datos de la venta", { x: rightX, y: metaTop - 8, size: 7.5, color: muted });
+  const metaRows: [string, string][] = [
+    ["Comprobante", documentName],
+    ["Pedidos", record.salesOrders.map((item) => item.salesOrder.number).join(", ") || "—"],
+    ["Fecha emisión", date.format(record.issueDate)],
+    ["Vencimiento", record.dueDate ? date.format(record.dueDate) : "—"],
+    ["Moneda", `${record.currency.code} (${record.currency.symbol})`],
+    ["Forma de pago", paymentLabels[record.paymentMethod] ?? record.paymentMethod],
+    ["Estado de pago", paymentStatusLabel],
   ];
-  const half = width / 2;
-  const labelWidth = 82;
-  info.forEach(([leftLabel, leftValue, rightLabel, rightValue]) => {
-    cell(page, font, bold, { x: margin, top, width: labelWidth, height: 22, text: leftLabel, label: true, size: 7 });
-    cell(page, font, bold, { x: margin + labelWidth, top, width: half - labelWidth, height: 22, text: leftValue, size: 7.5 });
-    cell(page, font, bold, { x: margin + half, top, width: labelWidth, height: 22, text: rightLabel, label: true, size: 7 });
-    cell(page, font, bold, { x: margin + half + labelWidth, top, width: half - labelWidth, height: 22, text: rightValue, size: 7.5 });
-    top -= 22;
+  if (!record.currency.isBase && record.currency.code.toUpperCase() !== "PEN") metaRows.push(["Tipo de cambio", formatRate(String(record.exchangeRate))]);
+  metaRows.forEach(([label, value], index) => {
+    const y = metaTop - 22 - index * 13;
+    drawText(page, font, label, { x: rightX, y, size: 7.5, color: muted, maxWidth: 74 });
+    drawText(page, font, value, { x: rightX + 78, y, size: 8.5, color: ink, maxWidth: right - rightX - 78 });
+  });
+
+  const rightHeight = 22 + (metaRows.length - 1) * 13 + 16;
+  const leftHeight = 23 + (nameLines.length - 1) * 13.5 + 14 + 13 + (addressLines.length - 1) * 11 + 16;
+  top = metaTop - Math.max(rightHeight, leftHeight);
+  drawTableHeader();
+  record.lines.forEach(drawLine);
+
+  const totals = saleTotals(
+    record.lines.map((line) => ({ quantity: String(line.quantity), unitPrice: String(line.unitPrice) })),
+    String(record.discountRate),
+    String(record.taxRate),
+    String(record.exchangeRate),
+  );
+  const paid = paymentSummary(totals.total, record.payments.map((payment) => ({ amount: String(payment.amount) })));
+
+  const totalsWidth = 238;
+  const totalsX = right - totalsWidth;
+  const beforeTotal: [string, string][] = [
+    ["Importe bruto", formatMoney(totals.gross)],
+    [`Descuento (${formatPercentage(String(record.discountRate))} %)`, formatMoney(totals.discount.neg())],
+    ["Subtotal", formatMoney(totals.subtotal)],
+    [`IGV (${formatPercentage(String(record.taxRate))} %)`, formatMoney(totals.tax)],
+  ];
+  const afterTotal: [string, string][] = [
+    ["Pagado", formatMoney(paid.paid)],
+    ["Saldo pendiente", formatMoney(paid.balance)],
+  ];
+  const totalsHeight = (beforeTotal.length + afterTotal.length) * 19 + 32;
+  top -= 10;
+  ensureSpace(totalsHeight + 14);
+
+  beforeTotal.forEach(([label, value], index) => {
+    const y = top - 13;
+    drawText(page, font, label, { x: totalsX, y, size: 8.5, color: muted, maxWidth: totalsWidth - 122 });
+    drawText(page, font, `${record.currency.symbol} ${value}`, { x: right, y, size: 8.5, color: ink, align: "right" });
+    if (index < beforeTotal.length - 1) drawRule(page, top - 19, totalsX, right, hairline, 0.5);
+    top -= 19;
+  });
+
+  const totalTop = top;
+  page.drawRectangle({ x: totalsX, y: totalTop - 32, width: totalsWidth, height: 32, color: ochre });
+  drawText(page, bold, "TOTAL", { x: totalsX + 12, y: totalTop - 20.5, size: 9.5, color: white });
+  drawText(page, bold, `${record.currency.symbol} ${formatMoney(totals.total)}`, { x: right - 12, y: totalTop - 21.5, size: 14, color: white, align: "right" });
+  top = totalTop - 32;
+
+  afterTotal.forEach(([label, value], index) => {
+    const y = top - 13;
+    drawText(page, font, label, { x: totalsX, y, size: 8.5, color: index === afterTotal.length - 1 ? petrol : muted });
+    drawText(page, index === afterTotal.length - 1 ? bold : font, `${record.currency.symbol} ${value}`, { x: right, y, size: 8.5, color: index === afterTotal.length - 1 ? petrol : ink, align: "right" });
+    if (index < afterTotal.length - 1) drawRule(page, top - 19, totalsX, right, hairline, 0.5);
+    top -= 19;
   });
   top -= 12;
 
-  const columns = [72, 200, 50, 65, width - 387];
-  const titles = ["SKU", "Producto / variante", "Cantidad", "P. unitario", "Importe"];
-  const tableHeader = () => { columns.forEach((columnWidth, index) => cell(page, font, bold, { x: margin + columns.slice(0, index).reduce((sum, value) => sum + value, 0), top, width: columnWidth, height: 22, text: titles[index], label: true, align: index >= 2 ? "right" : "left", size: 7 })); top -= 22; };
-  tableHeader();
-  record.lines.forEach((line) => {
-    if (top < 170) { nextPage(); tableHeader(); }
-    const colors = [line.productVariant.color.name, line.productVariant.secondaryColor?.name].filter(Boolean).join(" / ");
-    const values = [line.productVariant.sku, `${line.productVariant.product.name} · Talla ${line.productVariant.size.name} · ${colors}`, formatQuantity(String(line.quantity)), `${record.currency.symbol} ${formatUnitPrice(String(line.unitPrice))}`, `${record.currency.symbol} ${formatMoney(new Decimal(String(line.quantity)).mul(String(line.unitPrice)))}`];
-    columns.forEach((columnWidth, index) => cell(page, font, bold, { x: margin + columns.slice(0, index).reduce((sum, value) => sum + value, 0), top, width: columnWidth, height: 24, text: values[index], align: index >= 2 ? "right" : "left", size: 7 }));
-    top -= 24;
-  });
-
-  const totals = saleTotals(record.lines.map((line) => ({ quantity: String(line.quantity), unitPrice: String(line.unitPrice) })), String(record.discountRate), String(record.taxRate), String(record.exchangeRate));
-  const paid = paymentSummary(totals.total, record.payments.map((payment) => ({ amount: String(payment.amount) })));
-  top -= 10;
-  const totalX = margin + width - 210;
-  const totalRows = [["Importe bruto", totals.gross], [`Descuento (${formatPercentage(String(record.discountRate))} %)`, totals.discount.neg()], ["Subtotal", totals.subtotal], [`IGV (${formatPercentage(String(record.taxRate))} %)`, totals.tax], ["TOTAL", totals.total], ["Pagado", paid.paid], ["Saldo pendiente", paid.balance]] as const;
-  totalRows.forEach(([label, value], index) => { cell(page, font, bold, { x: totalX, top, width: 110, height: 22, text: label, label: true, align: "right", size: 7.5 }); cell(page, font, bold, { x: totalX + 110, top, width: 100, height: 22, text: `${record.currency.symbol} ${formatMoney(value)}`, header: index === 4, align: "right", size: 8 }); top -= 22; });
-  top -= 10;
   if (record.payments.length) {
-    cell(page, font, bold, { x: margin, top, width, height: 20, text: "PAGOS REGISTRADOS", header: true, size: 8 }); top -= 20;
-    record.payments.forEach((payment) => { if (top < 70) nextPage(); const value = `${date.format(payment.paymentDate)} · ${paymentLabels[payment.method] ?? payment.method} · ${record.currency.symbol} ${formatMoney(String(payment.amount))}${payment.reference ? ` · Ref. ${payment.reference}` : ""}`; cell(page, font, bold, { x: margin, top, width, height: 22, text: value, size: 7.5 }); top -= 22; });
+    ensureSpace(24 + record.payments.length * 20 + 10);
+    drawRule(page, top, margin, right, hairline, 0.8);
+    top -= 16;
+    drawText(page, bold, "Pagos registrados", { x: margin, y: top - 8, size: 7.5, color: muted });
+    top -= 20;
+    const referenceX = margin + 170;
+    drawText(page, font, "Fecha", { x: margin, y: top - 6, size: 7.5, color: muted });
+    drawText(page, font, "Método", { x: margin + 70, y: top - 6, size: 7.5, color: muted });
+    drawText(page, font, "Referencia", { x: referenceX, y: top - 6, size: 7.5, color: muted });
+    drawText(page, font, "Importe", { x: right, y: top - 6, size: 7.5, color: muted, align: "right" });
+    top -= 16;
+    drawRule(page, top, margin, right, hairline, 0.5);
+    record.payments.forEach((payment) => {
+      if (ensureSpace(22)) {
+        drawText(page, bold, "Pagos registrados", { x: margin, y: top - 8, size: 7.5, color: muted });
+        top -= 20;
+      }
+      const y = top - 13;
+      drawText(page, font, date.format(payment.paymentDate), { x: margin, y, size: 8.5, color: ink });
+      drawText(page, font, paymentLabels[payment.method] ?? payment.method, { x: margin + 70, y, size: 8.5, color: ink, maxWidth: 92 });
+      drawText(page, font, payment.reference || "—", { x: referenceX, y, size: 8.5, color: muted, maxWidth: right - referenceX - 90 });
+      drawText(page, font, `${record.currency.symbol} ${formatMoney(String(payment.amount))}`, { x: right, y, size: 8.5, color: ink, align: "right" });
+      drawRule(page, top - 20, margin, right, hairline, 0.5);
+      top -= 20;
+    });
+    top -= 8;
+  } else {
+    top -= 4;
   }
-  top -= 8;
-  cell(page, font, bold, { x: margin, top, width: 100, height: 28, text: "Observaciones", label: true, size: 7 });
-  cell(page, font, bold, { x: margin + 100, top, width: width - 100, height: 28, text: record.notes || "Sin observaciones", size: 7.5 });
+
+  const noteLines = wrapText(font, record.notes || "Sin observaciones", 8.5, width, 4);
+  const noteHeight = 16 + noteLines.length * 11 + 4;
+  ensureSpace(noteHeight);
+  drawText(page, bold, "Observaciones", { x: margin, y: top - 8, size: 7.5, color: muted });
+  noteLines.forEach((text, index) => drawText(page, font, text, { x: margin, y: top - 21 - index * 11, size: 8.5, color: ink }));
+
+  pages.forEach((current, index) => {
+    drawFooter(current, font, {
+      leftText: `Venta ${record.number} · ${documentName}`,
+      pageNumber: index + 1,
+      totalPages: pages.length,
+      left: margin,
+      right,
+    });
+  });
 
   document.setTitle(`Venta ${record.number}`);
   document.setAuthor(record.company.name);

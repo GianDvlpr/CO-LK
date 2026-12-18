@@ -1,25 +1,14 @@
 import Decimal from "decimal.js";
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb, type PDFImage, type PDFPage } from "pdf-lib";
 import { formatMoney, formatPercentage, formatQuantity, formatRate, formatUnitPrice } from "@/lib/format/number";
+import { balancedTwoLines, drawFooter, drawPageBackground, drawRule, drawText, wrapText } from "@/lib/pdf/primitives";
+import { A4, hairline, ink, muted, ochre, ochreSoft, petrol, white } from "@/lib/pdf/theme";
 import { sanitizeWinAnsi } from "@/lib/pdf/winansi";
 import { quotationTotals } from "@/modules/quotations/domain/quotation-calculations";
 
-const A4: [number, number] = [595.28, 841.89];
 const margin = 40;
 const contentBottom = 52;
-
-type PdfColor = ReturnType<typeof rgb>;
-type Align = "left" | "right" | "center";
-
-const petrol = rgb(18 / 255, 52 / 255, 59 / 255);
-const ink = rgb(31 / 255, 43 / 255, 46 / 255);
-const muted = rgb(107 / 255, 122 / 255, 122 / 255);
-const hairline = rgb(201 / 255, 212 / 255, 210 / 255);
-const paper = rgb(253 / 255, 252 / 255, 249 / 255);
 const logoTile = rgb(247 / 255, 247 / 255, 247 / 255);
-const ochre = rgb(217 / 255, 142 / 255, 43 / 255);
-const ochreSoft = rgb(250 / 255, 240 / 255, 224 / 255);
-const white = rgb(1, 1, 1);
 
 export type QuotationPdfData = {
   number: string;
@@ -52,89 +41,6 @@ const statusLabels: Record<string, string> = {
   EXPIRED: "Vencida",
 };
 
-function fit(font: PDFFont, text: string, size: number, width: number) {
-  const safe = sanitizeWinAnsi(text);
-  if (font.widthOfTextAtSize(safe, size) <= width) return safe;
-  let value = safe;
-  while (value.length > 1 && font.widthOfTextAtSize(`${value}…`, size) > width) value = value.slice(0, -1);
-  return `${value}…`;
-}
-
-function wrapText(font: PDFFont, text: string, size: number, width: number, maxLines: number) {
-  const safe = sanitizeWinAnsi(text).replace(/\s+/g, " ").trim();
-  if (!safe) return [""];
-  const lines: string[] = [];
-  let current = "";
-  const flush = () => {
-    if (current) {
-      lines.push(current);
-      current = "";
-    }
-  };
-  for (const word of safe.split(" ")) {
-    if (font.widthOfTextAtSize(current ? `${current} ${word}` : word, size) <= width) {
-      current = current ? `${current} ${word}` : word;
-      continue;
-    }
-    flush();
-    if (font.widthOfTextAtSize(word, size) <= width) {
-      current = word;
-      continue;
-    }
-    let chunk = "";
-    for (const char of word) {
-      if (chunk && font.widthOfTextAtSize(`${chunk}${char}`, size) > width) {
-        lines.push(chunk);
-        chunk = char;
-      } else {
-        chunk += char;
-      }
-    }
-    current = chunk;
-  }
-  flush();
-  if (lines.length <= maxLines) return lines;
-  const visible = lines.slice(0, maxLines);
-  let last = visible[maxLines - 1] ?? "";
-  while (last.length > 1 && font.widthOfTextAtSize(`${last}…`, size) > width) last = last.slice(0, -1);
-  visible[maxLines - 1] = `${last}…`;
-  return visible;
-}
-
-function balancedTwoLines(font: PDFFont, text: string, size: number, width: number) {
-  const safe = sanitizeWinAnsi(text).replace(/\s+/g, " ").trim();
-  const words = safe.split(" ");
-  if (words.length >= 3) {
-    let best: [string, string] | null = null;
-    let bestScore = Number.POSITIVE_INFINITY;
-    for (let index = 1; index < words.length; index += 1) {
-      const first = words.slice(0, index).join(" ");
-      const second = words.slice(index).join(" ");
-      const firstWidth = font.widthOfTextAtSize(first, size);
-      const secondWidth = font.widthOfTextAtSize(second, size);
-      if (firstWidth > width || secondWidth > width) continue;
-      const score = Math.max(firstWidth, secondWidth);
-      if (score < bestScore) {
-        bestScore = score;
-        best = [first, second];
-      }
-    }
-    if (best) return best;
-  }
-  return wrapText(font, safe, size, width, 2);
-}
-
-function drawText(page: PDFPage, font: PDFFont, value: string, options: { x: number; y: number; size: number; color: PdfColor; align?: Align; maxWidth?: number }) {
-  const text = options.maxWidth !== undefined ? fit(font, value, options.size, options.maxWidth) : sanitizeWinAnsi(value);
-  const textWidth = font.widthOfTextAtSize(text, options.size);
-  const x = options.align === "right" ? options.x - textWidth : options.align === "center" ? options.x - textWidth / 2 : options.x;
-  page.drawText(text, { x, y: options.y, size: options.size, font, color: options.color });
-}
-
-function drawRule(page: PDFPage, y: number, x1 = margin, x2 = A4[0] - margin, color = hairline, thickness = 0.6) {
-  page.drawLine({ start: { x: x1, y }, end: { x: x2, y }, thickness, color });
-}
-
 export async function buildQuotationPdf(record: QuotationPdfData, options: QuotationPdfOptions = {}) {
   const document = await PDFDocument.create();
   const font = await document.embedFont(StandardFonts.Helvetica);
@@ -156,9 +62,7 @@ export async function buildQuotationPdf(record: QuotationPdfData, options: Quota
 
   const createPage = () => {
     page = document.addPage(A4);
-    page.drawRectangle({ x: 0, y: 0, width: A4[0], height: A4[1], color: paper });
-    page.drawRectangle({ x: 0, y: A4[1] - 3, width: A4[0], height: 3, color: petrol });
-    page.drawRectangle({ x: 0, y: A4[1] - 3, width: 64, height: 3, color: ochre });
+    drawPageBackground(page, A4);
     pages.push(page);
   };
 
@@ -378,10 +282,13 @@ export async function buildQuotationPdf(record: QuotationPdfData, options: Quota
   top -= noteHeight;
 
   pages.forEach((current, index) => {
-    drawRule(current, 34);
-    const footerLeft = `Cotización ${record.number} · Válida hasta ${date.format(record.validUntil)}`;
-    drawText(current, font, footerLeft, { x: margin, y: 22, size: 7.2, color: muted, maxWidth: width - 90 });
-    drawText(current, font, `Página ${index + 1} de ${pages.length}`, { x: right, y: 22, size: 7.2, color: muted, align: "right" });
+    drawFooter(current, font, {
+      leftText: `Cotización ${record.number} · Válida hasta ${date.format(record.validUntil)}`,
+      pageNumber: index + 1,
+      totalPages: pages.length,
+      left: margin,
+      right,
+    });
   });
 
   document.setTitle(`Cotización ${record.number}`);

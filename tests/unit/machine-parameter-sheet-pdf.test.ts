@@ -1,6 +1,7 @@
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { buildMachineParameterSheetPdf, type MachineParameterSheetDocumentData } from "@/modules/machinery/application/machine-parameter-sheet-pdf";
+import { containsText, pdfText } from "./helpers/pdf-text";
 
 const sheet: MachineParameterSheetDocumentData = {
   revision: 3,
@@ -39,5 +40,21 @@ describe("ficha de parámetros A4", () => {
     const pdf = await buildMachineParameterSheetPdf({ ...sheet, parameters: sheet.parameters.slice(0, 4) });
     const document = await PDFDocument.load(pdf);
     expect(document.getPageCount()).toBe(1);
+  });
+
+  it("incluye pie con paginación y revisión", async () => {
+    const text = await pdfText(await buildMachineParameterSheetPdf({ ...sheet, parameters: sheet.parameters.slice(0, 4) }));
+    expect(containsText(text, "Página 1 de 1")).toBe(true);
+    expect(containsText(text, "REV. 03")).toBe(true);
+    expect(containsText(text, "Ficha de configuración de máquina")).toBe(true);
+  });
+
+  it("numera las páginas de continuación", async () => {
+    const pdf = await buildMachineParameterSheetPdf(sheet);
+    const document = await PDFDocument.load(pdf);
+    const pages = document.getPageCount();
+    expect(pages).toBeGreaterThan(1);
+    const text = await pdfText(pdf);
+    expect(containsText(text, `Página ${pages} de ${pages}`)).toBe(true);
   });
 });

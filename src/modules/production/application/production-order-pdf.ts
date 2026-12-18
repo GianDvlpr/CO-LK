@@ -1,18 +1,18 @@
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { PDFDocument, StandardFonts, type PDFFont, type PDFPage } from "pdf-lib";
+import { drawPageBackground } from "@/lib/pdf/primitives";
+import { A4, A5_LANDSCAPE, hairline, ochreSoft, petrol, surface, white } from "@/lib/pdf/theme";
 import { sanitizeWinAnsi } from "@/lib/pdf/winansi";
 import {
   componentNames, componentRows, formatDate, productionTurns, programEntries, salesOrderReferences, skuPattern,
   type ProductionOrderDocumentData,
 } from "@/modules/production/application/production-order-document";
 
-const A5_LANDSCAPE: [number, number] = [595.28, 419.53];
-const A4_PORTRAIT: [number, number] = [595.28, 841.89];
-const navy = rgb(23 / 255, 56 / 255, 77 / 255);
-const header = rgb(191 / 255, 227 / 255, 244 / 255);
-const light = rgb(232 / 255, 240 / 255, 244 / 255);
-const input = rgb(1, 241 / 255, 173 / 255);
-const white = rgb(1, 1, 1);
-const grid = rgb(113 / 255, 135 / 255, 149 / 255);
+const navy = petrol;
+const header = petrol;
+const light = surface;
+const input = ochreSoft;
+const grid = hairline;
+const A4_PORTRAIT = A4;
 
 function fitText(font: PDFFont, text: string, size: number, maxWidth: number, minSize = size) {
   const safe = sanitizeWinAnsi(text);
@@ -31,7 +31,7 @@ function cell(page: PDFPage, font: PDFFont, bold: PDFFont, inputValue: { x: numb
   const fitted = fitText(selectedFont, inputValue.text ?? "", inputValue.size ?? 6.2, width - 6, inputValue.minSize);
   const { text, size } = fitted;
   const textWidth = selectedFont.widthOfTextAtSize(text, size);
-  page.drawText(text, { x: inputValue.center ? x + Math.max(3, (width - textWidth) / 2) : x + 3, y: top - height + (height - size) / 2 + 1, size, font: selectedFont, color: navy });
+  page.drawText(text, { x: inputValue.center ? x + Math.max(3, (width - textWidth) / 2) : x + 3, y: top - height + (height - size) / 2 + 1, size, font: selectedFont, color: inputValue.dark ? white : navy });
 }
 
 function section(page: PDFPage, bold: PDFFont, top: number, text: string, left: number, width: number, size = 7.2) {
@@ -69,6 +69,7 @@ export async function buildProductionOrderPdf(order: ProductionOrderDocumentData
   const font = await document.embedFont(StandardFonts.Helvetica);
   const bold = await document.embedFont(StandardFonts.HelveticaBold);
   const page = document.addPage(A5_LANDSCAPE);
+  drawPageBackground(page, A5_LANDSCAPE);
   const [pageWidth, pageHeight] = A5_LANDSCAPE;
   const margin = 12;
   const width = pageWidth - margin * 2;
@@ -152,6 +153,7 @@ export async function buildProductionOrderPdf(order: ProductionOrderDocumentData
 
   for (let offset = 8; offset < turns.length; offset += 14) {
     const continuation = document.addPage(A5_LANDSCAPE);
+    drawPageBackground(continuation, A5_LANDSCAPE);
     let continuationTop = pageHeight - margin;
     cell(continuation, font, bold, { x: margin, top: continuationTop, width, height: 20, text: `ORDEN DE PRODUCCIÓN ${order.number}  |  CONTROL DE TURNOS`, dark: true, size: 8 });
     continuationTop -= 25;
@@ -184,6 +186,7 @@ export async function buildBlankProductionOrderPdf(layout: BlankProductionOrderP
   const font = await document.embedFont(StandardFonts.Helvetica);
   const bold = await document.embedFont(StandardFonts.HelveticaBold);
   const page = document.addPage(A5_LANDSCAPE);
+  drawPageBackground(page, A5_LANDSCAPE);
   const [pageWidth, pageHeight] = A5_LANDSCAPE;
   const margin = 12;
   const width = pageWidth - margin * 2;

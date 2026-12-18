@@ -1,28 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { PDFDocument, PDFName, PDFRawStream, decodePDFRawStream } from "pdf-lib";
+import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { buildQuotationPdf, type QuotationPdfData } from "@/modules/quotations/application/quotation-pdf";
-
-async function pdfText(pdf: Uint8Array) {
-  const document = await PDFDocument.load(pdf);
-  const chunks: string[] = [];
-  for (const [, object] of document.context.enumerateIndirectObjects()) {
-    if (!(object instanceof PDFRawStream)) continue;
-    if (object.dict.get(PDFName.of("Subtype")) === PDFName.of("Image")) continue;
-    try {
-      chunks.push(Buffer.from(decodePDFRawStream(object).decode()).toString("latin1"));
-    } catch {
-      continue;
-    }
-  }
-  return chunks.join("\n");
-}
-
-function containsText(streamText: string, value: string) {
-  const hex = Buffer.from(value, "latin1").toString("hex").toLowerCase();
-  return streamText.toLowerCase().includes(hex);
-}
+import { containsText, pdfText } from "./helpers/pdf-text";
 
 function makeLine(index: number): QuotationPdfData["lines"][number] {
   return {
