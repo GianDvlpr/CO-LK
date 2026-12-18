@@ -2,8 +2,10 @@
 
 import { FileExcelOutlined, FilePdfOutlined, SearchOutlined } from "@ant-design/icons";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button, Card, Col, DatePicker, Empty, Input, Row, Select, Space, Statistic, Switch, Table, Typography } from "antd";
+import { Alert, Button, Card, Col, DatePicker, Empty, Row, Select, Space, Statistic, Switch, Table, Typography } from "antd";
+import { AdvancedFilterField, AdvancedFiltersDrawer } from "@/components/common/advanced-filters-drawer";
 import { SemanticTag as Tag } from "@/components/common/semantic-tag";
+import { TableSearch } from "@/components/common/table-search";
 import type { ColumnsType } from "antd/es/table";
 import dayjs, { type Dayjs } from "dayjs";
 import { useMemo, useState } from "react";
@@ -112,6 +114,7 @@ export function FiscalReports() {
   const [grouping, setGrouping] = useState("mes");
   const [clientDocument, setClientDocument] = useState("");
   const [overdue, setOverdue] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [previewUrl, setPreviewUrl] = useState("");
   const selected = reports.find((item) => item.value === report)!;
   const validClient = report !== "por-cliente" || /^\d{8,15}$/.test(clientDocument.trim());
@@ -128,28 +131,35 @@ export function FiscalReports() {
   const preview = useQuery({ queryKey: ["fiscal-report", previewUrl], queryFn: () => api<JsonRecord>(previewUrl), enabled: Boolean(previewUrl) });
   const metrics = useMemo(() => metricsFor(report, preview.data), [report, preview.data]);
   const detail = useMemo(() => tableRows(report, preview.data), [report, preview.data]);
+  const activeFilters = [
+    currency,
+    sunatState,
+    paymentState,
+    report === "cobranzas" && overdue ? "overdue" : "",
+    report === "ventas-consolidado" && grouping !== "mes" ? grouping : "",
+  ].filter(Boolean).length;
 
   return <Space direction="vertical" size="middle" style={{ width: "100%" }}>
     <Card className="section-card" title="Centro de reportes fiscales">
       <Typography.Paragraph type="secondary">Consulta los datos estructurados de la plataforma SUNAT y descarga el mismo reporte en PDF o Excel.</Typography.Paragraph>
-      <Row gutter={[16, 12]}>
-        <Col xs={24} lg={10}><Typography.Text strong>Reporte</Typography.Text><Select value={report} onChange={(value) => { setReport(value); setPreviewUrl(""); }} style={{ width: "100%", marginTop: 6 }} options={reports.map(({ value, label }) => ({ value, label }))} /></Col>
-        <Col xs={24} sm={12} lg={7}><Typography.Text strong>Período</Typography.Text><DatePicker.RangePicker value={period} allowClear={false} format="DD/MM/YYYY" style={{ width: "100%", marginTop: 6 }} onChange={(value) => { if (value?.[0] && value[1]) { setPeriod([value[0], value[1]]); setPreviewUrl(""); } }} /></Col>
-        <Col xs={24} sm={12} lg={7}><Typography.Text strong>Moneda</Typography.Text><Select allowClear value={currency || undefined} placeholder="Todas" onChange={(value) => setCurrency(value ?? "")} style={{ width: "100%", marginTop: 6 }} options={[{ value: "PEN", label: "Soles (PEN)" }, { value: "USD", label: "Dólares (USD)" }]} /></Col>
-        {!["cobranzas", "documentos-internos", "por-cliente", "por-sucursal"].includes(report) ? <Col xs={24} sm={12} lg={6}><Typography.Text strong>Estado SUNAT</Typography.Text><Select allowClear value={sunatState || undefined} placeholder="Todos" onChange={(value) => setSunatState(value ?? "")} style={{ width: "100%", marginTop: 6 }} options={["pendiente", "enviado", "aceptado", "rechazado"].map((value) => ({ value, label: value }))} /></Col> : null}
-        {report === "cobranzas" ? <><Col xs={24} sm={12} lg={6}><Typography.Text strong>Estado de pago</Typography.Text><Select allowClear value={paymentState || undefined} placeholder="Todos" onChange={(value) => setPaymentState(value ?? "")} style={{ width: "100%", marginTop: 6 }} options={["pendiente", "parcial", "pagado"].map((value) => ({ value, label: value }))} /></Col><Col xs={24} sm={12} lg={5}><Space style={{ marginTop: 28 }}><Switch checked={overdue} onChange={setOverdue} />Solo vencidos</Space></Col></> : null}
-        {report === "ventas-consolidado" ? <Col xs={24} sm={12} lg={6}><Typography.Text strong>Agrupar por</Typography.Text><Select value={grouping} onChange={setGrouping} style={{ width: "100%", marginTop: 6 }} options={[{ value: "dia", label: "Día" }, { value: "semana", label: "Semana" }, { value: "mes", label: "Mes" }]} /></Col> : null}
-        {report === "por-cliente" ? <Col xs={24} sm={12} lg={7}><Typography.Text strong>RUC o DNI del cliente</Typography.Text><Input value={clientDocument} maxLength={15} onChange={(event) => { setClientDocument(event.target.value.replace(/\D/g, "")); setPreviewUrl(""); }} status={clientDocument && !validClient ? "error" : undefined} placeholder="Documento del cliente" style={{ marginTop: 6 }} /></Col> : null}
-      </Row>
-      <Alert type="info" showIcon message={selected.label} description={selected.description} style={{ marginTop: 16 }} />
-      <Space wrap style={{ marginTop: 16 }}>
+      <Space wrap className="module-actions">
+        <Select aria-label="Reporte fiscal" value={report} onChange={(value) => { setReport(value); setPreviewUrl(""); }} style={{ width: 240 }} options={reports.map(({ value, label }) => ({ value, label }))} />
+        <DatePicker.RangePicker aria-label="Período del reporte" value={period} allowClear={false} format="DD/MM/YYYY" onChange={(value) => { if (value?.[0] && value[1]) { setPeriod([value[0], value[1]]); setPreviewUrl(""); } }} />
+        {report === "por-cliente" ? <TableSearch value={clientDocument} maxLength={15} onChange={(value) => { setClientDocument(value.replace(/\D/g, "")); setPreviewUrl(""); }} status={clientDocument && !validClient ? "error" : undefined} placeholder="RUC o DNI del cliente" /> : null}
+        <AdvancedFiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} activeCount={activeFilters} onClear={() => { setCurrency(""); setSunatState(""); setPaymentState(""); setOverdue(false); setGrouping("mes"); setPreviewUrl(""); }} title="Filtros del reporte">
+          <AdvancedFilterField label="Moneda"><Select allowClear value={currency || undefined} placeholder="Todas" onChange={(value) => setCurrency(value ?? "")} options={[{ value: "PEN", label: "Soles (PEN)" }, { value: "USD", label: "Dólares (USD)" }]} style={{ width: "100%" }} /></AdvancedFilterField>
+          {!["cobranzas", "documentos-internos", "por-cliente", "por-sucursal"].includes(report) ? <AdvancedFilterField label="Estado SUNAT"><Select allowClear value={sunatState || undefined} placeholder="Todos" onChange={(value) => setSunatState(value ?? "")} options={["pendiente", "enviado", "aceptado", "rechazado"].map((value) => ({ value, label: value }))} style={{ width: "100%" }} /></AdvancedFilterField> : null}
+          {report === "cobranzas" ? <><AdvancedFilterField label="Estado de pago"><Select allowClear value={paymentState || undefined} placeholder="Todos" onChange={(value) => setPaymentState(value ?? "")} options={["pendiente", "parcial", "pagado"].map((value) => ({ value, label: value }))} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Solo vencidos"><Switch checked={overdue} onChange={setOverdue} /></AdvancedFilterField></> : null}
+          {report === "ventas-consolidado" ? <AdvancedFilterField label="Agrupar por"><Select value={grouping} onChange={setGrouping} options={[{ value: "dia", label: "Día" }, { value: "semana", label: "Semana" }, { value: "mes", label: "Mes" }]} style={{ width: "100%" }} /></AdvancedFilterField> : null}
+        </AdvancedFiltersDrawer>
         <Button type="primary" icon={<SearchOutlined />} disabled={!validClient} loading={preview.isFetching} onClick={() => setPreviewUrl(buildUrl("json"))}>Generar vista previa</Button>
         <Button icon={<FilePdfOutlined />} disabled={!validClient} href={validClient ? buildUrl("pdf") : undefined}>Descargar PDF</Button>
         <Button icon={<FileExcelOutlined />} disabled={!validClient} href={validClient ? buildUrl("excel") : undefined}>Descargar Excel</Button>
       </Space>
+      <Alert type="info" showIcon message={selected.label} description={selected.description} style={{ marginTop: 12 }} />
     </Card>
 
-    {preview.error ? <Alert type="error" showIcon message={preview.error.message} /> : null}
+    {preview.error ? <Alert type="error" showIcon message={preview.error.message} style={{ marginBottom: 16 }} /> : null}
     {preview.data ? <Card title={String(preview.data.titulo ?? selected.label)} loading={preview.isLoading}>
       {metrics.length ? <Row gutter={[16, 16]} style={{ marginBottom: 18 }}>{metrics.map((item) => <Col xs={24} sm={12} lg={6} key={item.key}><Statistic title={item.label} value={metricValue(item.key, item.value)} /></Col>)}</Row> : null}
       <Table<JsonRecord> size="small" rowKey={(item, index) => String(item.id ?? item.numero_completo ?? item.cod_local ?? item.cod_motivo ?? index)} columns={reportColumns[report]} dataSource={detail} scroll={{ x: 780 }} pagination={{ pageSize: 10, pageSizeOptions: [10, 25, 50] }} locale={{ emptyText: <Empty description="El reporte no contiene detalle para este período" /> }} />

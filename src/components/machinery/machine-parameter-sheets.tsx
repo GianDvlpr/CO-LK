@@ -83,7 +83,7 @@ export function MachineParameterSheetsDrawer({ machine, permissions, onClose }: 
       </Card>)}</div> : <Empty image={<FileTextOutlined style={{ fontSize: 46 }} />} description={sheets.isLoading ? "Cargando fichas…" : "Esta máquina todavía no tiene fichas de parámetros"} />}
     </Drawer>
 
-    <Modal className="machine-sheet-modal" title={`Nueva ficha · ${machine?.name ?? "máquina"}`} open={open} onCancel={() => setOpen(false)} onOk={() => form.submit()} okText="Guardar revisión" confirmLoading={create.isPending} width={1240} destroyOnHidden>
+    <Modal className="compact-form-modal" title={`Nueva ficha · ${machine?.name ?? "máquina"}`} open={open} onCancel={() => setOpen(false)} onOk={() => form.submit()} okText="Guardar revisión" confirmLoading={create.isPending} width={1240} destroyOnHidden>
       <Form form={form} layout="vertical" onFinish={(values) => create.mutate(values)}>
         <div className="modal-form-grid modal-form-grid-3">
           <Form.Item name="name" label="Nombre de la ficha" rules={[{ required: true }]}><Input placeholder="Ej. PVC negro · molde I0034 · ST.1" /></Form.Item>

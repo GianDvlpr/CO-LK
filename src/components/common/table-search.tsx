@@ -13,6 +13,6 @@ export function matchesSearch(search: string, ...fields: (string | null | undefi
   return fields.some((field) => normalizeSearch(field ?? "").includes(term));
 }
 
-export function TableSearch({ value, onChange, placeholder }: { value: string; onChange: (value: string) => void; placeholder: string }) {
-  return <Input className="table-search" allowClear prefix={<SearchOutlined />} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} />;
+export function TableSearch({ value, onChange, placeholder, status, maxLength }: { value: string; onChange: (value: string) => void; placeholder: string; status?: "error" | "warning"; maxLength?: number }) {
+  return <Input className="table-search" allowClear prefix={<SearchOutlined />} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} status={status} maxLength={maxLength} />;
 }

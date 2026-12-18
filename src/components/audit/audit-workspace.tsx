@@ -1,9 +1,11 @@
 "use client";
 
-import { DownloadOutlined, EyeOutlined, ReloadOutlined, SearchOutlined } from "@ant-design/icons";
+import { DownloadOutlined, EyeOutlined, ReloadOutlined } from "@ant-design/icons";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button, Card, DatePicker, Descriptions, Drawer, Empty, Input, Select, Space, Tooltip, Typography } from "antd";
+import { Alert, Button, Card, DatePicker, Descriptions, Drawer, Empty, Select, Space, Tooltip, Typography } from "antd";
 import { SemanticTag as Tag } from "@/components/common/semantic-tag";
+import { TableAction } from "@/components/common/table-action";
+import { TableSearch } from "@/components/common/table-search";
 import type { ColumnsType } from "antd/es/table";
 import dayjs, { type Dayjs } from "dayjs";
 import "dayjs/locale/es";
@@ -101,7 +103,7 @@ export function AuditWorkspace() {
     { title: "Registro", width: 210, render: (_, row) => <><strong>{row.entity}</strong><br /><Typography.Text copyable={{ text: row.entityId }} ellipsis={{ tooltip: row.entityId }} style={{ maxWidth: 180 }}>{row.entityId}</Typography.Text></> },
     { title: "IP", dataIndex: "ipAddress", width: 145, render: (value: string | null) => <Typography.Text code>{value && value !== "unknown" ? value : "No disponible"}</Typography.Text> },
     { title: "Resultado", dataIndex: "result", width: 105, render: (value: string) => <Tag color={value === "SUCCESS" ? "green" : "red"}>{value === "SUCCESS" ? "Correcto" : "Fallido"}</Tag> },
-    { title: "Detalle", width: 90, align: "center", render: (_, row) => <Button type="text" icon={<EyeOutlined />} aria-label="Ver detalle" onClick={() => setSelected(row)} /> },
+    { title: "Detalle", width: 90, align: "center", render: (_, row) => <TableAction label="Ver detalle" icon={<EyeOutlined />} onClick={() => setSelected(row)} /> },
   ];
 
   return <>
@@ -110,7 +112,6 @@ export function AuditWorkspace() {
       <Space wrap className="module-actions">
         <AdvancedFiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} activeCount={[dates, module, action, userId].filter(Boolean).length} onClear={() => { setDates(null); setModule(undefined); setAction(undefined); setUserId(undefined); resetPage(); }}><AdvancedFilterField label="Período"><RangePicker value={dates} onChange={(value) => { setDates(value); resetPage(); }} format="DD/MM/YYYY" allowClear style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Usuario"><Select allowClear showSearch optionFilterProp="label" value={userId} placeholder="Todos los usuarios" onChange={(value) => { setUserId(value); resetPage(); }} options={(audit.data?.facets.users ?? []).map((item) => ({ value: item.id, label: `${item.name} (@${item.username})` }))} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Módulo"><Select allowClear showSearch optionFilterProp="label" value={module} placeholder="Todos los módulos" onChange={(value) => { setModule(value); resetPage(); }} options={(audit.data?.facets.modules ?? []).map((item) => ({ value: item.value, label: `${item.label} (${item.count})` }))} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Acción"><Select allowClear showSearch optionFilterProp="label" value={action} placeholder="Todas las acciones" onChange={(value) => { setAction(value); resetPage(); }} options={(audit.data?.facets.actions ?? []).map((item) => ({ value: item.value, label: `${item.label} (${item.count})` }))} style={{ width: "100%" }} /></AdvancedFilterField></AdvancedFiltersDrawer>
         <Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" loading={audit.isFetching} onClick={() => audit.refetch()} /></Tooltip>
-        <Button type="primary" icon={<DownloadOutlined />} loading={downloading} onClick={download}>Descargar Excel</Button>
       </Space>
     </div>
     <div className="session-overview" aria-label="Resumen de auditoría">
@@ -118,12 +119,12 @@ export function AuditWorkspace() {
       <span><strong>{audit.data?.summary.activeUsers ?? 0}</strong> usuarios hoy</span>
       <span><strong>{audit.data?.summary.filtered ?? 0}</strong> resultados filtrados</span>
     </div>
-    <Card className="section-card" title="Actividad de usuarios">
-      <div className="audit-toolbar">
-        <Input allowClear prefix={<SearchOutlined />} value={search} onChange={(event) => { setSearch(event.target.value); resetPage(); }} placeholder="Buscar registro, ruta, IP o usuario" />
+    <Card className="section-card" title="Actividad de usuarios" extra={<Button type="primary" icon={<DownloadOutlined />} loading={downloading} onClick={download}>Descargar Excel</Button>}>
+      <div className="table-toolbar">
+        <TableSearch value={search} onChange={(value) => { setSearch(value); resetPage(); }} placeholder="Buscar registro, ruta, IP o usuario" />
       </div>
       {audit.error ? <Alert type="error" showIcon message={audit.error.message} style={{ marginBottom: 16 }} /> : null}
-      <Table rowKey="id" loading={audit.isLoading} columns={columns} dataSource={audit.data?.items ?? []} scroll={{ x: 1240 }} pagination={{ current: page, pageSize, total: audit.data?.pagination.total ?? 0, pageSizeOptions: [8, 16, 32], onChange: (nextPage, nextPageSize) => { setPageSize(nextPageSize); setPage(nextPageSize !== pageSize ? 1 : nextPage); }, showTotal: (total) => `${total} eventos` }} locale={{ emptyText: <Empty description="No hay actividad para estos filtros" /> }} />
+      <Table rowKey="id" size="middle" loading={audit.isLoading} columns={columns} dataSource={audit.data?.items ?? []} scroll={{ x: 1240 }} pagination={{ current: page, pageSize, total: audit.data?.pagination.total ?? 0, pageSizeOptions: [8, 16, 32], onChange: (nextPage, nextPageSize) => { setPageSize(nextPageSize); setPage(nextPageSize !== pageSize ? 1 : nextPage); }, showTotal: (total) => `${total} eventos` }} locale={{ emptyText: <Empty description="No hay actividad para estos filtros" /> }} />
     </Card>
     <Drawer title="Detalle de la actividad" width={620} open={Boolean(selected)} onClose={() => setSelected(null)}>
       {selected ? <Space direction="vertical" size={18} style={{ width: "100%" }}>

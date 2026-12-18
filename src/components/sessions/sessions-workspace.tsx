@@ -1,9 +1,9 @@
 "use client";
 
 import { TableAction } from "@/components/common/table-action";
-import { DisconnectOutlined, ReloadOutlined, SearchOutlined } from "@ant-design/icons";
+import { DisconnectOutlined, ReloadOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Card, Empty, Input, Modal, Select, Space, Tooltip, Typography } from "antd";
+import { Alert, Button, Card, Empty, Modal, Select, Space, Tooltip, Typography } from "antd";
 import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import type { ColumnsType } from "antd/es/table";
 import dayjs from "dayjs";
@@ -15,6 +15,7 @@ import { ModuleHeadingIntro } from "@/components/common/module-heading-intro";
 import { ResponsiveTable as Table } from "@/components/common/responsive-table";
 import { describeUserAgent, type SessionEndReasonValue } from "@/modules/auth/application/session-monitoring";
 import { AdvancedFilterField, AdvancedFiltersDrawer } from "@/components/common/advanced-filters-drawer";
+import { TableSearch } from "@/components/common/table-search";
 
 dayjs.extend(relativeTime);
 dayjs.locale("es");
@@ -166,12 +167,13 @@ export function SessionsWorkspace({ canRevoke }: { canRevoke: boolean }) {
       <span><strong>{summary?.closedToday ?? 0}</strong> cerradas hoy</span>
     </div>
     <Card className="section-card" title="Actividad de acceso">
-      <div className="session-toolbar">
-        <Input allowClear value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} prefix={<SearchOutlined />} placeholder="Buscar usuario o IP" />
+      <div className="table-toolbar">
+        <TableSearch value={search} onChange={(value) => { setSearch(value); setPage(1); }} placeholder="Buscar usuario o IP" />
       </div>
       {sessions.error ? <Alert type="error" showIcon message={sessions.error.message} style={{ marginBottom: 16 }} /> : null}
       <Table
         rowKey="id"
+        size="middle"
         loading={sessions.isLoading}
         columns={columns}
         dataSource={sessions.data?.items ?? []}

@@ -70,9 +70,9 @@ export function FiscalAttentionInbox({ documents, loading, canResend, refreshing
   return <Space direction="vertical" size="middle" style={{ width: "100%" }}>
     <Alert type={rejected + errors > 0 ? "warning" : "info"} showIcon message={rejected + errors > 0 ? "Hay comprobantes que requieren corrección o reenvío." : "No hay rechazos ni errores activos."} description="Consulta primero la respuesta de SUNAT. Reenvía únicamente cuando el documento siga pendiente o el problema ya haya sido corregido." action={<Button size="small" icon={<ReloadOutlined />} onClick={onReload}>Actualizar bandeja</Button>} />
     <Row gutter={[16, 16]}>
-      <Col xs={24} sm={8}><Card><Statistic title="En proceso o pendientes" value={pending} valueStyle={{ color: pending ? "#d97706" : undefined }} /></Card></Col>
-      <Col xs={24} sm={8}><Card><Statistic title="Rechazados" value={rejected} valueStyle={{ color: rejected ? "#cf1322" : undefined }} /></Card></Col>
-      <Col xs={24} sm={8}><Card><Statistic title="Errores de integración" value={errors} valueStyle={{ color: errors ? "#cf1322" : undefined }} /></Card></Col>
+      <Col xs={24} sm={8}><Card><Statistic title="En proceso o pendientes" value={pending} valueStyle={{ color: pending ? "var(--warning)" : undefined }} /></Card></Col>
+      <Col xs={24} sm={8}><Card><Statistic title="Rechazados" value={rejected} valueStyle={{ color: rejected ? "var(--danger)" : undefined }} /></Card></Col>
+      <Col xs={24} sm={8}><Card><Statistic title="Errores de integración" value={errors} valueStyle={{ color: errors ? "var(--danger)" : undefined }} /></Card></Col>
     </Row>
     <Card className="section-card" title="Bandeja de pendientes y rechazados" extra={<Tag>{items.length} por atender</Tag>}>
       <Table rowKey="id" loading={loading} columns={columns} dataSource={items} scroll={{ x: 1250 }} pagination={{ pageSize: 8, pageSizeOptions: [8, 16, 32], showTotal: (total) => `${total} registros` }} locale={{ emptyText: <Empty description="No hay comprobantes pendientes, rechazados o con error" /> }} />

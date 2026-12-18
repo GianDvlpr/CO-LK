@@ -57,7 +57,7 @@ function MonthlySalesChart({ data }: { data: MonthlySale[] }) {
       <ChartTooltip formatter={(value) => money(Number(value))} contentStyle={{ backgroundColor: "var(--surface)", border: `1px solid ${grid}`, borderRadius: 8, color: "var(--ink)" }} />
       <Legend />
       <Line type="monotone" dataKey="ventas" name="Últimos 12 meses" stroke="var(--brand)" strokeWidth={2} dot={false} />
-      <Line type="monotone" dataKey="ventas_anio_anterior" name="Año anterior" stroke="#d97706" strokeWidth={2} dot={false} />
+      <Line type="monotone" dataKey="ventas_anio_anterior" name="Año anterior" stroke="var(--chart-4)" strokeWidth={2} dot={false} />
     </LineChart>
   </ResponsiveContainer>;
 }
@@ -109,7 +109,7 @@ export function FiscalDashboard() {
       <Row gutter={[16, 16]}>
         <Col xs={24} sm={12} lg={6}><Statistic title="Ventas del período" value={periodData?.ventas_actuales ?? 0} formatter={(value) => money(Number(value))} /></Col>
         <Col xs={24} sm={12} lg={6}><Statistic title="Documentos del período" value={periodData?.documentos_actuales ?? 0} /></Col>
-        <Col xs={24} sm={12} lg={6}><Statistic title="Variación vs. mes anterior" value={periodData?.cambio_ventas_porcentaje ?? 0} precision={1} suffix="%" valueStyle={{ color: (periodData?.cambio_ventas_porcentaje ?? 0) < 0 ? "#cf1322" : "#3f8600" }} /></Col>
+        <Col xs={24} sm={12} lg={6}><Statistic title="Variación vs. mes anterior" value={periodData?.cambio_ventas_porcentaje ?? 0} precision={1} suffix="%" valueStyle={{ color: (periodData?.cambio_ventas_porcentaje ?? 0) < 0 ? "var(--danger)" : "var(--success)" }} /></Col>
         <Col xs={24} sm={12} lg={6}><Statistic title="Aceptación SUNAT" value={data?.sunat.tasa_aceptacion ?? 0} suffix="%" /></Col>
       </Row>
       <Space wrap style={{ marginTop: 18 }}>{Object.entries(states).map(([state, count]) => <Tag key={state} color={statusColor(state)}>{state}: {count}</Tag>)}</Space>

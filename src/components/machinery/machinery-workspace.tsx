@@ -1,6 +1,8 @@
 "use client";
 
+import { RowActions } from "@/components/common/row-actions";
 import { TableAction } from "@/components/common/table-action";
+import { TableSearch } from "@/components/common/table-search";
 import {
   AppstoreOutlined,
   BarsOutlined,
@@ -10,7 +12,6 @@ import {
   HistoryOutlined,
   PlusOutlined,
   ReloadOutlined,
-  SearchOutlined,
   SettingOutlined,
   ToolOutlined,
 } from "@ant-design/icons";
@@ -124,7 +125,7 @@ export function MachineryWorkspace({ permissions }: { permissions: string[] }) {
       return matchesText && (typeFilter === "ALL" || machine.type === typeFilter) && (statusFilter === "ALL" || machine.status === statusFilter);
     });
   }, [items, search, typeFilter, statusFilter]);
-  const pageSize = 9;
+  const pageSize = 8;
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize);
   const selectedHistoryMachine = items.find((machine) => machine.id === historyMachine?.id) ?? historyMachine;
 
@@ -163,12 +164,12 @@ export function MachineryWorkspace({ permissions }: { permissions: string[] }) {
     { title: "Estado", dataIndex: "status", width: 150, render: (value) => { const [label, color] = statuses[value] ?? [value, "default"]; return <Tag color={color}>{label}</Tag>; } },
     { title: "Próximo mantenimiento", width: 180, render: (_, row) => { const due = nextMaintenance(row); return due ? <Tag color={dayjs(due).isBefore(dayjs(), "day") ? "red" : "blue"}>{dayjs(due).format("DD/MM/YYYY")}</Tag> : "Sin programar"; } },
     { title: "Órdenes", width: 90, align: "right", render: (_, row) => row._count.productionOrders },
-    { title: "Acciones", fixed: "right", width: 152, render: (_, row) => <Space wrap>
+    { title: "Acciones", fixed: "right", width: 130, render: (_, row) => <RowActions>
       {permissions.includes("machinery.create") ? <TableAction label="Editar" icon={<EditOutlined />} onClick={() => openEdit(row)} /> : null}
       {permissions.includes("machinery.maintenance") ? <TableAction label="Mantenimiento" icon={<ToolOutlined />} onClick={() => openMaintenance(row)} /> : null}
       <TableAction label="Parámetros" icon={<SettingOutlined />} onClick={() => setParameterMachine(row)} />
       <TableAction label="Historial" icon={<HistoryOutlined />} onClick={() => setHistoryMachine(row)} />
-    </Space> },
+    </RowActions> },
   ];
   const historyColumns: ColumnsType<Maintenance> = [
     { title: "Fecha", dataIndex: "performedAt", width: 110, render: (value) => dayjs(value).format("DD/MM/YYYY") },
@@ -193,8 +194,8 @@ export function MachineryWorkspace({ permissions }: { permissions: string[] }) {
     <Card className="section-card" title="Equipos registrados" extra={permissions.includes("machinery.create") ? <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>Nueva máquina</Button> : null}>
       {machines.error ? <Alert type="error" showIcon message={machines.error.message} style={{ marginBottom: 16 }} /> : null}
       <div className="machinery-toolbar">
-        <Input allowClear prefix={<SearchOutlined />} placeholder="Buscar por código, nombre, marca o ubicación" value={search} onChange={(event) => updateFilter(setSearch, event.target.value)} />
-        <Segmented value={viewMode} onChange={(value) => setViewMode(value as "cards" | "table")} options={[{ value: "cards", icon: <AppstoreOutlined />, label: "Tarjetas" }, { value: "table", icon: <BarsOutlined />, label: "Tabla" }]} />
+        <TableSearch value={search} onChange={(value) => updateFilter(setSearch, value)} placeholder="Buscar por código, nombre, marca o ubicación" />
+        <Segmented aria-label="Vista de equipos" value={viewMode} onChange={(value) => setViewMode(value as "cards" | "table")} options={[{ value: "cards", icon: <AppstoreOutlined />, label: "Tarjetas" }, { value: "table", icon: <BarsOutlined />, label: "Tabla" }]} />
       </div>
       {viewMode === "cards" ? <>
         {machines.isLoading ? <div className="machinery-empty"><Typography.Text type="secondary">Cargando equipos…</Typography.Text></div> : paginated.length ? <div className="machinery-grid">{paginated.map((machine) => {
@@ -219,7 +220,7 @@ export function MachineryWorkspace({ permissions }: { permissions: string[] }) {
           </Card>;
         })}</div> : <div className="machinery-empty"><Empty description="No hay equipos que coincidan con los filtros" /></div>}
         {filtered.length > pageSize ? <Pagination className="machinery-pagination" current={page} pageSize={pageSize} total={filtered.length} showSizeChanger={false} onChange={setPage} /> : null}
-      </> : <Table rowKey="id" loading={machines.isLoading} columns={columns} dataSource={filtered} scroll={{ x: 1320 }} pagination={{ pageSize: 8, pageSizeOptions: [8, 16, 32], showTotal: (total) => `${total} registros` }} locale={{ emptyText: <Empty description="No hay equipos que coincidan con los filtros" /> }} />}
+      </> : <Table rowKey="id" size="middle" loading={machines.isLoading} columns={columns} dataSource={filtered} scroll={{ x: 1320 }} pagination={{ pageSize: 8, pageSizeOptions: [8, 16, 32], showTotal: (total) => `${total} registros` }} locale={{ emptyText: <Empty description="No hay equipos que coincidan con los filtros" /> }} />}
     </Card>
 
     <Drawer title={selectedHistoryMachine ? `${selectedHistoryMachine.code} · ${selectedHistoryMachine.name}` : "Historial de mantenimiento"} open={Boolean(historyMachine)} onClose={() => setHistoryMachine(undefined)} width="min(880px, 100vw)" extra={selectedHistoryMachine && permissions.includes("machinery.maintenance") ? <Button type="primary" icon={<ToolOutlined />} onClick={() => openMaintenance(selectedHistoryMachine)}>Registrar mantenimiento</Button> : null}>
