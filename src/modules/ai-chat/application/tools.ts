@@ -9,6 +9,7 @@ import { prepareProductionDraft } from "@/modules/ai-chat/application/production
 import { prepareSaleDraft } from "@/modules/ai-chat/application/sale-draft";
 import { prepareInvoiceDraft } from "@/modules/ai-chat/application/invoice-draft";
 import { prepareGuideDraft } from "@/modules/ai-chat/application/guide-draft";
+import { isOperationalTool, operationalSearchTools, searchOperations } from "@/modules/ai-chat/application/operational-search";
 import { searchArchivedElectronicDocuments } from "@/modules/electronic-billing/application/electronic-document-service";
 import type { AiToolDefinition } from "@/modules/ai-chat/domain/types";
 
@@ -56,6 +57,7 @@ const commonDateProperties = {
 };
 
 export const aiToolDefinitions: AiToolDefinition[] = [
+  ...operationalSearchTools,
   {
     name: "prepare_sender_guide",
     description: "Prepara una vista previa de guía de remisión remitente SUNAT (tipo 09) desde una venta. Obtiene destinatario y bienes de la venta, y partida de la sucursal principal. No la confundas con una guía transportista ni la emitas sin confirmación.",
@@ -338,6 +340,7 @@ function saleFinancials(sale: {
 }
 
 export async function executeAiTool(database: PrismaClient, companyId: string, name: string, input: unknown, userMessage = "") {
+  if (isOperationalTool(name)) return searchOperations(database, companyId, name, input);
   if (name === "prepare_quotation") return prepareQuotationDraft(database, companyId, input, userMessage);
   if (name === "prepare_order") return prepareOrderDraft(database, companyId, input, userMessage);
   if (name === "prepare_production") return prepareProductionDraft(database, companyId, input);

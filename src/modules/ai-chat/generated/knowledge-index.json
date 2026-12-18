@@ -168,11 +168,11 @@
     "priority": 3
   },
   {
-    "id": "d29b933be508e2ac7a4e",
+    "id": "3d9cb53be2be0d311a5e",
     "source": "docs/ai/DOMAIN_RULES.md",
     "title": "Reglas vigentes del negocio",
     "heading": "Reglas vigentes del negocio > 10. Cotizaciones, Pedidos, Pick & Pack y despacho",
-    "content": "Cotización:\n\n```text\nDRAFT → SENT → APPROVED → CONVERTED\n   ├──────────→ REJECTED\n   └──────────→ EXPIRED, al superar la vigencia\n```",
+    "content": "Cotización:\n\n- El asistente consulta pedidos, cotizaciones y órdenes de producción por cliente, código, estado y periodo según los permisos de lectura de cada módulo. Para un cliente ambiguo solicita el código o la razón social. Considera pendientes los pedidos aún sin despachar ni cancelar, las cotizaciones vigentes sin convertir en borrador, enviadas o aprobadas, y las órdenes de producción aún sin completar ni cancelar. Los pedidos por producir sin asignación se consultan por separado.\n\n```text\nDRAFT → SENT → APPROVED → CONVERTED\n   ├──────────→ REJECTED\n   └──────────→ EXPIRED, al superar la vigencia\n```",
     "priority": 3
   },
   {

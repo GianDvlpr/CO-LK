@@ -245,6 +245,8 @@ Reglas:
 
 Cotización:
 
+- El asistente consulta pedidos, cotizaciones y órdenes de producción por cliente, código, estado y periodo según los permisos de lectura de cada módulo. Para un cliente ambiguo solicita el código o la razón social. Considera pendientes los pedidos aún sin despachar ni cancelar, las cotizaciones vigentes sin convertir en borrador, enviadas o aprobadas, y las órdenes de producción aún sin completar ni cancelar. Los pedidos por producir sin asignación se consultan por separado.
+
 ```text
 DRAFT → SENT → APPROVED → CONVERTED
    ├──────────→ REJECTED

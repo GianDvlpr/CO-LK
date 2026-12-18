@@ -19,6 +19,7 @@ export async function POST(request: Request) {
     const result = await answerAiChat(prisma, {
       companyId: user.companyId,
       userId: user.id,
+      permissions: user.permissions,
       isSuperadmin: user.roles.includes("SUPERADMIN"),
       canCreateQuotation: user.permissions.includes("quotations.create"),
       canCreateOrder: user.permissions.includes("orders.create"),

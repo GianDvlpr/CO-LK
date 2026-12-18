@@ -14,6 +14,7 @@ import type { AiChatResult } from "@/modules/ai-chat/domain/types";
 import { readManagedAiProviderConfig } from "@/modules/ai-chat/infrastructure/config";
 import { chatWithAnthropic, chatWithOpenAi, chatWithOpenAiCompatible } from "@/modules/ai-chat/infrastructure/provider-client";
 import { systemInstructions } from "@/modules/ai-chat/application/system-instructions";
+import { isOperationalTool, operationalReadPermissions } from "@/modules/ai-chat/application/operational-search";
 
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_REQUESTS = 20;
@@ -35,7 +36,7 @@ async function consumeAiChatQuota(database: PrismaClient, companyId: string, use
 
 export async function answerAiChat(
   database: PrismaClient,
-  actor: { companyId: string; userId: string; isSuperadmin: boolean; canCreateQuotation: boolean; canCreateOrder: boolean; canCreateProduction: boolean; canCreateSale: boolean; canIssueSale: boolean; canIssueGuide: boolean; canAskOpenQuestions: boolean },
+  actor: { companyId: string; userId: string; permissions: readonly string[]; isSuperadmin: boolean; canCreateQuotation: boolean; canCreateOrder: boolean; canCreateProduction: boolean; canCreateSale: boolean; canIssueSale: boolean; canIssueGuide: boolean; canAskOpenQuestions: boolean },
   request: AiChatRequest,
 ): Promise<AiChatResult> {
   if (request.provider === "nvidia" && !actor.isSuperadmin) {
@@ -56,8 +57,10 @@ export async function answerAiChat(
   let saleDraft: AiChatResult["saleDraft"];
   let invoiceDraft: AiChatResult["invoiceDraft"];
   let guideDraft: AiChatResult["guideDraft"];
+  const canReadOperations = (name: string) => !isOperationalTool(name) || actor.permissions.includes(operationalReadPermissions[name]);
   const tools = aiToolDefinitions.filter((tool) =>
-    (tool.name !== "prepare_quotation" || actor.canCreateQuotation)
+    canReadOperations(tool.name)
+    && (tool.name !== "prepare_quotation" || actor.canCreateQuotation)
     && (tool.name !== "prepare_order" || actor.canCreateOrder)
     && (tool.name !== "prepare_production" || actor.canCreateProduction)
     && (tool.name !== "prepare_sale" || actor.canCreateSale)
@@ -66,6 +69,9 @@ export async function answerAiChat(
   const latestUserMessage = request.messages.findLast((message) => message.role === "user")?.content ?? "";
   const execute = async (name: string, input: unknown) => {
     try {
+      if (!canReadOperations(name)) {
+        throw new AiChatError("AI_TOOL_FORBIDDEN", "No tienes permiso para consultar ese módulo.", 403);
+      }
       if (name === "prepare_quotation" && !actor.canCreateQuotation) {
         throw new AiChatError("AI_TOOL_FORBIDDEN", "No tienes permiso para crear cotizaciones.", 403);
       }
