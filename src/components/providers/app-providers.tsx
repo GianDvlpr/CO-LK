@@ -52,7 +52,7 @@ export function AppProviders({ children }: AppProvidersProps) {
             colorBgContainer: paletteTokens.container,
             colorBorderSecondary: paletteTokens.border,
             fontFamily:
-              "var(--font-geist-sans), Inter, ui-sans-serif, system-ui, sans-serif",
+              "var(--font-inter), Inter, ui-sans-serif, system-ui, sans-serif",
           },
           components: {
             Button: { controlHeight: 40, fontWeight: 650 },
