@@ -1,5 +1,6 @@
 "use client";
 
+import { RowActions } from "@/components/common/row-actions";
 import { TableAction } from "@/components/common/table-action";
 import { CheckCircleOutlined, CloudSyncOutlined, DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined, StopOutlined, TagsOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -234,7 +235,7 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
     const actionColumns: ColumnsType<Common> = canManage ? [{
       title: "Acciones",
       width: isCustomer ? customerActionsWidth : type === "UNIT" || type === "CURRENCY" ? 96 : 136,
-      render: (_: unknown, row: Common) => <Space wrap size={isCustomer ? 4 : "small"}>
+      render: (_: unknown, row: Common) => <RowActions>
         <TableAction label="Editar" icon={<EditOutlined />} onClick={() => openEdit(row)} />
         {type === "CUSTOMER" ? <TableAction label="Logos / marcas" icon={<TagsOutlined />} onClick={() => { setBrandCustomer(row as Contact); setNewBrand(""); setEditingBrand(undefined); }} /> : null}
         {type === "SUPPLIER" || type === "CUSTOMER" || type === "WAREHOUSE" || type === "OPERATOR" ? <TableAction label={row.active === false ? "Reactivar" : type === "WAREHOUSE" ? "Desactivar" : "Inactivar"} danger={row.active !== false} icon={row.active === false ? <CheckCircleOutlined /> : <StopOutlined />} loading={changeStatus.isPending} onClick={() => {
@@ -254,7 +255,7 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
             });
           }} /> : null}
         {type === "WAREHOUSE" ? <TableAction label="Eliminar" danger icon={<DeleteOutlined />} loading={deleteWarehouse.isPending} onClick={() => Modal.confirm({ title: `¿Eliminar ${row.name}?`, content: "Solo se elimina si nunca tuvo movimientos, stock ni documentos asociados.", okText: "Eliminar", cancelText: "Cancelar", okButtonProps: { danger: true }, onOk: () => deleteWarehouse.mutateAsync(row.id) })} /> : null}
-      </Space>,
+      </RowActions>,
     }] : [];
     return <Table
       rowKey="id"
@@ -268,7 +269,7 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
       columns={[...columns, ...actionColumns]}
       tableLayout={isCustomer ? "fixed" : undefined}
       scroll={{ x: scrollWidth }}
-      pagination={{ pageSize: 8, pageSizeOptions: [8, 16, 32] }}
+      pagination={{ pageSize: 8, pageSizeOptions: [8, 16, 32], showTotal: (total) => `${total} registros` }}
       locale={{ emptyText: <Empty description={`No hay ${labels[type].plural.toLowerCase()}`} /> }}
     />;
   };

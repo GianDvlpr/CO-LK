@@ -1,5 +1,6 @@
 "use client";
 
+import { RowActions } from "@/components/common/row-actions";
 import { TableAction } from "@/components/common/table-action";
 import { apiJson as api } from "@/components/common/quick-create/api";
 import { materialLabel, normalizeMaterialCode, productMaterialOptions, type ProductMaterial } from "@/modules/products/domain/product-material";
@@ -121,7 +122,7 @@ export function ProductsWorkspace({ permissions, canCreate, canManageImages, clo
     { title: "Stock total", width: 130, align: "right", render: (_, row) => row.variants.reduce((sum, variant) => sum.add(variant.inventoryItem.balances.reduce((subtotal, balance) => subtotal.add(balance.onHandQuantity), new Decimal(0))), new Decimal(0)).toFixed(0) },
     { title: "Estado", width: 100, render: (_, row) => row.active ? <Tag color="green">Activo</Tag> : <Tag>Inactivo</Tag> },
     ...(canUpdate || canManageImages ? [{
-      title: "Acciones", width: 152, render: (_: unknown, row: Product) => <Space>
+      title: "Acciones", width: 120, render: (_: unknown, row: Product) => <RowActions>
         {canUpdate ? <TableAction label="Editar" icon={<EditOutlined />} onClick={() => editProduct(row)} /> : null}
         {canUpdate && row.variants.every(({ inventoryItem }) => inventoryItem.type === "FINISHED_PRODUCT")
           ? <TableAction label="Agregar variantes" icon={<PlusOutlined />} onClick={() => setAddingProductId(row.id)} /> : null}
@@ -134,13 +135,13 @@ export function ProductsWorkspace({ permissions, canCreate, canManageImages, clo
             okText: "Eliminar", cancelText: "Cancelar", okButtonProps: { danger: true },
             onOk: () => deleteProduct.mutateAsync(row.id),
           })} /> : null}
-      </Space>,
+      </RowActions>,
     }] : []),
   ];
 
   return <>
     <div className="page-heading"><ModuleHeadingIntro title="Productos" eyebrow="Operativo" description={`Gestiona modelos de calzado y variantes por grupo, talla, color y SKU vinculadas al inventario.${cloudinaryConfigured ? "" : " Las imágenes estarán disponibles cuando Cloudinary esté configurado."}`} /><Space wrap className="module-actions"><TableSearch value={search} onChange={setSearch} placeholder="Buscar código, matriz o nombre" /><AdvancedFiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} activeCount={1 + [sizeGroupFilter, sizeFilter, colorFilter, plantTypeFilter].filter(Boolean).length} onClear={() => { setActiveFilter("ACTIVE"); setSizeGroupFilter(undefined); setSizeFilter(undefined); setColorFilter(undefined); setPlantTypeFilter(undefined); }}><AdvancedFilterField label="Grupo de tallas"><Select allowClear placeholder="Todos los grupos" value={sizeGroupFilter} onChange={(value) => { setSizeGroupFilter(value); setSizeFilter(undefined); }} options={availableSizeGroups} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Talla"><Select allowClear disabled={!sizeGroupFilter} showSearch optionFilterProp="label" placeholder={sizeGroupFilter ? "Todas las tallas del grupo" : "Selecciona primero el grupo"} value={sizeFilter} onChange={setSizeFilter} options={filteredSizeOptions.map((size) => ({ value: size.id, label: `${size.code} · ${size.name}` }))} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Estado del registro"><Select value={activeFilter} onChange={setActiveFilter} options={[{ value: "ACTIVE", label: "Activos" }, { value: "INACTIVE", label: "Inactivos" }, { value: "ALL", label: "Todos" }]} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Color"><Select allowClear showSearch optionFilterProp="label" placeholder="Todos los colores" value={colorFilter} onChange={setColorFilter} options={options.data?.colors.map((color) => ({ value: color.id, label: `${color.code} · ${color.name}` }))} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Tipo de planta"><Select aria-label="Tipo de planta" allowClear showSearch optionFilterProp="label" placeholder="Todos los tipos" value={plantTypeFilter} onChange={setPlantTypeFilter} options={options.data?.plantTypes?.map(({ id, name }) => ({ value: id, label: name }))} style={{ width: "100%" }} /></AdvancedFilterField></AdvancedFiltersDrawer><Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => products.refetch()} /></Tooltip><ModuleImportButton module="products" permissions={permissions} /></Space></div>
-    <Card className="section-card" title="Productos y variantes" extra={canCreate ? <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>Nuevo producto</Button> : null}>{products.error ? <Alert type="error" showIcon message={products.error.message} style={{ marginBottom: 16 }} /> : null}<Table rowKey="id" loading={products.isLoading} columns={columns} dataSource={filteredProducts} expandable={{ expandedRowRender: (row) => <Table rowKey="id" size="small" sticky={false} pagination={false} columns={variantColumns(row)} dataSource={row.variants} tableLayout="fixed" scroll={{ x: 800 }} /> }} scroll={{ x: 1280 }} pagination={{ pageSize: 8, pageSizeOptions: [8, 16, 32] }} locale={{ emptyText: <Empty description="Aún no hay productos registrados" /> }} /></Card>
+    <Card className="section-card" title="Productos y variantes" extra={canCreate ? <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>Nuevo producto</Button> : null}>{products.error ? <Alert type="error" showIcon message={products.error.message} style={{ marginBottom: 16 }} /> : null}<Table rowKey="id" loading={products.isLoading} columns={columns} dataSource={filteredProducts} expandable={{ expandedRowRender: (row) => <Table rowKey="id" size="small" sticky={false} pagination={false} columns={variantColumns(row)} dataSource={row.variants} tableLayout="fixed" scroll={{ x: 800 }} /> }} scroll={{ x: 1280 }} pagination={{ pageSize: 8, pageSizeOptions: [8, 16, 32], showTotal: (total) => `${total} registros` }} locale={{ emptyText: <Empty description="Aún no hay productos registrados" /> }} /></Card>
     <ProductCreateModal open={open} onCancel={() => setOpen(false)} onCreated={() => setOpen(false)} />
     {addingProduct ? <ProductCreateModal
       key={addingProduct.id}

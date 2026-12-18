@@ -783,12 +783,24 @@ a {
   border-color: var(--neutral-border) !important;
 }
 
+.module-actions.ant-space > .ant-space-item {
+  order: 2;
+}
+
+.module-actions.ant-space > .ant-space-item:has(.table-search) {
+  order: 0;
+}
+
 .module-actions.ant-space > .ant-space-item:has(> .advanced-filter-trigger) {
   order: 1;
 }
 
 .module-actions.ant-space > .ant-space-item:has(> .ant-btn-primary) {
-  order: 2;
+  order: 3;
+}
+
+.module-actions.ant-space > .ant-space-item:has(.ant-btn[aria-label="Actualizar"]) {
+  order: 4;
 }
 
 .table-search {

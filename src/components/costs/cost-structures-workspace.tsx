@@ -104,7 +104,7 @@ export function CostStructuresWorkspace({ canManage }: { canManage: boolean }) {
     <Alert type="info" showIcon icon={<CalculatorOutlined />} message="Las cuatro tarifas son importes totales por una ejecución completa de la receta. No se solicitan horas, kWh ni consumo de agua." style={{ marginBottom: 16 }} />
     <Card className="section-card" title="Costos por receta">
       {costs.error ? <Alert type="error" showIcon message={costs.error.message} style={{ marginBottom: 16 }} /> : null}
-      <Table rowKey="recipeVersionId" loading={costs.isLoading} columns={columns} dataSource={rows} scroll={{ x: 1700 }} pagination={{ pageSize: 8, pageSizeOptions: [8, 16, 32] }} locale={{ emptyText: <Empty description="Aún no hay recetas para costear" /> }} />
+      <Table rowKey="recipeVersionId" loading={costs.isLoading} columns={columns} dataSource={rows} scroll={{ x: 1700 }} pagination={{ pageSize: 8, pageSizeOptions: [8, 16, 32], showTotal: (total) => `${total} registros` }} locale={{ emptyText: <Empty description="Aún no hay recetas para costear" /> }} />
     </Card>
     <Modal className="compact-form-modal" title={`Tarifas · ${editing?.destinationName ?? "producto"}`} open={Boolean(editing)} onCancel={() => setEditing(undefined)} onOk={() => form.submit()} okText="Guardar tarifas" confirmLoading={save.isPending} width={760} destroyOnHidden>
       <Typography.Paragraph type="secondary">Ingresa el importe en soles correspondiente al lote completo de {editing ? `${formatQuantity(editing.yieldQuantity)} ${editing.yieldUnit}` : "la receta"}. El costo de materiales se obtiene automáticamente del almacén.</Typography.Paragraph>

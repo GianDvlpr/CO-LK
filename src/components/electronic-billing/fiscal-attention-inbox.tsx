@@ -75,7 +75,7 @@ export function FiscalAttentionInbox({ documents, loading, canResend, refreshing
       <Col xs={24} sm={8}><Card><Statistic title="Errores de integración" value={errors} valueStyle={{ color: errors ? "#cf1322" : undefined }} /></Card></Col>
     </Row>
     <Card className="section-card" title="Bandeja de pendientes y rechazados" extra={<Tag>{items.length} por atender</Tag>}>
-      <Table rowKey="id" loading={loading} columns={columns} dataSource={items} scroll={{ x: 1250 }} pagination={{ pageSize: 12, pageSizeOptions: [12, 24, 48] }} locale={{ emptyText: <Empty description="No hay comprobantes pendientes, rechazados o con error" /> }} />
+      <Table rowKey="id" loading={loading} columns={columns} dataSource={items} scroll={{ x: 1250 }} pagination={{ pageSize: 8, pageSizeOptions: [8, 16, 32], showTotal: (total) => `${total} registros` }} locale={{ emptyText: <Empty description="No hay comprobantes pendientes, rechazados o con error" /> }} />
     </Card>
   </Space>;
 }

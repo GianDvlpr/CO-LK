@@ -263,7 +263,7 @@ export function PurchasesWorkspace({ permissions, canCreate, canApprove, canReje
         rowKey="id"
         size="small"
         dataSource={pickerItems}
-        pagination={{ pageSize: 8, pageSizeOptions: [8, 16, 32] }}
+        pagination={{ pageSize: 8, pageSizeOptions: [8, 16, 32], showTotal: (total) => `${total} registros` }}
         sticky={false}
         scroll={{ x: 920 }}
         locale={{ emptyText: <Empty description={selectedSupplier ? "No hay materias primas ni componentes activos" : "Selecciona primero un proveedor"} /> }}
