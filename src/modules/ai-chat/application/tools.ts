@@ -195,7 +195,7 @@ export const aiToolDefinitions: AiToolDefinition[] = [
     inputSchema: {
       type: "object",
       properties: {
-        orderReference: { type: "string", description: "Código completo del pedido, por ejemplo PED-2026-000123. También puede ser el cliente si existe un único pedido pendiente que coincida." },
+        orderReference: { type: "string", description: "Código completo del pedido (PED-2026-000123), correlativo abreviado (por ejemplo 003) o nombre del cliente si identifica un único pedido. Envía la referencia escrita por el usuario sin adivinar el año; no confundas el pedido con la matriz." },
         matrixCode: { type: "string", description: "Matriz o referencia abreviada para elegir un producto cuando el pedido contiene más de una combinación." },
         color: { type: "string", description: "Color o combinación de colores para desambiguar líneas de la misma matriz." },
         warehouseCode: { type: "string", description: "Código o nombre exacto del almacén. Omítelo para usar PRINCIPAL o el único almacén activo." },

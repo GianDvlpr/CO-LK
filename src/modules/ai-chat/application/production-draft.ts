@@ -12,7 +12,10 @@ const optionalText = z.preprocess(
 );
 
 export const prepareProductionSchema = z.object({
-  orderReference: z.string().trim().min(2).max(120),
+  orderReference: z.preprocess(
+    (value) => typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? String(value) : value,
+    z.string().trim().min(1).max(120),
+  ),
   matrixCode: optionalText,
   color: optionalText,
   warehouseCode: optionalText,
@@ -57,22 +60,32 @@ function limaDate() {
 
 export async function prepareProductionDraft(database: PrismaClient, companyId: string, rawInput: unknown): Promise<ProductionPreparationResult> {
   const input = prepareProductionSchema.parse(rawInput);
+  const reference = input.orderReference;
+  const fullCode = /^PED-(\d{4})-(\d{1,12})$/i.exec(reference);
+  const suffix = /^\d{1,12}$/.test(reference) ? reference.replace(/^0+(?=\d)/, "").padStart(6, "0") : undefined;
+  const explicitCode = Boolean(fullCode || suffix);
   const orders = await database.salesOrder.findMany({
     where: {
       companyId,
-      fulfillment: "TO_PRODUCE",
-      status: { in: ["CONFIRMED", "IN_PRODUCTION"] },
-      lines: { some: { productionOrderId: null } },
-      OR: [
-        { number: { contains: input.orderReference, mode: "insensitive" } },
-        { customer: { name: { contains: input.orderReference, mode: "insensitive" } } },
-      ],
+      ...(fullCode ? { number: `PED-${fullCode[1]}-${fullCode[2].replace(/^0+(?=\d)/, "").padStart(6, "0")}` }
+        : suffix ? { number: { startsWith: "PED-", endsWith: `-${suffix}` } }
+        : {
+          fulfillment: "TO_PRODUCE" as const,
+          status: { in: ["CONFIRMED" as const, "IN_PRODUCTION" as const] },
+          lines: { some: { productionOrderId: null } },
+          OR: [
+            { number: { contains: reference, mode: "insensitive" } },
+            { customer: { name: { contains: reference, mode: "insensitive" } } },
+          ],
+        }),
     },
     orderBy: { requestedAt: "desc" },
     take: 12,
     select: {
       id: true,
       number: true,
+      status: true,
+      fulfillment: true,
       customerBrandId: true,
       customer: { select: { id: true, code: true, name: true } },
       customerBrand: { select: { id: true, name: true } },
@@ -99,13 +112,29 @@ export async function prepareProductionDraft(database: PrismaClient, companyId: 
     },
   });
 
-  const exact = orders.filter((order) => key(order.number) === key(input.orderReference));
+  const exact = orders.filter((order) => key(order.number) === key(reference));
   const order = exact.length === 1 ? exact[0] : orders.length === 1 ? orders[0] : undefined;
   if (!order) {
+    const examples = orders.slice(0, 5).map((item) => item.number).join(", ");
     return invalid(
-      [orders.length ? "La referencia coincide con varios pedidos pendientes de producir. Indica el código completo del pedido." : "No encontré un pedido confirmado, para producir y con líneas pendientes que coincida con la referencia."],
+      [orders.length ? `La referencia coincide con varios pedidos (${examples}). Indica el código completo del pedido.`
+        : explicitCode ? `No encontré un pedido que coincida con «${reference}».`
+        : "No encontré un pedido confirmado, para producir y con líneas pendientes que coincida con la referencia."],
       orders.length ? { orders: orders.map((item) => ({ number: item.number, customer: item.customer.name })) } : undefined,
     );
+  }
+  if (order.status === "DRAFT") {
+    return invalid([`El pedido ${order.number} está en borrador. Confírmalo en Pedidos antes de crear la orden de producción.`]);
+  }
+  if (order.status !== "CONFIRMED" && order.status !== "IN_PRODUCTION") {
+    const state = { READY: "listo para despacho", DISPATCHED: "despachado", CANCELLED: "cancelado" }[order.status];
+    return invalid([`El pedido ${order.number} está ${state}. Solo pueden programarse pedidos confirmados o en producción.`]);
+  }
+  if (order.fulfillment !== "TO_PRODUCE") {
+    return invalid([`El pedido ${order.number} tiene atención Desde stock. Para programar producción debe tener atención Para producir.`]);
+  }
+  if (!order.lines.length) {
+    return invalid([`El pedido ${order.number} no tiene líneas pendientes de asignar a una orden de producción.`]);
   }
 
   const warehouses = await database.warehouse.findMany({

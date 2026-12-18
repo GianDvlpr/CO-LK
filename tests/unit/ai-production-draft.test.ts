@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { prepareProductionDraft } from "@/modules/ai-chat/application/production-draft";
 
 function line(size: number, quantity: string, overrides: Partial<{ matrixCode: string; productId: string; colorId: string; color: string }> = {}) {
@@ -20,22 +20,58 @@ function line(size: number, quantity: string, overrides: Partial<{ matrixCode: s
   };
 }
 
-function database(lines = [line(34, "30"), line(35, "35")]) {
+function database(lines = [line(34, "30"), line(35, "35")], numbers = ["PED-2026-000123"], status = "CONFIRMED") {
   return {
-    salesOrder: { findMany: async () => [{
-      id: "order-1",
-      number: "PED-2026-000123",
+    salesOrder: { findMany: vi.fn(async () => numbers.map((number) => ({
+      id: number,
+      number,
+      status,
+      fulfillment: "TO_PRODUCE",
       customerBrandId: "brand-1",
       customer: { id: "customer-1", code: "CLI-000073", name: "CALZADOS JAGUAR SAC" },
       customerBrand: { id: "brand-1", name: "JAGUAR" },
       lines,
-    }] },
-    warehouse: { findMany: async () => [{ id: "warehouse-1", code: "PRINCIPAL", name: "Almacén principal" }] },
+    }))) },
+    warehouse: { findMany: vi.fn(async () => [
+      { id: "warehouse-1", code: "PRINCIPAL", name: "Almacén principal" },
+      { id: "warehouse-2", code: "SEC-A", name: "Sector A" },
+    ]) },
     inventoryItem: { findMany: async () => [{ id: "component-fence", code: "COMP-001", name: "Cerco PVC negro" }] },
   } as unknown as PrismaClient;
 }
 
 describe("prepareProductionDraft", () => {
+  it.each(["003", 3])("resuelve el correlativo %s con coincidencia exacta de sufijo", async (orderReference) => {
+    const db = database(undefined, ["PED-2026-000003"]);
+    const result = await prepareProductionDraft(db, "company-1", { orderReference, matrixCode: "924", warehouseCode: "SEC-A" });
+    expect(db.salesOrder.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { companyId: "company-1", number: { startsWith: "PED-", endsWith: "-000003" } },
+    }));
+    expect(result.draft).toMatchObject({
+      salesOrder: { number: "PED-2026-000003" }, warehouse: { code: "SEC-A" }, product: { matrixCode: "A0924RB" },
+    });
+  });
+
+  it("pide el código completo si el correlativo existe en más de un año", async () => {
+    const db = database(undefined, ["PED-2026-000003", "PED-2025-000003"]);
+    const result = await prepareProductionDraft(db, "company-1", { orderReference: "003" });
+    expect(result.ready).toBe(false);
+    expect(result.issues[0]).toContain("PED-2026-000003, PED-2025-000003");
+    expect(db.warehouse.findMany).not.toHaveBeenCalled();
+  });
+
+  it("identifica un pedido existente en borrador y pide confirmarlo", async () => {
+    const result = await prepareProductionDraft(database(undefined, ["PED-2026-000003"], "DRAFT"), "company-1", { orderReference: "003" });
+    expect(result.ready).toBe(false);
+    expect(result.issues[0]).toMatch(/PED-2026-000003.*borrador.*Confírmalo/);
+  });
+
+  it("identifica un pedido existente cuyas líneas ya están asignadas", async () => {
+    const result = await prepareProductionDraft(database([], ["PED-2026-000003"]), "company-1", { orderReference: "PED-2026-000003" });
+    expect(result.ready).toBe(false);
+    expect(result.issues[0]).toMatch(/PED-2026-000003.*no tiene líneas pendientes/);
+  });
+
   it("prepara una orden borrador por las tallas pendientes del pedido", async () => {
     const result = await prepareProductionDraft(database(), "company-1", {
       orderReference: "PED-2026-000123",
