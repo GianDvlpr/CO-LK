@@ -11,9 +11,9 @@ import type { Order } from "@/components/production/production-workspace";
 import { productionBoardColumnStatus } from "@/modules/production/domain/production-board";
 
 const columns = [
-  { status: "DRAFT", label: "Pendiente", hint: "Orden creada", color: "#2563eb" },
-  { status: "IN_PROGRESS", label: "En curso", hint: "Material consumido", color: "#7c3aed" },
-  { status: "COMPLETED", label: "Finalizado", hint: "Ingresó al almacén", color: "#15803d" },
+  { status: "DRAFT", label: "Pendiente", hint: "Orden creada", color: "var(--info)" },
+  { status: "IN_PROGRESS", label: "En curso", hint: "Material consumido", color: "var(--chart-5)" },
+  { status: "COMPLETED", label: "Finalizado", hint: "Ingresó al almacén", color: "var(--success)" },
 ] as const;
 
 function KanbanCard({ order }: { order: Order }) {

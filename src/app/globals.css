@@ -20,6 +20,9 @@
   --info: #1d5fa8;
   --info-soft: #e8f1fb;
   --info-border: #c3d9f2;
+  --teal: #0e7490;
+  --teal-soft: #e6f5f8;
+  --teal-border: #b9e0e8;
   --accent-soft: var(--brand-soft);
   --accent-border: color-mix(in srgb, var(--brand) 35%, transparent);
   --neutral-soft: var(--surface);
@@ -67,6 +70,9 @@
   --info: #7db7f0;
   --info-soft: #1b2a3a;
   --info-border: #2f465e;
+  --teal: #5cc8dc;
+  --teal-soft: #16303a;
+  --teal-border: #28505f;
   --chart-2: #7db7f0;
   --chart-3: #5cc8dc;
   --chart-4: #e4a75d;
@@ -771,6 +777,12 @@ a {
   border-color: var(--info-border) !important;
 }
 
+.semantic-tag-teal {
+  color: var(--teal) !important;
+  background: var(--teal-soft) !important;
+  border-color: var(--teal-border) !important;
+}
+
 .semantic-tag-accent {
   color: var(--brand) !important;
   background: var(--accent-soft) !important;
@@ -840,6 +852,20 @@ a {
   margin-top: 7px;
   color: var(--muted);
   font-size: 12px;
+}
+
+.metric-note-danger {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.section-link {
+  color: var(--brand);
+  font-weight: 650;
+}
+
+.section-link:hover {
+  text-decoration: underline;
 }
 
 .section-card {
@@ -1061,12 +1087,14 @@ a {
 }
 
 .purchase-form-grid,
+.sale-form-grid,
 .purchase-line-grid {
   display: grid;
   gap: 0 14px;
 }
 
-.purchase-form-grid {
+.purchase-form-grid,
+.sale-form-grid {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
@@ -1552,6 +1580,7 @@ a {
   }
 
   .purchase-form-grid,
+  .sale-form-grid,
   .modal-form-grid-3,
   .purchase-line-grid,
   .pick-pack-line-grid,
@@ -1754,6 +1783,7 @@ a {
   }
 
   .purchase-form-grid,
+  .sale-form-grid,
   .order-line-grid,
   .order-range-grid,
   .recipe-ingredient-grid,

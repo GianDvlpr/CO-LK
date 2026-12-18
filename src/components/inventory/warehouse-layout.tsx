@@ -4,7 +4,7 @@ import { DeleteOutlined, EditOutlined, PlusOutlined, StopOutlined } from "@ant-d
 import { Background, Controls, MiniMap, ReactFlow, useNodesState, type Node, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Card, Empty, Form, Input, Modal, Select, Space, Typography } from "antd";
+import { Alert, Button, Card, Empty, Form, Input, Modal, Select, Space, Typography } from "antd";
 import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { toast } from "sonner";
@@ -123,7 +123,12 @@ export function WarehouseLayout({ canManage }: { canManage: boolean }) {
     })));
   }, [sectors, canManage, setNodes]);
 
-  const openCreate = () => { setEditing(null); form.resetFields(); form.setFieldsValue({ layoutWidth: 1, layoutColor: "#1677ff" }); };
+  const openCreate = () => {
+    const brand = typeof window === "undefined" ? "" : getComputedStyle(document.documentElement).getPropertyValue("--brand").trim();
+    setEditing(null);
+    form.resetFields();
+    form.setFieldsValue({ layoutWidth: 1, layoutColor: brand || "#1d6f55" });
+  };
   const submit = (values: SectorForm) => editing
     ? update.mutate({ sectors: [{ id: editing.id, name: values.name, description: values.description ?? null, layoutWidth: values.layoutWidth, layoutColor: values.layoutColor }] })
     : create.mutate(values);
@@ -134,7 +139,7 @@ export function WarehouseLayout({ canManage }: { canManage: boolean }) {
     extra={canManage ? <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>Nuevo sector</Button> : null}
     loading={query.isLoading}
   >
-    {sectors.length ? <SectorActionsContext.Provider value={actions}>
+    {query.error ? <Alert type="error" showIcon message="No se pudo cargar el plano de sectores." description={query.error.message} action={<Button size="small" onClick={() => query.refetch()}>Reintentar</Button>} /> : sectors.length ? <SectorActionsContext.Provider value={actions}>
       <div className="warehouse-map">
         <ReactFlow
           nodes={nodes}
@@ -157,7 +162,7 @@ export function WarehouseLayout({ canManage }: { canManage: boolean }) {
         </ReactFlow>
       </div>
     </SectorActionsContext.Provider> : <Empty description="Aún no hay sectores registrados" />}
-    <Modal title={editing ? "Editar sector" : "Nuevo sector"} open={editing !== undefined} onCancel={() => setEditing(undefined)} onOk={() => form.submit()} okText={editing ? "Guardar" : "Agregar al plano"} confirmLoading={create.isPending || update.isPending} destroyOnHidden>
+    <Modal className="compact-form-modal" width={720} title={editing ? "Editar sector" : "Nuevo sector"} open={editing !== undefined} onCancel={() => setEditing(undefined)} onOk={() => form.submit()} okText={editing ? "Guardar" : "Agregar al plano"} confirmLoading={create.isPending || update.isPending} destroyOnHidden>
       <Form form={form} layout="vertical" onFinish={submit}>
         <div className="modal-form-grid modal-form-grid-2">
           <Form.Item name="code" label="Código" rules={[{ required: true }]}><Input disabled={Boolean(editing)} maxLength={50} placeholder="Ejemplo: MP-A" /></Form.Item>

@@ -215,7 +215,7 @@ export function PurchasesWorkspace({ permissions, canCreate, canApprove, canReje
     </div>
     <Card className="section-card" title="Recepciones registradas" extra={canCreate ? <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>Nueva recepción</Button> : null}>
       {purchases.error ? <Alert type="error" showIcon message={purchases.error.message} action={<Button onClick={() => router.refresh()}>Reintentar</Button>} /> : null}
-      <Table rowKey="id" loading={purchases.isLoading} columns={columns} dataSource={purchases.data?.items ?? []} expandable={{ expandedRowRender: (row) => <Table rowKey="id" size="small" sticky={false} columns={lineColumns} dataSource={row.lines} pagination={false} scroll={{ x: 1180 }} /> }} scroll={{ x: 1230 }} pagination={{ current: page, pageSize, total: purchases.data?.total ?? 0, pageSizeOptions: [8, 16, 32], onChange: (nextPage, nextPageSize) => { setPageSize(nextPageSize); setPage(nextPageSize !== pageSize ? 1 : nextPage); }, showTotal: (total) => `${total} recepciones` }} locale={{ emptyText: <Empty description="Aún no hay recepciones registradas" /> }} />
+      <Table rowKey="id" size="middle" loading={purchases.isLoading} columns={columns} dataSource={purchases.data?.items ?? []} expandable={{ expandedRowRender: (row) => <Table rowKey="id" size="small" sticky={false} columns={lineColumns} dataSource={row.lines} pagination={false} scroll={{ x: 1180 }} /> }} scroll={{ x: 1230 }} pagination={{ current: page, pageSize, total: purchases.data?.total ?? 0, pageSizeOptions: [8, 16, 32], onChange: (nextPage, nextPageSize) => { setPageSize(nextPageSize); setPage(nextPageSize !== pageSize ? 1 : nextPage); }, showTotal: (total) => `${total} recepciones` }} locale={{ emptyText: <Empty description="Aún no hay recepciones registradas" /> }} />
     </Card>
 
     <Modal className="compact-form-modal" title="Nueva recepción de compra" open={open} onCancel={() => setOpen(false)} onOk={() => form.submit()} okText="Registrar pendiente" cancelText="Cancelar" confirmLoading={create.isPending} width={980} destroyOnHidden>
@@ -254,7 +254,7 @@ export function PurchasesWorkspace({ permissions, canCreate, canApprove, canReje
         <div className="purchase-total"><span>Total estimado con IGV</span><strong>{total.toFixed(2)}</strong></div>
       </Form>
     </Modal>
-    <Modal title={`Seleccionar materia prima o componente${selectedSupplier ? ` · ${selectedSupplier.name}` : ""}`} open={pickerLine !== null} onCancel={() => setPickerLine(null)} footer={null} width={960} destroyOnHidden>
+    <Modal className="compact-form-modal" title={`Seleccionar materia prima o componente${selectedSupplier ? ` · ${selectedSupplier.name}` : ""}`} open={pickerLine !== null} onCancel={() => setPickerLine(null)} footer={null} width={960} destroyOnHidden>
       <Space.Compact block style={{ marginBottom: 12 }}>
         <Input.Search allowClear placeholder="Buscar por nombre, código o código del proveedor" value={pickerSearch} onChange={(event) => setPickerSearch(event.target.value)} style={{ flex: 1 }} />
         <Button icon={<PlusOutlined />} disabled={!selectedSupplierId || !permissions.includes("inventory.create_item")} onClick={() => setQuickItemOpen(true)}>Nuevo artículo</Button>
