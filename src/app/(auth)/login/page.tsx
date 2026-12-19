@@ -26,29 +26,6 @@ export default async function LoginPage() {
             confiable y trazable, desde la compra del insumo hasta la suela
             terminada.
           </p>
-          <ol className="login-process" aria-label="Flujo de trabajo">
-            <li>
-              <span className="login-process-node" aria-hidden="true" />
-              <div>
-                <strong>Insumos</strong>
-                <span>Compras y almacén valorizado</span>
-              </div>
-            </li>
-            <li>
-              <span className="login-process-node" aria-hidden="true" />
-              <div>
-                <strong>Kardex trazable</strong>
-                <span>Cada movimiento con origen y costo</span>
-              </div>
-            </li>
-            <li>
-              <span className="login-process-node" aria-hidden="true" />
-              <div>
-                <strong>Suelas terminadas</strong>
-                <span>Producción, pedidos y despacho</span>
-              </div>
-            </li>
-          </ol>
         </div>
         <span className="login-footnote">Plataforma interna · Lima, Perú</span>
       </section>
