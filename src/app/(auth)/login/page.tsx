@@ -20,10 +20,11 @@ export default async function LoginPage() {
       <section className="login-visual">
         <BrandIdentity subtitle="Gestión operativa" priority />
         <div className="login-message">
-          <h1>Del insumo al producto terminado.</h1>
+          <h1>Suelas que sostienen tu producción.</h1>
           <p>
-            Compras, almacén, recetas, producción y pedidos conectados por un
-            kardex confiable y trazable.
+            Compuestos PVC, TR, PU, EVA y caucho controlados por un kardex
+            confiable y trazable, desde la compra del insumo hasta la suela
+            terminada.
           </p>
           <ol className="login-process" aria-label="Flujo de trabajo">
             <li>
@@ -43,7 +44,7 @@ export default async function LoginPage() {
             <li>
               <span className="login-process-node" aria-hidden="true" />
               <div>
-                <strong>Producto terminado</strong>
+                <strong>Suelas terminadas</strong>
                 <span>Producción, pedidos y despacho</span>
               </div>
             </li>
