@@ -1,7 +1,8 @@
-import { Prisma, ProductionOrderStatus, QuotationStatus, SalesOrderStatus, type PrismaClient } from "@prisma/client";
+import { Prisma, ProductionOrderStatus, QuotationStatus, type PrismaClient } from "@prisma/client";
 import { z } from "zod";
 import type { AiToolDefinition } from "@/modules/ai-chat/domain/types";
-import { orderNumberFilter } from "@/modules/ai-chat/application/order-reference";
+import { latestOrderSort, orderListWhere } from "@/modules/orders/application/order-list-query";
+import { orderListFiltersSchema, orderListStatuses } from "@/modules/orders/domain/order-list-filters";
 
 export const operationalReadPermissions = {
   search_orders: "orders.read",
@@ -17,7 +18,7 @@ export function isOperationalTool(name: string): name is OperationalTool {
 
 const options = {
   search_orders: {
-    statuses: ["PENDING", "UNASSIGNED_PRODUCTION", ...Object.values(SalesOrderStatus)],
+    statuses: orderListStatuses,
     description: "Busca pedidos por cliente, código PED, estado y fecha del pedido. PENDING incluye borradores, confirmados, en producción y listos. Para pedidos por producir con líneas sin asignar, usa UNASSIGNED_PRODUCTION. Para pedidos listos para despacho usa READY.",
   },
   search_quotations: {
@@ -111,19 +112,14 @@ export async function searchOperations(database: PrismaClient, companyId: string
   });
 
   if (name === "search_orders") {
-    const unassigned = status === "UNASSIGNED_PRODUCTION";
-    const where: Prisma.SalesOrderWhereInput = {
-      companyId, customerId: customer?.id, number: code ? orderNumberFilter(code) ?? code : undefined, requestedAt: dateRange,
-      status: status === "PENDING" ? { notIn: ["CANCELLED", "DISPATCHED"] }
-        : unassigned ? { in: ["CONFIRMED", "IN_PRODUCTION"] } : status as SalesOrderStatus | undefined,
-      ...(unassigned ? { fulfillment: "TO_PRODUCE", lines: { some: { productionOrderId: null } } } : {}),
-    };
+    const orderSearch = orderListFiltersSchema.parse({ ...filters, code, status, customer: customer?.code });
+    const where = orderListWhere(companyId, orderSearch, customer?.id);
     const [total, records] = await Promise.all([
       database.salesOrder.count({ where }),
-      database.salesOrder.findMany({ where, orderBy: [{ requestedAt: "desc" }, { number: "desc" }], take: filters.limit,
+      database.salesOrder.findMany({ where, orderBy: latestOrderSort, take: filters.limit,
         select: { number: true, status: true, fulfillment: true, requestedAt: true, promisedAt: true, customer: { select: customerSelect } } }),
     ]);
-    return result(total, records.map((record) => ({ ...record, requestedAt: dateText(record.requestedAt), promisedAt: dateText(record.promisedAt) })));
+    return { ...result(total, records.map((record) => ({ ...record, requestedAt: dateText(record.requestedAt), promisedAt: dateText(record.promisedAt) }))), orderSearch };
   }
 
   if (name === "search_quotations") {

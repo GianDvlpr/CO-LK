@@ -18,6 +18,7 @@ import { readManagedAiProviderConfig } from "@/modules/ai-chat/infrastructure/co
 import { chatWithAnthropic, chatWithOpenAi, chatWithOpenAiCompatible } from "@/modules/ai-chat/infrastructure/provider-client";
 import { systemInstructions } from "@/modules/ai-chat/application/system-instructions";
 import { isOperationalTool, operationalReadPermissions } from "@/modules/ai-chat/application/operational-search";
+import { orderListFiltersSchema, orderListQuery, type OrderListFilters } from "@/modules/orders/domain/order-list-filters";
 
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_REQUESTS = 20;
@@ -63,6 +64,7 @@ export async function answerAiChat(
   let saleDraft: AiChatResult["saleDraft"];
   let invoiceDraft: AiChatResult["invoiceDraft"];
   let guideDraft: AiChatResult["guideDraft"];
+  const orderSearches = new Map<string, OrderListFilters>();
   const canReadOperations = (name: string) => !isOperationalTool(name) || actor.permissions.includes(operationalReadPermissions[name]);
   const canUseInventoryTool = (name: string) => inventoryToolPermissions(name).every((permission) => actor.permissions.includes(permission));
   const canActOnQuotation = (name: string) => {
@@ -112,6 +114,12 @@ export async function answerAiChat(
         throw new AiChatError("AI_TOOL_FORBIDDEN", "No tienes permiso para emitir guías electrónicas.", 403);
       }
       const result = await executeAiTool(database, actor.companyId, name, input, latestUserMessage);
+      if (name === "search_orders" && result && typeof result === "object" && "orderSearch" in result) {
+        const { orderSearch, ...toolResult } = result;
+        const parsed = orderListFiltersSchema.safeParse(orderSearch);
+        if (parsed.success) orderSearches.set(orderListQuery(parsed.data), parsed.data);
+        return toolResult;
+      }
       if (isReadyQuotationPreparation(result)) quotationDraft = result.draft;
       if (isReadyQuotationAction(result)) quotationAction = result.draft;
       if (isInventoryPreview(result)) inventoryAction = result.draft;
@@ -152,5 +160,6 @@ export async function answerAiChat(
     : request.provider === "anthropic"
       ? await chatWithAnthropic(config, instructions, request.messages, tools, execute)
       : await chatWithOpenAiCompatible(config, instructions, request.messages, tools, execute);
-  return { ...result, ...(quotationDraft ? { quotationDraft } : {}), ...(quotationAction ? { quotationAction } : {}), ...(inventoryAction ? { inventoryAction } : {}), ...(orderDraft ? { orderDraft } : {}), ...(orderConfirmation ? { orderConfirmation } : {}), ...(productionDraft ? { productionDraft } : {}), ...(saleDraft ? { saleDraft } : {}), ...(invoiceDraft ? { invoiceDraft } : {}), ...(guideDraft ? { guideDraft } : {}) };
+  const orderSearch = orderSearches.size === 1 ? orderSearches.values().next().value : undefined;
+  return { ...result, ...(quotationDraft ? { quotationDraft } : {}), ...(quotationAction ? { quotationAction } : {}), ...(inventoryAction ? { inventoryAction } : {}), ...(orderDraft ? { orderDraft } : {}), ...(orderConfirmation ? { orderConfirmation } : {}), ...(orderSearch ? { orderSearch } : {}), ...(productionDraft ? { productionDraft } : {}), ...(saleDraft ? { saleDraft } : {}), ...(invoiceDraft ? { invoiceDraft } : {}), ...(guideDraft ? { guideDraft } : {}) };
 }

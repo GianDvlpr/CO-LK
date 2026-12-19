@@ -5,6 +5,7 @@ import {
   CloseOutlined,
   DeleteOutlined,
   FileTextOutlined,
+  ExportOutlined,
   RobotOutlined,
   SendOutlined,
   SettingOutlined,
@@ -20,6 +21,7 @@ import { ModuleHeadingIntro } from "@/components/common/module-heading-intro";
 import { AiModelManager } from "@/components/ai-chat/ai-model-manager";
 import { AiModelRating } from "@/components/ai-chat/ai-model-rating";
 import { AiPromptTemplateManager } from "@/components/ai-chat/ai-prompt-template-manager";
+import { orderListQuery } from "@/modules/orders/domain/order-list-filters";
 import type { AiChatMessage, AiChatResult, AiGuideDraft, AiInventoryAction, AiInvoiceDraft, AiModelOption, AiOrderConfirmation, AiOrderDraft, AiProductionDraft, AiQuotationAction, AiQuotationDraft, AiSaleDraft } from "@/modules/ai-chat/domain/types";
 
 type DisplayMessage = AiChatMessage & {
@@ -37,6 +39,7 @@ type DisplayMessage = AiChatMessage & {
   orderStatus?: "ready" | "creating" | "created";
   orderNumber?: string;
   orderConfirmation?: AiOrderConfirmation;
+  orderSearch?: AiChatResult["orderSearch"];
   orderConfirmationStatus?: "confirming" | "confirmed" | "stale";
   productionDraft?: AiProductionDraft;
   productionStatus?: "ready" | "creating" | "created";
@@ -53,6 +56,7 @@ type DisplayMessage = AiChatMessage & {
 };
 
 const suggestedQuestions = [
+  "Muéstrame los últimos pedidos.",
   "¿Cuánto vendimos este mes?",
   "¿Cuáles fueron las ventas de hoy?",
   "¿Qué ventas tienen saldo pendiente?",
@@ -262,6 +266,7 @@ function useAiConversation(availableModels: AiModelOption[]) {
           orderConfirmation: result.orderConfirmation,
           orderStatus: result.orderDraft ? "ready" : undefined,
           productionDraft: result.productionDraft,
+          orderSearch: result.orderSearch,
           productionStatus: result.productionDraft ? "ready" : undefined,
           saleDraft: result.saleDraft,
           saleStatus: result.saleDraft ? "ready" : undefined,
@@ -633,6 +638,13 @@ function ConversationMessages({
       <div className="ai-chat-bubble">
         <Typography.Text className="ai-chat-message-author" strong>{message.role === "user" ? "Tú" : conversation.providerLabel}</Typography.Text>
         <Typography.Paragraph>{message.content}</Typography.Paragraph>
+        {message.orderSearch ? <Button
+          href={`/dashboard/orders${orderListQuery(message.orderSearch)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          icon={<ExportOutlined />}
+          aria-label="Ver en Pedidos (abre otra pestaña)"
+        >Ver en Pedidos</Button> : null}
         {message.quotationDraft ? <QuotationDraftCard
           draft={message.quotationDraft}
           status={message.quotationStatus ?? "ready"}

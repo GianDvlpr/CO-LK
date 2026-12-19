@@ -3,7 +3,7 @@
 import { TableAction } from "@/components/common/table-action";
 import { CameraOutlined, CheckOutlined, EditOutlined, InboxOutlined, PlusOutlined, ReloadOutlined, SendOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Card, DatePicker, Empty, Form, Input, Select, Space, Tooltip, Typography } from "antd";
+import { Alert, Button, Card, DatePicker, Empty, Form, Input, InputNumber, Select, Space, Tooltip, Typography } from "antd";
 import { AppModal as Modal } from "@/components/common/app-modal";
 import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import type { ColumnsType } from "antd/es/table";
@@ -24,6 +24,7 @@ import { OrderImageImportModal } from "@/components/orders/order-image-import-mo
 import { OrderSizeGridModal, type SizeGridRow } from "@/components/orders/order-size-grid-modal";
 import { sizeGroupLabel, type ProductSizeGroup } from "@/modules/products/domain/size-groups";
 import { orderVariantRangeGroupKey, sortOrderRangeVariants } from "@/modules/orders/domain/order-variant-range";
+import { orderListQuery, orderListStatuses, type OrderListFilters } from "@/modules/orders/domain/order-list-filters";
 
 import { suggestedPrice, type ProductPrices, type CustomerTier } from "@/modules/products/domain/customer-pricing";
 
@@ -39,6 +40,7 @@ type OrderSizeSummaryLine = { variantId: string; sizeCode: string; numericValue:
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> { const response = await fetch(url, init); const payload = await response.json(); if (!response.ok) throw new Error(payload.error?.message ?? "No se pudo completar la operación."); return payload.data; }
 const labels: Record<string, [string, string]> = { DRAFT: ["Borrador", "blue"], CONFIRMED: ["Confirmado", "gold"], IN_PRODUCTION: ["En producción", "processing"], READY: ["Listo", "cyan"], DISPATCHED: ["Despachado", "green"], CANCELLED: ["Cancelado", "default"] };
+const filterStatusLabels: Record<string, string> = { PENDING: "Pendientes", UNASSIGNED_PRODUCTION: "Por producir sin asignar" };
 
 function variantColors(variant: Variant) {
   return [variant.color.name, variant.secondaryColor?.name].filter(Boolean).join(" / ");
@@ -53,7 +55,7 @@ function variantGroupLabel(variant: Variant) {
   return `${variant.product.matrixCode} · ${variant.product.name} · ${variantColors(variant)} · ${sizeGroupLabel(variant.size.group)}${finish ? ` · ${finish}` : ""}`;
 }
 
-export function OrdersWorkspace({ permissions }: { permissions: string[] }) {
+export function OrdersWorkspace({ permissions, initialFilters }: { permissions: string[]; initialFilters: OrderListFilters }) {
   const queryClient = useQueryClient();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -61,8 +63,7 @@ export function OrdersWorkspace({ permissions }: { permissions: string[] }) {
   const [imageImportOpen, setImageImportOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<string>();
-  const [customerFilter, setCustomerFilter] = useState<string>();
+  const [filters, setFilters] = useState(initialFilters);
   const [editing, setEditing] = useState<Order>();
   const [addGroupKey, setAddGroupKey] = useState<string>();
   const [gridModalOpen, setGridModalOpen] = useState(false);
@@ -71,8 +72,9 @@ export function OrdersWorkspace({ permissions }: { permissions: string[] }) {
   const [lines, setLines] = useState<OrderForm["lines"]>([]);
   const [form] = Form.useForm<OrderForm>();
   const selectedCustomerId = Form.useWatch("customerId", form);
-  const orders = useQuery({ queryKey: ["orders"], queryFn: () => api<{ items: Order[] }>("/api/v1/orders") });
-  const filteredOrders = (orders.data?.items ?? []).filter((order) => matchesSearch(search, order.number, order.customer.name, order.customer.code) && (!statusFilter || order.status === statusFilter) && (!customerFilter || order.customer.code === customerFilter));
+  const ordersQuery = orderListQuery(filters);
+  const orders = useQuery({ queryKey: ordersQuery ? ["orders", ordersQuery] : ["orders"], queryFn: () => api<{ items: Order[] }>(`/api/v1/orders${ordersQuery}`) });
+  const filteredOrders = (orders.data?.items ?? []).filter((order) => matchesSearch(search, order.number, order.customer.name, order.customer.code));
   const options = useQuery({ queryKey: ["order-options"], queryFn: () => api<Options>("/api/v1/orders/options") });
   const variantGroups = useMemo(() => {
     const grouped = new Map<string, VariantGroup>();
@@ -205,7 +207,39 @@ export function OrdersWorkspace({ permissions }: { permissions: string[] }) {
   ];
 
   return <>
-    <div className="page-heading"><ModuleHeadingIntro title="Pedidos" eyebrow="Ventas" description="Registra pedidos por cliente y variante. Según su atención, al confirmar se reserva stock o el pedido se deriva a Producción; Pick & Pack registra la preparación y habilita el despacho final." /><Space wrap className="module-actions"><TableSearch value={search} onChange={setSearch} placeholder="Buscar número o cliente" /><AdvancedFiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} activeCount={[statusFilter, customerFilter].filter(Boolean).length} onClear={() => { setStatusFilter(undefined); setCustomerFilter(undefined); }}><AdvancedFilterField label="Estado"><Select allowClear placeholder="Todos los estados" value={statusFilter} onChange={setStatusFilter} options={Object.entries(labels).map(([value, [label]]) => ({ value, label }))} style={{ width: "100%" }} /></AdvancedFilterField><AdvancedFilterField label="Cliente"><Select allowClear showSearch optionFilterProp="label" placeholder="Todos los clientes" value={customerFilter} onChange={setCustomerFilter} options={options.data?.customers.map((customer) => ({ value: customer.code, label: `${customer.code} · ${customer.name}` }))} style={{ width: "100%" }} /></AdvancedFilterField></AdvancedFiltersDrawer><Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => orders.refetch()} /></Tooltip><ModuleImportButton module="orders" permissions={permissions} /></Space></div>
+    <div className="page-heading">
+      <ModuleHeadingIntro title="Pedidos" eyebrow="Ventas" description="Registra pedidos por cliente y variante. Según su atención, al confirmar se reserva stock o el pedido se deriva a Producción; Pick & Pack registra la preparación y habilita el despacho final." />
+      <Space wrap className="module-actions">
+        <TableSearch value={search} onChange={setSearch} placeholder="Buscar número o cliente" />
+        <AdvancedFiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} activeCount={Object.values(filters).filter(Boolean).length} onClear={() => setFilters({})}>
+          <AdvancedFilterField label="Estado">
+            <Select allowClear aria-label="Estado del pedido" placeholder="Todos los estados" value={filters.status}
+              options={orderListStatuses.map((value) => ({ value, label: filterStatusLabels[value] ?? labels[value][0] }))}
+              onChange={(status) => setFilters((current) => ({ ...current, status }))} style={{ width: "100%" }} />
+          </AdvancedFilterField>
+          <AdvancedFilterField label="Cliente">
+            <Select allowClear showSearch optionFilterProp="label" aria-label="Cliente" placeholder="Todos los clientes" value={filters.customer}
+              onChange={(customer) => setFilters((current) => ({ ...current, customer }))}
+              options={options.data?.customers.map((customer) => ({ value: customer.code, label: `${customer.code} · ${customer.name}` }))} style={{ width: "100%" }} />
+          </AdvancedFilterField>
+          <AdvancedFilterField label="Código o correlativo">
+            <Input allowClear aria-label="Código o correlativo del pedido" placeholder="Ej. PED-2026-000003 o 0003" value={filters.code ?? ""} maxLength={160}
+              onChange={(event) => setFilters({ ...filters, code: event.target.value.trim() || undefined })} />
+          </AdvancedFilterField>
+          <AdvancedFilterField label="Fecha de solicitud">
+            <DatePicker.RangePicker allowEmpty={[true, true]} format="DD/MM/YYYY" style={{ width: "100%" }}
+              value={[filters.dateFrom ? dayjs(filters.dateFrom) : null, filters.dateTo ? dayjs(filters.dateTo) : null]}
+              onChange={(range) => setFilters((current) => ({ ...current, dateFrom: range?.[0]?.format("YYYY-MM-DD"), dateTo: range?.[1]?.format("YYYY-MM-DD") }))} />
+          </AdvancedFilterField>
+          <AdvancedFilterField label="Cantidad de pedidos recientes">
+            <InputNumber min={1} max={20} precision={0} aria-label="Cantidad de pedidos recientes" placeholder="Todos" value={filters.limit ?? null}
+              onChange={(limit) => setFilters((current) => ({ ...current, limit: limit ?? undefined }))} style={{ width: "100%" }} />
+          </AdvancedFilterField>
+        </AdvancedFiltersDrawer>
+        <Tooltip title="Actualizar"><Button icon={<ReloadOutlined />} aria-label="Actualizar" onClick={() => orders.refetch()} /></Tooltip>
+        <ModuleImportButton module="orders" permissions={permissions} />
+      </Space>
+    </div>
     <Card className="section-card" title="Órdenes de pedido" extra={permissions.includes("orders.create") ? <Space wrap>{permissions.includes("sales.create") ? <Tooltip title={!options.data?.imageImport.cloudinaryConfigured ? "Cloudinary debe estar configurado para conservar la foto." : !options.data?.imageImport.providers.length ? "Configura OpenAI o Anthropic para leer imágenes." : undefined}><Button icon={<CameraOutlined />} disabled={!options.data?.imageImport.cloudinaryConfigured || !options.data?.imageImport.providers.length} onClick={() => setImageImportOpen(true)}>Desde foto fabricada</Button></Tooltip> : null}<Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>Nuevo pedido</Button></Space> : null}>{orders.error ? <Alert type="error" showIcon message={orders.error.message} style={{ marginBottom: 16 }} /> : null}<Table rowKey="id" size="middle" loading={orders.isLoading} columns={columns} dataSource={filteredOrders} expandable={{ expandedRowRender: (row) => <Table rowKey="id" size="small" sticky={false} pagination={false} columns={lineColumns} dataSource={row.lines} /> }} scroll={{ x: 1350 }} pagination={{ pageSize: 8, pageSizeOptions: [8, 16, 32], showTotal: (total) => `${total} registros` }} locale={{ emptyText: <Empty description="Aún no hay pedidos registrados" /> }} /></Card>
     <Modal className="compact-form-modal" title={editing ? `Editar ${editing.number}` : "Nuevo pedido"} open={open} onCancel={() => { setOpen(false); setEditing(undefined); setAddGroupKey(undefined); }} onOk={() => form.submit()} okText={editing ? "Guardar cambios" : "Crear borrador"} confirmLoading={save.isPending} width={1180} destroyOnHidden>
       <Form form={form} layout="vertical" onFinish={(values) => save.mutate({ ...values, lines })}>

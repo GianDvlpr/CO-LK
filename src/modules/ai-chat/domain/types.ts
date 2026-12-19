@@ -1,3 +1,5 @@
+import type { OrderListFilters } from "@/modules/orders/domain/order-list-filters";
+
 export type AiProvider = "openai" | "anthropic" | "deepseek" | "nvidia";
 
 export type AiModelOption = {
@@ -31,6 +33,7 @@ export type AiChatResult = {
   inventoryAction?: AiInventoryAction;
   orderDraft?: AiOrderDraft;
   orderConfirmation?: AiOrderConfirmation;
+  orderSearch?: OrderListFilters;
   productionDraft?: AiProductionDraft;
   saleDraft?: AiSaleDraft;
   invoiceDraft?: AiInvoiceDraft;
