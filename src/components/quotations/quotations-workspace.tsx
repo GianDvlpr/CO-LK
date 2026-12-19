@@ -18,6 +18,7 @@ import { TableSearch, matchesSearch } from "@/components/common/table-search";
 import { formatPercentage, formatQuantity, formatUnitPrice, UNIT_COST_PRECISION, UNIT_PRICE_PRECISION } from "@/lib/format/number";
 import { quotationTotals } from "@/modules/quotations/domain/quotation-calculations";
 import { AdvancedFilterField, AdvancedFiltersDrawer } from "@/components/common/advanced-filters-drawer";
+import { PdfPreviewModal, type PdfPreviewTarget } from "@/components/common/pdf-preview-modal";
 
 import { suggestedPrice, type ProductPrices, type CustomerTier } from "@/modules/products/domain/customer-pricing";
 
@@ -52,6 +53,7 @@ export function QuotationsWorkspace({ permissions }: { permissions: string[] }) 
   const [statusFilter, setStatusFilter] = useState<string>();
   const [customerFilter, setCustomerFilter] = useState<string>();
   const [currencyFilter, setCurrencyFilter] = useState<string>();
+  const [pdfPreview, setPdfPreview] = useState<PdfPreviewTarget | null>(null);
   const [form] = Form.useForm<QuotationForm>();
   const records = useQuery({ queryKey: ["quotations"], queryFn: () => api<{ items: Quotation[] }>("/api/v1/quotations") });
   const options = useQuery({ queryKey: ["quotation-options"], queryFn: () => api<Options>("/api/v1/quotations/options") });
@@ -122,7 +124,7 @@ export function QuotationsWorkspace({ permissions }: { permissions: string[] }) 
     { title: "Pedido", width: 150, render: (_, row) => row.salesOrder ? <Button type="link" href="/dashboard/orders" style={{ padding: 0 }}>{row.salesOrder.number}</Button> : "—" },
     { title: "Acciones", width: 140, render: (_, row) => <RowActions>
       {row.status === "DRAFT" && permissions.includes("quotations.update") ? <TableAction label="Editar" icon={<EditOutlined />} onClick={() => openEdit(row)} /> : null}
-      {permissions.includes("quotations.print") ? <TableAction label="Descargar PDF" icon={<FilePdfOutlined />} href={`/api/v1/quotations/${row.id}/print`} /> : null}
+      {permissions.includes("quotations.print") ? <TableAction label="Vista previa" icon={<FilePdfOutlined />} onClick={() => setPdfPreview({ title: `Cotización ${row.number}`, downloadUrl: `/api/v1/quotations/${row.id}/print` })} /> : null}
       {row.status === "DRAFT" && permissions.includes("quotations.send") ? <TableAction label="Enviar" icon={<SendOutlined />} onClick={() => transition.mutate({ id: row.id, action: "send" })} /> : null}
       {["DRAFT", "SENT"].includes(row.status) && permissions.includes("quotations.approve") ? <TableAction label="Aprobar" type="primary" icon={<CheckOutlined />} onClick={() => Modal.confirm({ title: `¿Aprobar ${row.number}?`, content: "Quedará lista para convertirse en pedido.", okText: "Aprobar", onOk: () => transition.mutateAsync({ id: row.id, action: "approve" }) })} /> : null}
       {["DRAFT", "SENT"].includes(row.status) && permissions.includes("quotations.reject") ? <TableAction label="Rechazar" danger icon={<CloseCircleOutlined />} onClick={() => Modal.confirm({ title: `¿Rechazar ${row.number}?`, content: "La cotización quedará rechazada y ya no podrá convertirse en pedido.", okText: "Rechazar", okButtonProps: { danger: true }, onOk: () => transition.mutateAsync({ id: row.id, action: "reject" }) })} /> : null}
@@ -158,5 +160,6 @@ export function QuotationsWorkspace({ permissions }: { permissions: string[] }) 
         ]} />
       </Form>
     </Modal>
+    <PdfPreviewModal target={pdfPreview} onClose={() => setPdfPreview(null)} />
   </>;
 }

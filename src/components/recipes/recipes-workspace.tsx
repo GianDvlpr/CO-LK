@@ -23,6 +23,7 @@ import { ProductCreateModal } from "@/components/common/quick-create/product-cre
 import { WarehouseQuickCreateModal } from "@/components/common/quick-create/catalog-quick-create";
 import { formatQuantity, QUANTITY_PRECISION } from "@/lib/format/number";
 import { AdvancedFilterField, AdvancedFiltersDrawer } from "@/components/common/advanced-filters-drawer";
+import { PdfPreviewModal, type PdfPreviewTarget } from "@/components/common/pdf-preview-modal";
 
 type Material = { id: string; code: string; name: string; type?: string; lotTrackingMode?: string; active?: boolean; unitCost?: string; currencyCode?: string; currencySymbol?: string; unit: { symbol: string } };
 type Product = { id: string; code: string; name: string; variants: { sku: string; size: { name: string }; color: { name: string } }[] };
@@ -65,6 +66,7 @@ export function RecipesWorkspace({ permissions, canCreate, canActivate, canUpdat
   const [quickOutputOpen, setQuickOutputOpen] = useState(false);
   const [quickIngredientIndex, setQuickIngredientIndex] = useState<number>();
   const [quickWarehouseOpen, setQuickWarehouseOpen] = useState(false);
+  const [pdfPreview, setPdfPreview] = useState<PdfPreviewTarget | null>(null);
   const resultType = Form.useWatch("resultType", form) ?? "PRODUCT";
   const outputItemId = Form.useWatch("outputItemId", form);
   const recipes = useQuery({ queryKey: ["recipes"], queryFn: () => api<{ items: Recipe[] }>("/api/v1/recipes") });
@@ -149,7 +151,7 @@ export function RecipesWorkspace({ permissions, canCreate, canActivate, canUpdat
       {row.status === "ACTIVE" && row.outputItem && canCreate && permissions.includes("inventory.create_item") ? <TableAction label="Enviar a Almacén" type="primary" icon={<ExperimentOutlined />} onClick={() => { setWarehouseRecipe(row); warehouseForm.setFieldsValue({ outputQuantity: Number((row.versions.find((version) => version.isActive) ?? row.versions[0])?.yieldQuantity ?? 1), wasteQuantity: 0 }); }} /> : null}
       {canArchive && row.status === "ACTIVE" ? <TableAction label="Archivar" icon={<StopOutlined />} loading={archive.isPending} onClick={() => Modal.confirm({ title: `¿Archivar ${row.code}?`, content: "Dejará de estar disponible para Producción y Almacén. Puedes reactivarla después.", okText: "Archivar", cancelText: "Cancelar", okButtonProps: { danger: true }, onOk: () => archive.mutateAsync(row.id) })} /> : null}
       {canArchive ? <TableAction label="Eliminar" danger icon={<DeleteOutlined />} loading={remove.isPending} onClick={() => Modal.confirm({ title: `¿Eliminar ${row.code}?`, content: "Solo se elimina si nunca se usó en órdenes de producción o transformaciones.", okText: "Eliminar", cancelText: "Cancelar", okButtonProps: { danger: true }, onOk: () => remove.mutateAsync(row.id) })} /> : null}
-      <TableAction label="Descargar PDF" icon={<DownloadOutlined />} href={`/api/v1/recipes/${row.id}/print`} />
+      <TableAction label="Vista previa" icon={<DownloadOutlined />} onClick={() => setPdfPreview({ title: `Receta ${row.code}`, downloadUrl: `/api/v1/recipes/${row.id}/print` })} />
     </RowActions> },
   ];
   return <>
@@ -177,5 +179,6 @@ export function RecipesWorkspace({ permissions, canCreate, canActivate, canUpdat
     <ItemQuickCreateModal open={quickIngredientIndex !== undefined} defaultType="RAW_MATERIAL" onCancel={() => setQuickIngredientIndex(undefined)} onCreated={(item) => { if (quickIngredientIndex !== undefined) form.setFieldValue(["ingredients", quickIngredientIndex, "itemId"], item.id); setQuickIngredientIndex(undefined); }} />
     <ProductCreateModal open={quickProductOpen} onCancel={() => setQuickProductOpen(false)} onCreated={(product) => { form.setFieldValue("productId", product.id); setQuickProductOpen(false); }} />
     <WarehouseQuickCreateModal open={quickWarehouseOpen} onCancel={() => setQuickWarehouseOpen(false)} onCreated={(warehouse) => { warehouseForm.setFieldValue("warehouseId", warehouse.id); setQuickWarehouseOpen(false); }} />
+    <PdfPreviewModal target={pdfPreview} onClose={() => setPdfPreview(null)} />
   </>;
 }

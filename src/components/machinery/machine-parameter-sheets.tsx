@@ -7,6 +7,7 @@ import { AppModal as Modal } from "@/components/common/app-modal";
 import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import dayjs from "dayjs";
 import { useState } from "react";
+import { PdfPreviewModal, type PdfPreviewTarget } from "@/components/common/pdf-preview-modal";
 import { toast } from "sonner";
 
 type MachineSummary = { id: string; code: string; name: string };
@@ -57,6 +58,7 @@ function rotaryTemplate(): ParameterRow[] {
 export function MachineParameterSheetsDrawer({ machine, permissions, onClose }: { machine?: MachineSummary; permissions: string[]; onClose: () => void }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [pdfPreview, setPdfPreview] = useState<PdfPreviewTarget | null>(null);
   const [form] = Form.useForm<SheetForm>();
   const sheets = useQuery({
     queryKey: ["machine-parameter-sheets", machine?.id],
@@ -79,7 +81,7 @@ export function MachineParameterSheetsDrawer({ machine, permissions, onClose }: 
     <Drawer title={machine ? `Parámetros · ${machine.code} · ${machine.name}` : "Fichas de parámetros"} open={Boolean(machine)} onClose={onClose} width="min(920px, 100vw)" extra={permissions.includes("machinery.create") ? <Button type="primary" icon={<PlusOutlined />} onClick={startCreate}>Nueva ficha</Button> : null}>
       <Typography.Paragraph type="secondary">Cada ficha es una revisión histórica imprimible. Crea otra ficha cuando cambie el material, molde, estación o configuración; no reemplaces una hoja ya entregada.</Typography.Paragraph>
       {sheets.data?.items.length ? <div className="machine-sheet-list">{sheets.data.items.map((sheet) => <Card size="small" key={sheet.id}>
-        <div className="machine-sheet-card-head"><div><Space wrap><Typography.Text strong>{sheet.name}</Typography.Text><Tag color="blue">Rev. {String(sheet.revision).padStart(2, "0")}</Tag></Space><div><Typography.Text type="secondary">{configurationLabels[sheet.configurationType] ?? sheet.configurationType}</Typography.Text></div></div><Space wrap>{permissions.includes("machinery.create") ? <Button onClick={() => startRevision(sheet)}>Nueva revisión</Button> : null}<Button href={`/api/v1/machinery/${machine?.id}/parameter-sheets/${sheet.id}/print`} icon={<DownloadOutlined />}>Descargar PDF</Button></Space></div>
+        <div className="machine-sheet-card-head"><div><Space wrap><Typography.Text strong>{sheet.name}</Typography.Text><Tag color="blue">Rev. {String(sheet.revision).padStart(2, "0")}</Tag></Space><div><Typography.Text type="secondary">{configurationLabels[sheet.configurationType] ?? sheet.configurationType}</Typography.Text></div></div><Space wrap>{permissions.includes("machinery.create") ? <Button onClick={() => startRevision(sheet)}>Nueva revisión</Button> : null}<Button icon={<DownloadOutlined />} onClick={() => machine && setPdfPreview({ title: `Ficha de parámetros ${machine.code} · Rev. ${String(sheet.revision).padStart(2, "0")}`, downloadUrl: `/api/v1/machinery/${machine.id}/parameter-sheets/${sheet.id}/print` })}>Vista previa</Button></Space></div>
         <div className="machine-sheet-meta"><span>{sheet._count.parameters} parámetros</span><span>{sheet.material || "Material no indicado"}</span><span>{sheet.application || "Aplicación no indicada"}</span><span>{dayjs(sheet.createdAt).format("DD/MM/YYYY HH:mm")} · {sheet.createdBy.name || sheet.createdBy.username}</span></div>
       </Card>)}</div> : <Empty image={<FileTextOutlined style={{ fontSize: 46 }} />} description={sheets.isLoading ? "Cargando fichas…" : "Esta máquina todavía no tiene fichas de parámetros"} />}
     </Drawer>
@@ -111,5 +113,6 @@ export function MachineParameterSheetsDrawer({ machine, permissions, onClose }: 
         </>}</Form.List>
       </Form>
     </Modal>
+    <PdfPreviewModal target={pdfPreview} onClose={() => setPdfPreview(null)} />
   </>;
 }

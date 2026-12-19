@@ -30,6 +30,7 @@ import { ItemQuickCreateModal } from "@/components/common/quick-create/item-quic
 import { WarehouseQuickCreateModal } from "@/components/common/quick-create/catalog-quick-create";
 import { MachineQuickCreateModal } from "@/components/common/quick-create/machine-quick-create";
 import { formatQuantity, QUANTITY_PRECISION } from "@/lib/format/number";
+import { PdfPreviewModal, type PdfPreviewTarget } from "@/components/common/pdf-preview-modal";
 
 type Material = { id: string; plannedQuantity: string; consumedQuantity: string; actualWasteQuantity: string; item: { code: string; name: string; unit: { symbol: string } } };
 type SizeProgram = { productVariantId: string; sku?: string; size: string; color?: string; requestedPairs: number; producedPairs?: number };
@@ -271,6 +272,7 @@ export function ProductionWorkspace({ permissions }: { permissions: string[] }) 
   const [editOrder, setEditOrder] = useState<Order>();
   const [completeOrder, setCompleteOrder] = useState<Order>();
   const [viewMode, setViewMode] = useState<"list" | "board">("list");
+  const [pdfPreview, setPdfPreview] = useState<PdfPreviewTarget | null>(null);
   const [search, setSearch] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>();
@@ -420,7 +422,7 @@ export function ProductionWorkspace({ permissions }: { permissions: string[] }) 
     { title: "Producido", dataIndex: "producedQuantity", width: 120, align: "right", render: (value, row) => `${new Decimal(value).toFixed(row.targetType === "INTERMEDIATE" ? 3 : 0)} ${row.targetType === "INTERMEDIATE" ? row.outputItem?.unit.symbol ?? "und." : "pares"}` },
     { title: "Estado", dataIndex: "status", width: 115, render: (value) => { const [label, color] = statuses[value] ?? [value, "default"]; return <Tag color={color}>{label}</Tag>; } },
     { title: "Acciones", fixed: "right", width: 150, render: (_, row) => <RowActions>
-      {row.targetType === "PRODUCT" ? <><TableAction label="Descargar Excel" icon={<FileExcelOutlined />} href={`/api/v1/production/${row.id}/export?format=xlsx`} /><TableAction label="Descargar PDF" icon={<FilePdfOutlined />} href={`/api/v1/production/${row.id}/export?format=pdf`} /></> : null}
+      {row.targetType === "PRODUCT" ? <><TableAction label="Descargar Excel" icon={<FileExcelOutlined />} href={`/api/v1/production/${row.id}/export?format=xlsx`} /><TableAction label="Vista previa" icon={<FilePdfOutlined />} onClick={() => setPdfPreview({ title: `Orden de producción ${row.number}`, downloadUrl: `/api/v1/production/${row.id}/export?format=pdf` })} /></> : null}
       {row.targetType === "PRODUCT" && row.productVariant && permissions.includes("production.create") && !["COMPLETED", "CANCELLED"].includes(row.status) ? <TableAction label="Editar" icon={<EditOutlined />} onClick={() => openEdit(row)} /> : null}
       {row.status === "DRAFT" && permissions.includes("production.release") ? <TableAction label="Liberar" icon={<UnlockOutlined />} onClick={() => Modal.confirm({ title: `¿Liberar ${row.number}?`, content: "Se validará y reservará el stock de formulaciones y componentes.", okText: "Liberar", onOk: () => transition.mutateAsync({ id: row.id, action: "release" }) })} /> : null}
       {row.status === "RELEASED" && permissions.includes("production.start") ? <TableAction label="Iniciar" type="primary" icon={<RocketOutlined />} onClick={() => Modal.confirm({ title: `¿Iniciar ${row.number}?`, content: "Se descontarán del kardex los materiales y componentes reservados.", okText: "Iniciar", onOk: () => transition.mutateAsync({ id: row.id, action: "start" }) })} /> : null}
@@ -538,5 +540,6 @@ export function ProductionWorkspace({ permissions }: { permissions: string[] }) 
     <WarehouseQuickCreateModal open={quickWarehouseOpen} onCancel={() => setQuickWarehouseOpen(false)} onCreated={(warehouse) => { if (intermediateOpen) intermediateForm.setFieldValue("warehouseId", warehouse.id); else form.setFieldValue("warehouseId", warehouse.id); setQuickWarehouseOpen(false); }} />
     <MachineQuickCreateModal open={quickMachineOpen} onCancel={() => setQuickMachineOpen(false)} onCreated={(machine) => { if (intermediateOpen) intermediateForm.setFieldValue("machineId", machine.id); else form.setFieldValue("machineId", machine.id); setQuickMachineOpen(false); }} />
     <ItemQuickCreateModal open={quickMaterialOpen} defaultType="RAW_MATERIAL" onCancel={() => setQuickMaterialOpen(false)} onCreated={(item) => { form.setFieldValue("materialItemId", item.id); setQuickMaterialOpen(false); }} />
+    <PdfPreviewModal target={pdfPreview} onClose={() => setPdfPreview(null)} />
   </>;
 }

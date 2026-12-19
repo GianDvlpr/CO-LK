@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/database/prisma";
 import { apiError } from "@/lib/http/api-response";
+import { pdfContentDisposition } from "@/lib/pdf/disposition";
 import { AuthError } from "@/modules/auth/application/auth-errors";
 import { requirePermission } from "@/modules/auth/application/session-service";
 import { getRequestIp, getRequestUserAgent } from "@/modules/auth/application/request-metadata";
@@ -30,7 +31,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     if (format === "pdf") {
       const pdf = await buildProductionOrderPdf(documentOrder);
       await prisma.auditLog.create({ data: { companyId: user.companyId, userId: user.id, module: "production", entity: "ProductionOrder", entityId: order.id, action: "EXPORT", ipAddress: getRequestIp(request), userAgent: getRequestUserAgent(request), requestPath: new URL(request.url).pathname, afterData: { number: order.number, format: "PDF" } } });
-      return new Response(Buffer.from(pdf), { headers: { "content-type": "application/pdf", "content-disposition": `attachment; filename="${baseName}.pdf"`, "cache-control": "no-store" } });
+      return new Response(Buffer.from(pdf), { headers: { "content-type": "application/pdf", "content-disposition": pdfContentDisposition(request, `${baseName}.pdf`), "cache-control": "no-store" } });
     }
     const workbook = await buildProductionOrderWorkbook(documentOrder);
     const buffer = await workbook.xlsx.writeBuffer();

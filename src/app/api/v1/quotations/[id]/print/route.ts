@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { prisma } from "@/lib/database/prisma";
 import { apiError } from "@/lib/http/api-response";
+import { pdfContentDisposition } from "@/lib/pdf/disposition";
 import { requirePermission } from "@/modules/auth/application/session-service";
 import { getRequestIp, getRequestUserAgent } from "@/modules/auth/application/request-metadata";
 import { knownQuotationError } from "@/modules/quotations/application/quotation-http";
@@ -34,7 +35,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     const logo = await loadBrandLogo(request);
     const pdf = await buildQuotationPdf({ ...record, status: effectiveQuotationStatus(record.status, record.validUntil) }, { logo });
     await prisma.auditLog.create({ data: { companyId: user.companyId, userId: user.id, module: "quotations", entity: "Quotation", entityId: record.id, action: "EXPORT", ipAddress: getRequestIp(request), userAgent: getRequestUserAgent(request), requestPath: new URL(request.url).pathname, afterData: { number: record.number, format: "PDF" } } });
-    return new Response(Buffer.from(pdf), { headers: { "content-type": "application/pdf", "content-disposition": `attachment; filename="cotizacion-${record.number}.pdf"`, "cache-control": "no-store" } });
+    return new Response(Buffer.from(pdf), { headers: { "content-type": "application/pdf", "content-disposition": pdfContentDisposition(request, `cotizacion-${record.number}.pdf`), "cache-control": "no-store" } });
   } catch (error) {
     const response = knownQuotationError(error);
     if (response) return response;

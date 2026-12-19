@@ -746,6 +746,25 @@ a {
   color: var(--muted);
 }
 
+.pdf-preview-modal .ant-modal-body {
+  padding-top: 4px;
+}
+
+.pdf-preview-frame {
+  display: block;
+  width: 100%;
+  height: min(70vh, 720px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+@media (max-width: 560px) {
+  .pdf-preview-frame {
+    height: min(60vh, 520px);
+  }
+}
+
 .semantic-tag.ant-tag {
   border: 1px solid transparent;
   border-radius: var(--radius-pill);

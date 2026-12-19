@@ -15,6 +15,7 @@ import { ModuleHeadingIntro } from "@/components/common/module-heading-intro";
 import { ResponsiveTable as Table } from "@/components/common/responsive-table";
 import { TableSearch, matchesSearch } from "@/components/common/table-search";
 import { AdvancedFilterField, AdvancedFiltersDrawer } from "@/components/common/advanced-filters-drawer";
+import { PdfPreviewModal, type PdfPreviewTarget } from "@/components/common/pdf-preview-modal";
 
 type PickLine = { id: string; requestedQuantity: string; pickedQuantity: string; packedQuantity: string; warehouseLocation?: string; lotCode?: string; incidentType?: string; incidentReason?: string; notes?: string; salesOrderLine: { productVariant: { sku: string; product: { code: string; name: string }; size: { name: string }; color: { name: string }; inventoryItem: { unit: { symbol: string } } } } };
 type Package = { id: string; packageNumber: number; packageType?: string; weight?: string; length?: string; width?: string; height?: string; notes?: string };
@@ -32,6 +33,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> { const respo
 export function PickPackWorkspace({ permissions }: { permissions: string[] }) {
   const queryClient = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
+  const [pdfPreview, setPdfPreview] = useState<PdfPreviewTarget | null>(null);
   const [search, setSearch] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>();
@@ -62,7 +64,7 @@ export function PickPackWorkspace({ permissions }: { permissions: string[] }) {
     { title: "Avance", width: 150, render: (_, row) => { const requested = row.lines.reduce((sum, line) => sum.add(line.requestedQuantity), new Decimal(0)); const packed = row.lines.reduce((sum, line) => sum.add(line.packedQuantity), new Decimal(0)); return `${packed.toFixed(0)} / ${requested.toFixed(0)} und.`; } },
     { title: "Prioridad", width: 100, render: (_, row) => <Tag color={row.priority === "URGENT" ? "red" : "default"}>{row.priority === "URGENT" ? "Urgente" : "Normal"}</Tag> },
     { title: "Estado", width: 150, render: (_, row) => { const [label, color] = statuses[row.status] ?? [row.status, "default"]; return <Tag color={color}>{label}</Tag>; } },
-    { title: "Acciones", fixed: "right", width: 120, render: (_, row) => <Space wrap>{canEdit && !["READY", "DISPATCHED", "CANCELLED"].includes(row.status) ? <TableAction label="Preparar" icon={<EditOutlined />} onClick={() => openEdit(row)} /> : null}{permissions.includes("pick_pack.print") ? <TableAction label="Descargar PDF" icon={<DownloadOutlined />} href={`/api/v1/pick-pack/${row.id}/print`} /> : null}{row.status === "READY" && permissions.includes("orders.dispatch") ? <TableAction label="Despachar" type="primary" icon={<CarOutlined />} onClick={() => Modal.confirm({ title: `¿Despachar ${row.salesOrder.number}?`, content: "Se descontarán del kardex únicamente las cantidades empacadas y se liberará cualquier diferencia reservada.", okText: "Despachar", onOk: () => dispatch.mutateAsync(row.salesOrder.id) })} /> : null}</Space> },
+    { title: "Acciones", fixed: "right", width: 120, render: (_, row) => <Space wrap>{canEdit && !["READY", "DISPATCHED", "CANCELLED"].includes(row.status) ? <TableAction label="Preparar" icon={<EditOutlined />} onClick={() => openEdit(row)} /> : null}{permissions.includes("pick_pack.print") ? <TableAction label="Vista previa" icon={<DownloadOutlined />} onClick={() => setPdfPreview({ title: `Pick & Pack ${row.number}`, downloadUrl: `/api/v1/pick-pack/${row.id}/print` })} /> : null}{row.status === "READY" && permissions.includes("orders.dispatch") ? <TableAction label="Despachar" type="primary" icon={<CarOutlined />} onClick={() => Modal.confirm({ title: `¿Despachar ${row.salesOrder.number}?`, content: "Se descontarán del kardex únicamente las cantidades empacadas y se liberará cualquier diferencia reservada.", okText: "Despachar", onOk: () => dispatch.mutateAsync(row.salesOrder.id) })} /> : null}</Space> },
   ];
 
   return <>
@@ -106,5 +108,6 @@ export function PickPackWorkspace({ permissions }: { permissions: string[] }) {
         <Form.List name="packages">{(fields, { add, remove }) => <Space direction="vertical" style={{ width: "100%" }}>{fields.map((field, index) => <Card key={field.key} size="small" title={`Paquete ${index + 1}`} extra={<Button type="link" danger onClick={() => remove(field.name)}>Quitar</Button>}><div className="pick-pack-package-grid"><Form.Item name={[field.name, "packageType"]} label="Tipo"><Input placeholder="Caja, bolsa…" /></Form.Item><Form.Item name={[field.name, "weight"]} label="Peso kg"><InputNumber min={0} precision={3} style={{ width: "100%" }} /></Form.Item><Form.Item name={[field.name, "length"]} label="Largo cm"><InputNumber min={0} precision={2} style={{ width: "100%" }} /></Form.Item><Form.Item name={[field.name, "width"]} label="Ancho cm"><InputNumber min={0} precision={2} style={{ width: "100%" }} /></Form.Item><Form.Item name={[field.name, "height"]} label="Alto cm"><InputNumber min={0} precision={2} style={{ width: "100%" }} /></Form.Item><Form.Item name={[field.name, "notes"]} label="Observación"><Input /></Form.Item></div></Card>)}<Button block type="dashed" icon={<PlusOutlined />} onClick={() => add({})}>Agregar paquete</Button></Space>}</Form.List>
       </Form>
     </Modal>
+    <PdfPreviewModal target={pdfPreview} onClose={() => setPdfPreview(null)} />
   </>;
 }
