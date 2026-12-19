@@ -1,6 +1,7 @@
 "use client";
 
-import { InputNumber, Modal, Typography } from "antd";
+import { InputNumber, Typography } from "antd";
+import { AppModal as Modal } from "@/components/common/app-modal";
 import { useRef, useState } from "react";
 
 export type SizeGridRow = {

@@ -2,7 +2,8 @@
 
 import { PlusOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Form, Input, Modal, Select, Space } from "antd";
+import { Alert, Button, Form, Input, Select, Space } from "antd";
+import { AppModal as Modal } from "@/components/common/app-modal";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ProductOptionCreateModal, type ProductOptionType } from "@/components/catalogs/product-option-create-modal";

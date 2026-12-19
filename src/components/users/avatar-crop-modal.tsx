@@ -3,7 +3,8 @@
 /* eslint-disable @next/next/no-img-element -- la vista usa un object URL local que Next/Image no debe optimizar */
 
 import { ReloadOutlined, ZoomInOutlined } from "@ant-design/icons";
-import { Button, Modal, Slider, Typography } from "antd";
+import { Button, Slider, Typography } from "antd";
+import { AppModal as Modal } from "@/components/common/app-modal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { clampCropOffset, cropDisplaySize, sourceCropRect, type CropOffset, type ImageSize } from "@/modules/users/domain/avatar-crop";
 
@@ -55,7 +56,7 @@ export function AvatarCropModal({ file, sourceUrl, open, saving, onCancel, onCon
     await onConfirm(await canvasToAvatarFile(canvas, file.name));
   };
 
-  return <Modal title="Ajustar foto de perfil" open={open} onCancel={onCancel} onOk={() => { void confirm().catch(() => undefined); }} okText="Usar este recorte" cancelText="Cancelar" confirmLoading={saving} okButtonProps={{ disabled: !imageReady }} width={560} destroyOnHidden>
+  return <Modal className="compact-form-modal" title="Ajustar foto de perfil" open={open} onCancel={onCancel} onOk={() => { void confirm().catch(() => undefined); }} okText="Usar este recorte" cancelText="Cancelar" confirmLoading={saving} okButtonProps={{ disabled: !imageReady }} width={560} destroyOnHidden>
     <Typography.Paragraph type="secondary">Mueve la imagen dentro del cuadrado y usa el zoom para elegir la sección que se mostrará como foto de perfil.</Typography.Paragraph>
     <div
       ref={viewportRef}

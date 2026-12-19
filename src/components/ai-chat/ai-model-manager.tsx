@@ -2,7 +2,8 @@
 
 import { EditOutlined, PlusOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Form, Input, Modal, Select, Space, Switch, Table, Typography } from "antd";
+import { Alert, Button, Form, Input, Select, Space, Switch, Table, Typography } from "antd";
+import { AppModal as Modal } from "@/components/common/app-modal";
 import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import type { ColumnsType } from "antd/es/table";
 import { useState } from "react";
@@ -90,7 +91,7 @@ export function AiModelManager({ open, onClose, onModelsChange }: {
       <Table rowKey="id" loading={models.isLoading} dataSource={models.data?.items ?? []} columns={columns} pagination={{ pageSize: 8 }} scroll={{ x: 950 }} style={{ marginTop: 14 }} />
     </Modal>
 
-    <Modal title={editing ? "Editar modelo" : "Agregar modelo"} open={formOpen} onCancel={() => { setFormOpen(false); setEditing(undefined); form.resetFields(); }} onOk={() => form.submit()} okText="Guardar" confirmLoading={save.isPending} destroyOnHidden>
+    <Modal className="compact-form-modal" width={620} form={form} title={editing ? "Editar modelo" : "Agregar modelo"} open={formOpen} onCancel={() => { setFormOpen(false); setEditing(undefined); form.resetFields(); }} onOk={() => form.submit()} okText={editing ? "Guardar cambios" : "Agregar modelo"} confirmLoading={save.isPending} destroyOnHidden>
       <Form form={form} layout="vertical" onFinish={(values) => save.mutate(values)}>
         <Form.Item name="provider" label="Proveedor" rules={[{ required: true }]}><Select disabled={Boolean(editing)} options={Object.entries(providerLabels).map(([value, label]) => ({ value, label }))} /></Form.Item>
         <Form.Item name="model" label="Identificador del modelo" rules={[{ required: true }]} tooltip="Debe coincidir exactamente con el identificador aceptado por el proveedor."><Input disabled={Boolean(editing)} maxLength={200} placeholder="Ejemplo: gpt-5-mini" /></Form.Item>

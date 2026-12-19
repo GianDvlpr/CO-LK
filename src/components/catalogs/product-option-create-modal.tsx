@@ -1,7 +1,8 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Form, Input, InputNumber, Modal, Select } from "antd";
+import { Form, Input, InputNumber, Select } from "antd";
+import { AppModal as Modal } from "@/components/common/app-modal";
 import { toast } from "sonner";
 import { apiJson } from "@/components/common/quick-create/api";
 import { maximumSizeNumber, minimumSizeNumber, sizeGroupOptions, type FootwearSizeGroup } from "@/modules/products/domain/size-groups";
@@ -37,8 +38,8 @@ export function ProductOptionCreateModal({ type, group, source, onClose }: {
     onError: (error) => toast.error(error.message),
   });
 
-  return <Modal title={copy[type].title} open onCancel={onClose}
-    onOk={() => form.submit()} okText={copy[type].action} confirmLoading={create.isPending} width={620}>
+  return <Modal className="compact-form-modal" form={form} title={copy[type].title} open onCancel={onClose}
+    onOk={() => form.submit()} okText={copy[type].action} confirmLoading={create.isPending} width={620} destroyOnHidden>
     <Form form={form} layout="vertical" initialValues={{ group }} onFinish={(values) => create.mutate(values)}>
       <div className="modal-form-grid modal-form-grid-2">
         {size ? <>

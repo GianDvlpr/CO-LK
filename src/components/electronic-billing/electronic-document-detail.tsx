@@ -2,7 +2,8 @@
 
 import { DeleteOutlined, PlusOutlined, ReloadOutlined, SafetyCertificateOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Card, Descriptions, Drawer, Empty, Form, Input, InputNumber, Modal, Select, Space, Spin, Table, Typography } from "antd";
+import { Alert, Button, Card, Descriptions, Drawer, Empty, Form, Input, InputNumber, Select, Space, Spin, Table, Typography } from "antd";
+import { AppModal as Modal } from "@/components/common/app-modal";
 import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import dayjs from "dayjs";
 import { useState } from "react";
@@ -92,7 +93,7 @@ function PaymentManagement({ documentId, canManage }: { documentId: string; canM
       { title: "Monto", dataIndex: "monto", align: "right", render: (value) => scalar(value) },
       { title: "", width: 50, render: (_, item) => canManage ? <Button danger type="text" icon={<DeleteOutlined />} loading={remove.isPending && remove.variables === item.id} onClick={() => Modal.confirm({ title: "¿Eliminar este pago?", okButtonProps: { danger: true }, okText: "Eliminar", cancelText: "Cancelar", onOk: () => remove.mutateAsync(item.id) })} /> : null },
     ]} />
-    <Modal title="Registrar pago" open={open} onCancel={() => setOpen(false)} onOk={() => form.submit()} confirmLoading={create.isPending} okText="Registrar">
+    <Modal className="compact-form-modal" width={560} form={form} title="Registrar pago" open={open} onCancel={() => setOpen(false)} onOk={() => form.submit()} confirmLoading={create.isPending} okText="Registrar pago" destroyOnHidden>
       <Form form={form} layout="vertical" initialValues={{ metodo: "transferencia" }} onFinish={(values) => create.mutate(values)}>
         <Form.Item name="metodo" label="Método" rules={[{ required: true }]}><Select options={["efectivo", "yape", "plin", "transferencia", "tarjeta", "cheque", "otro"].map((value) => ({ value, label: title(value) }))} /></Form.Item>
         <Form.Item name="monto" label="Monto" rules={[{ required: true }]}><InputNumber min={0.01} precision={2} style={{ width: "100%" }} /></Form.Item>

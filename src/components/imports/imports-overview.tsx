@@ -2,7 +2,8 @@
 
 import { CheckOutlined, DownloadOutlined, FileExcelOutlined, InboxOutlined, ReloadOutlined, UploadOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Card, Col, DatePicker, Empty, List, Modal, Row, Select, Space, Tooltip, Typography, Upload } from "antd";
+import { Alert, Button, Card, Col, DatePicker, Empty, List, Row, Select, Space, Tooltip, Typography, Upload } from "antd";
+import { AppModal as Modal } from "@/components/common/app-modal";
 import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import { ResponsiveTable as Table } from "@/components/common/responsive-table";
 import { TableSearch, matchesSearch } from "@/components/common/table-search";

@@ -4,7 +4,8 @@ import { RowActions } from "@/components/common/row-actions";
 import { TableAction } from "@/components/common/table-action";
 import { CheckOutlined, CloseCircleOutlined, EditOutlined, FilePdfOutlined, PlusOutlined, ReloadOutlined, SendOutlined, ShoppingCartOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Card, DatePicker, Descriptions, Empty, Form, Input, InputNumber, Modal, Select, Space, Tooltip, Typography } from "antd";
+import { Alert, Button, Card, DatePicker, Descriptions, Empty, Form, Input, InputNumber, Select, Space, Tooltip, Typography } from "antd";
+import { AppModal as Modal } from "@/components/common/app-modal";
 import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import type { ColumnsType } from "antd/es/table";
 import dayjs, { type Dayjs } from "dayjs";
@@ -124,7 +125,7 @@ export function QuotationsWorkspace({ permissions }: { permissions: string[] }) 
       {permissions.includes("quotations.print") ? <TableAction label="Descargar PDF" icon={<FilePdfOutlined />} href={`/api/v1/quotations/${row.id}/print`} /> : null}
       {row.status === "DRAFT" && permissions.includes("quotations.send") ? <TableAction label="Enviar" icon={<SendOutlined />} onClick={() => transition.mutate({ id: row.id, action: "send" })} /> : null}
       {["DRAFT", "SENT"].includes(row.status) && permissions.includes("quotations.approve") ? <TableAction label="Aprobar" type="primary" icon={<CheckOutlined />} onClick={() => Modal.confirm({ title: `¿Aprobar ${row.number}?`, content: "Quedará lista para convertirse en pedido.", okText: "Aprobar", onOk: () => transition.mutateAsync({ id: row.id, action: "approve" }) })} /> : null}
-      {["DRAFT", "SENT"].includes(row.status) && permissions.includes("quotations.reject") ? <TableAction label="Rechazar" danger icon={<CloseCircleOutlined />} onClick={() => Modal.confirm({ title: `¿Rechazar ${row.number}?`, okText: "Rechazar", okButtonProps: { danger: true }, onOk: () => transition.mutateAsync({ id: row.id, action: "reject" }) })} /> : null}
+      {["DRAFT", "SENT"].includes(row.status) && permissions.includes("quotations.reject") ? <TableAction label="Rechazar" danger icon={<CloseCircleOutlined />} onClick={() => Modal.confirm({ title: `¿Rechazar ${row.number}?`, content: "La cotización quedará rechazada y ya no podrá convertirse en pedido.", okText: "Rechazar", okButtonProps: { danger: true }, onOk: () => transition.mutateAsync({ id: row.id, action: "reject" }) })} /> : null}
       {row.status === "APPROVED" && permissions.includes("quotations.convert") ? <TableAction label="Crear pedido" type="primary" icon={<ShoppingCartOutlined />} onClick={() => Modal.confirm({ title: `¿Convertir ${row.number} en pedido?`, content: "Se creará un pedido en borrador. Aún no reservará stock.", okText: "Crear pedido", onOk: () => transition.mutateAsync({ id: row.id, action: "convert" }) })} /> : null}
     </RowActions> },
   ];

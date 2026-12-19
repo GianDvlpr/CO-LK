@@ -1,7 +1,8 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Form, Input, Modal, Select } from "antd";
+import { Form, Input, Select } from "antd";
+import { AppModal as Modal } from "@/components/common/app-modal";
 import { toast } from "sonner";
 import { apiJson } from "./api";
 
@@ -24,7 +25,7 @@ export function MachineQuickCreateModal({ open, onCancel, onCreated }: { open: b
     },
     onError: (error) => toast.error(error.message),
   });
-  return <Modal title="Nueva máquina" open={open} onCancel={() => { form.resetFields(); onCancel(); }} onOk={() => form.submit()} okText="Crear máquina" confirmLoading={create.isPending} destroyOnHidden>
+  return <Modal className="compact-form-modal" width={720} form={form} title="Nueva máquina" open={open} onCancel={() => { form.resetFields(); onCancel(); }} onOk={() => form.submit()} okText="Crear máquina" confirmLoading={create.isPending} destroyOnHidden>
     <Form form={form} layout="vertical" onFinish={(values) => create.mutate(values)} initialValues={{ type: "PRESS" }}>
       <div className="modal-form-grid modal-form-grid-2">
         <Form.Item name="name" label="Nombre" rules={[{ required: true }]}><Input maxLength={150} placeholder="Prensa 2" /></Form.Item>

@@ -26,7 +26,6 @@ import {
   Form,
   Input,
   InputNumber,
-  Modal,
   Pagination,
   Segmented,
   Select,
@@ -34,6 +33,7 @@ import {
   Tooltip,
   Typography,
 } from "antd";
+import { AppModal as Modal } from "@/components/common/app-modal";
 import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import type { ColumnsType } from "antd/es/table";
 import dayjs, { type Dayjs } from "dayjs";

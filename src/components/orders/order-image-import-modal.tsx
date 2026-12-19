@@ -2,7 +2,8 @@
 
 import { CameraOutlined, CheckOutlined, SearchOutlined } from "@ant-design/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, DatePicker, Form, Image, Input, InputNumber, Modal, Select, Space, Typography, Upload } from "antd";
+import { Alert, Button, DatePicker, Form, Image, Input, InputNumber, Select, Space, Typography, Upload } from "antd";
+import { AppModal as Modal } from "@/components/common/app-modal";
 import type { ColumnsType } from "antd/es/table";
 import dayjs, { type Dayjs } from "dayjs";
 import { useEffect, useMemo, useState } from "react";
@@ -222,6 +223,7 @@ export function OrderImageImportModal({
 
   const close = () => { if (!analyze.isPending && !confirm.isPending) { reset(); onCancel(); } };
   return <Modal
+    className="compact-form-modal"
     title={<Space><CameraOutlined />Registrar producción ya fabricada desde foto</Space>}
     open={open}
     onCancel={close}

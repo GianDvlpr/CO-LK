@@ -7,7 +7,8 @@ import { UnlockOutlined,
   FilePdfOutlined, PlusOutlined, ReloadOutlined, RocketOutlined, UnorderedListOutlined,
 } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Card, DatePicker, Divider, Dropdown, Empty, Form, Input, InputNumber, Modal, Segmented, Select, Space, Tooltip, Typography } from "antd";
+import { Alert, Button, Card, DatePicker, Divider, Dropdown, Empty, Form, Input, InputNumber, Segmented, Select, Space, Tooltip, Typography } from "antd";
+import { AppModal as Modal } from "@/components/common/app-modal";
 import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import type { FormInstance } from "antd";
 import type { ColumnsType } from "antd/es/table";

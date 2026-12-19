@@ -1,7 +1,8 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Form, Input, InputNumber, Modal, Segmented, Select } from "antd";
+import { Alert, Form, Input, InputNumber, Segmented, Select } from "antd";
+import { AppModal as Modal } from "@/components/common/app-modal";
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { apiJson } from "./api";
@@ -53,7 +54,7 @@ export function ItemQuickCreateModal({ open, defaultType, allowedTypes = ["RAW_M
 
   const requiresWarehouse = ["RAW_MATERIAL", "COMPONENT"].includes(type);
 
-  return <Modal title="Nuevo ítem de Almacén" open={open} onCancel={() => { form.resetFields(); onCancel(); }} onOk={() => form.submit()} okText="Crear ítem" confirmLoading={create.isPending} destroyOnHidden width={760}>
+  return <Modal className="compact-form-modal" form={form} title="Nuevo ítem de Almacén" open={open} onCancel={() => { form.resetFields(); onCancel(); }} onOk={() => form.submit()} okText="Crear ítem" confirmLoading={create.isPending} destroyOnHidden width={760}>
     <Alert type="info" showIcon message="El código se genera automáticamente. Puedes completar costo de referencia y presentación después en Almacén." style={{ marginBottom: 16 }} />
     <Form form={form} layout="vertical" onFinish={(values) => create.mutate(values)} initialValues={{ type: defaultType, lotTrackingMode: "NONE", minimumStock: 0 }}>
       <div className="modal-form-grid modal-form-grid-2">

@@ -2,7 +2,8 @@
 
 import { DeleteOutlined, DownloadOutlined, FileTextOutlined, PlusOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Card, Drawer, Empty, Form, Input, Modal, Select, Space, Typography } from "antd";
+import { Button, Card, Drawer, Empty, Form, Input, Select, Space, Typography } from "antd";
+import { AppModal as Modal } from "@/components/common/app-modal";
 import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import dayjs from "dayjs";
 import { useState } from "react";

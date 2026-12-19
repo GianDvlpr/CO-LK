@@ -27,7 +27,8 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Empty, Input, Modal, Select, Space, Tooltip, Upload, Typography } from "antd";
+import { Alert, Button, Empty, Input, Select, Space, Tooltip, Upload, Typography } from "antd";
+import { AppModal as Modal } from "@/components/common/app-modal";
 import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import dayjs from "dayjs";
 import Image from "next/image";
@@ -590,9 +591,11 @@ export function WhiteboardWorkspace({ canManage, cloudinaryConfigured }: { canMa
       </div>
     </section>
     <Modal
+      className="compact-form-modal"
+      width={560}
       title={nameModalMode === "new" ? "Nueva pizarra" : "Guardar pizarra"}
       open={nameModalMode !== null}
-      okText={nameModalMode === "new" ? "Crear y abrir" : "Guardar"}
+      okText={nameModalMode === "new" ? "Crear y abrir" : "Guardar pizarra"}
       cancelText="Cancelar"
       confirmLoading={namingBoard}
       okButtonProps={{ disabled: !boardName.trim() }}

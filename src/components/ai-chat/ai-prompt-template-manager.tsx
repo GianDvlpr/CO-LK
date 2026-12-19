@@ -2,7 +2,8 @@
 
 import { CopyOutlined, DeleteOutlined, EditOutlined, FileTextOutlined, PlusOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Form, Input, List, Modal, Space, Typography } from "antd";
+import { Alert, Button, Form, Input, List, Space, Typography } from "antd";
+import { AppModal as Modal } from "@/components/common/app-modal";
 import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -107,14 +108,14 @@ export function AiPromptTemplateManager({ open, onClose, onUse }: {
       />
     </Modal>
 
-    <Modal title={editing ? (editing.system ? "Crear copia personal" : "Editar plantilla") : "Nueva plantilla"} open={editorOpen} onCancel={() => { setEditorOpen(false); setEditing(undefined); templateForm.resetFields(); }} onOk={() => templateForm.submit()} okText="Guardar plantilla" confirmLoading={save.isPending} destroyOnHidden>
+    <Modal className="compact-form-modal" width={620} form={templateForm} title={editing ? (editing.system ? "Crear copia personal" : "Editar plantilla") : "Nueva plantilla"} open={editorOpen} onCancel={() => { setEditorOpen(false); setEditing(undefined); templateForm.resetFields(); }} onOk={() => templateForm.submit()} okText="Guardar plantilla" confirmLoading={save.isPending} destroyOnHidden>
       <Form form={templateForm} layout="vertical" onFinish={(values) => save.mutate(values)}>
         <Form.Item name="name" label="Nombre" rules={[{ required: true, min: 2 }]}><Input maxLength={120} placeholder="Ejemplo: Pedido semanal Jaguar" /></Form.Item>
         <Form.Item name="content" label="Mensaje" rules={[{ required: true, min: 10 }]} extra="Las variables se pedirán al usar la plantilla y luego podrás editar el mensaje en el chat."><Input.TextArea rows={7} maxLength={4_000} placeholder="Necesito un pedido para {{cliente}}..." /></Form.Item>
       </Form>
     </Modal>
 
-    <Modal title={selected ? `Completar · ${selected.name}` : "Completar plantilla"} open={Boolean(selected)} onCancel={() => setSelected(undefined)} onOk={() => variablesForm.submit()} okText="Insertar en el chat" destroyOnHidden>
+    <Modal className="compact-form-modal" width={620} form={variablesForm} title={selected ? `Completar · ${selected.name}` : "Completar plantilla"} open={Boolean(selected)} onCancel={() => setSelected(undefined)} onOk={() => variablesForm.submit()} okText="Insertar en el chat" destroyOnHidden>
       {variables.length ? <Form form={variablesForm} layout="vertical" onFinish={insert}>
         {variables.map((variable) => <Form.Item key={variable} name={variable} label={variableLabel(variable)} rules={[{ required: true, whitespace: true }]}><Input placeholder={`Escribe ${variableLabel(variable).toLowerCase()}`} /></Form.Item>)}
       </Form> : <Typography.Paragraph>Esta plantilla no tiene variables. Se insertará completa en el cuadro del chat.</Typography.Paragraph>}

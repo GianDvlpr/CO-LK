@@ -25,7 +25,6 @@ import {
   Form,
   Grid,
   Input,
-  Modal,
   Segmented,
   Select,
   Space,
@@ -33,6 +32,7 @@ import {
   Switch,
   Typography,
 } from "antd";
+import { AppModal as Modal } from "@/components/common/app-modal";
 import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import type { Dayjs } from "dayjs";
 import dayjs from "dayjs";
@@ -256,7 +256,7 @@ export function CalendarWorkspace({ permissions }: { permissions: string[] }) {
       {selected ? <><Space wrap style={{ marginBottom: 18 }}><Tag color={sourceMeta[selected.source].color}>{sourceMeta[selected.source].label}</Tag><Tag>{statusLabels[selected.status] ?? selected.status}</Tag>{isOverdue(selected) ? <Tag color="red">Vencido</Tag> : null}</Space><Descriptions column={1} bordered size="small" items={[{ key: "date", label: "Fecha", children: selected.allDay ? dayjs(selected.startAt).format("DD/MM/YYYY") : dayjs(selected.startAt).format("DD/MM/YYYY HH:mm") }, { key: "detail", label: "Detalle", children: selected.subtitle }, ...(selected.warehouse ? [{ key: "warehouse", label: "Almacén", children: selected.warehouse }] : []), ...(selected.machine ? [{ key: "machine", label: "Máquina", children: selected.machine }] : []), ...(selected.reminderMinutes !== undefined && selected.reminderMinutes !== null ? [{ key: "reminder", label: "Recordatorio", children: reminderOptions.find((item) => item.value === selected.reminderMinutes)?.label ?? `${selected.reminderMinutes} minutos antes` }] : []), ...(selected.createdBy ? [{ key: "createdBy", label: "Creado por", children: `${selected.createdBy.name} · @${selected.createdBy.username}` }] : [])]} />{selected.description ? <Typography.Paragraph style={{ marginTop: 18 }}>{selected.description}</Typography.Paragraph> : null}</> : null}
     </Drawer>
 
-    <Modal title={editing ? "Editar evento" : "Nuevo evento"} open={formOpen} onCancel={() => { setFormOpen(false); setEditing(undefined); }} onOk={() => form.submit()} okText={editing ? "Guardar" : "Crear evento"} confirmLoading={create.isPending || update.isPending} width={720} destroyOnHidden>
+    <Modal className="compact-form-modal" form={form} title={editing ? "Editar evento" : "Nuevo evento"} open={formOpen} onCancel={() => { setFormOpen(false); setEditing(undefined); }} onOk={() => form.submit()} okText={editing ? "Guardar cambios" : "Crear evento"} confirmLoading={create.isPending || update.isPending} width={720} destroyOnHidden>
       <Form form={form} layout="vertical" onFinish={(values) => editing?.manualId ? update.mutate({ id: editing.manualId, values }) : create.mutate(values)}>
         <Form.Item name="title" label="Título" rules={[{ required: true, message: "Ingresa el título." }]}><Input maxLength={180} /></Form.Item>
         <div className="purchase-form-grid">

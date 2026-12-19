@@ -3,7 +3,8 @@
 import { TableAction } from "@/components/common/table-action";
 import { CarOutlined, DownloadOutlined, EditOutlined, PlusOutlined, ReloadOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Card, Empty, Form, Input, InputNumber, Modal, Select, Space, Tooltip, Typography } from "antd";
+import { Alert, Button, Card, Empty, Form, Input, InputNumber, Select, Space, Tooltip, Typography } from "antd";
+import { AppModal as Modal } from "@/components/common/app-modal";
 import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import type { ColumnsType } from "antd/es/table";
 import dayjs from "dayjs";
@@ -80,7 +81,7 @@ export function PickPackWorkspace({ permissions }: { permissions: string[] }) {
       </Form>
     </Modal>
 
-    <Modal className="pick-pack-modal compact-form-modal" title={`${editing?.number ?? "Pick & Pack"} · ${editing ? statuses[editing.status]?.[0] : ""}`} open={Boolean(editing)} onCancel={() => setEditing(undefined)} width={1060} destroyOnHidden footer={editing ? [<Button key="cancel" onClick={() => setEditing(undefined)}>Cerrar</Button>, <Button key="save" loading={save.isPending} onClick={() => editForm.validateFields().then((values) => save.mutate({ values }))}>Guardar</Button>, next && (next[0] !== "READY" || permissions.includes("pick_pack.ready")) ? <Button key="next" type="primary" loading={save.isPending} onClick={() => editForm.validateFields().then((values) => save.mutate({ values, nextStatus: next[0] }))}>{next[1]}</Button> : null] : null}>
+    <Modal className="compact-form-modal" title={`${editing?.number ?? "Pick & Pack"} · ${editing ? statuses[editing.status]?.[0] : ""}`} open={Boolean(editing)} onCancel={() => setEditing(undefined)} width={1060} destroyOnHidden footer={editing ? [<Button key="cancel" onClick={() => setEditing(undefined)}>Cerrar</Button>, <Button key="save" loading={save.isPending} onClick={() => editForm.validateFields().then((values) => save.mutate({ values }))}>Guardar</Button>, next && (next[0] !== "READY" || permissions.includes("pick_pack.ready")) ? <Button key="next" type="primary" loading={save.isPending} onClick={() => editForm.validateFields().then((values) => save.mutate({ values, nextStatus: next[0] }))}>{next[1]}</Button> : null] : null}>
       <Form form={editForm} layout="vertical">
         <div className="purchase-form-grid">
           <Form.Item name="priority" label="Prioridad" rules={[{ required: true }]}><Select options={[{ value: "NORMAL", label: "Normal" }, { value: "URGENT", label: "Urgente" }]} /></Form.Item>

@@ -3,7 +3,8 @@
 import { TableAction } from "@/components/common/table-action";
 import { DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Card, Checkbox, Form, Input, InputNumber, Modal, Select, Space, Tabs } from "antd";
+import { Alert, Button, Card, Checkbox, Form, Input, InputNumber, Select, Space, Tabs } from "antd";
+import { AppModal as Modal } from "@/components/common/app-modal";
 import { SemanticTag as Tag } from "@/components/common/semantic-tag";
 import { ResponsiveTable as Table } from "@/components/common/responsive-table";
 import { useState } from "react";
@@ -49,7 +50,7 @@ export function FiscalAdministration() {
           { title: "Correlativo", dataIndex: "correlativo", align: "right" }, { title: "Siguiente", dataIndex: "siguiente_numero" },
           { title: "Sucursal", render: (_, item) => item.sucursal ? `${item.sucursal.cod_local} · ${item.sucursal.nombre}` : "Sin asignar" },
           { title: "Estado", dataIndex: "activo", render: (value) => value ? <Tag color="green">Activa</Tag> : <Tag>Inactiva</Tag> },
-          { title: "Acciones", render: (_, item) => <Space><TableAction label="Editar" icon={<EditOutlined />} onClick={() => openSeries(item)} />{item.activo ? <TableAction label="Desactivar" danger icon={<DeleteOutlined />} onClick={() => Modal.confirm({ title: `¿Desactivar ${item.serie}?`, okText: "Desactivar", okButtonProps: { danger: true }, cancelText: "Cancelar", onOk: () => mutate.mutateAsync({ entity: "series", action: "delete", id: item.id }) })} /> : null}</Space> },
+          { title: "Acciones", render: (_, item) => <Space><TableAction label="Editar" icon={<EditOutlined />} onClick={() => openSeries(item)} />{item.activo ? <TableAction label="Desactivar" danger icon={<DeleteOutlined />} onClick={() => Modal.confirm({ title: `¿Desactivar ${item.serie}?`, content: "La serie dejará de ofrecerse para emitir nuevos comprobantes; el historial se conserva.", okText: "Desactivar", okButtonProps: { danger: true }, cancelText: "Cancelar", onOk: () => mutate.mutateAsync({ entity: "series", action: "delete", id: item.id }) })} /> : null}</Space> },
         ]} />
       </> },
       { key: "branches", label: "Sucursales", children: <>

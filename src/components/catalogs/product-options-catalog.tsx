@@ -2,7 +2,8 @@
 
 import { DeleteOutlined, PlusOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Empty, Modal, Select, Space } from "antd";
+import { Alert, Button, Empty, Select, Space } from "antd";
+import { AppModal as Modal } from "@/components/common/app-modal";
 import type { ColumnsType } from "antd/es/table";
 import { useState } from "react";
 import { toast } from "sonner";
