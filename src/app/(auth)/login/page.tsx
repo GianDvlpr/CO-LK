@@ -25,10 +25,31 @@ export default async function LoginPage() {
             Compras, almacén, recetas, producción y pedidos conectados por un
             kardex confiable y trazable.
           </p>
+          <ol className="login-process" aria-label="Flujo de trabajo">
+            <li>
+              <span className="login-process-node" aria-hidden="true" />
+              <div>
+                <strong>Insumos</strong>
+                <span>Compras y almacén valorizado</span>
+              </div>
+            </li>
+            <li>
+              <span className="login-process-node" aria-hidden="true" />
+              <div>
+                <strong>Kardex trazable</strong>
+                <span>Cada movimiento con origen y costo</span>
+              </div>
+            </li>
+            <li>
+              <span className="login-process-node" aria-hidden="true" />
+              <div>
+                <strong>Producto terminado</strong>
+                <span>Producción, pedidos y despacho</span>
+              </div>
+            </li>
+          </ol>
         </div>
-        <span style={{ position: "relative", zIndex: 1, opacity: 0.58 }}>
-          Plataforma interna · Lima, Perú
-        </span>
+        <span className="login-footnote">Plataforma interna · Lima, Perú</span>
       </section>
       <section className="login-panel">
         <LoginCard />

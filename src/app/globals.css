@@ -990,8 +990,8 @@ a {
   padding: 56px;
   color: white;
   background:
-    radial-gradient(circle at 25% 15%, rgb(244 213 139 / 28%), transparent 27%),
-    radial-gradient(circle at 85% 80%, var(--login-glow), transparent 35%),
+    radial-gradient(circle at 25% 15%, rgb(244 213 139 / 16%), transparent 28%),
+    radial-gradient(circle at 85% 80%, var(--login-glow), transparent 36%),
     linear-gradient(145deg, var(--login-start) 0%, var(--login-mid) 55%, var(--login-end) 100%);
 }
 
@@ -1020,22 +1020,95 @@ a {
   display: none;
 }
 
-.login-visual::after {
-  position: absolute;
-  right: -100px;
-  bottom: -180px;
-  width: 520px;
-  height: 520px;
-  border: 1px solid rgb(255 255 255 / 12%);
-  border-radius: 48% 52% 45% 55%;
-  content: "";
-  transform: rotate(18deg);
-}
-
 .login-message {
   position: relative;
   z-index: 1;
   max-width: 620px;
+  animation: login-rise 550ms ease-out both;
+}
+
+@keyframes login-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-message {
+    animation: none;
+  }
+}
+
+.login-process {
+  position: relative;
+  display: grid;
+  gap: 18px;
+  max-width: 430px;
+  margin: 34px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.login-process::before {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 5px;
+  width: 1px;
+  background: rgb(255 255 255 / 22%);
+  content: "";
+}
+
+.login-process li {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.login-process-node {
+  z-index: 1;
+  width: 11px;
+  height: 11px;
+  margin-top: 5px;
+  flex: 0 0 11px;
+  border: 2px solid rgb(255 255 255 / 80%);
+  border-radius: 50%;
+  background: var(--login-mid);
+}
+
+.login-process li:last-child .login-process-node {
+  border-color: #f4d58b;
+  background: #f4d58b;
+}
+
+.login-process div {
+  display: grid;
+  gap: 2px;
+}
+
+.login-process strong {
+  color: #fff;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.login-process div span {
+  color: rgb(255 255 255 / 70%);
+  font-size: 13px;
+}
+
+.login-footnote {
+  position: relative;
+  z-index: 1;
+  color: rgb(255 255 255 / 72%);
+  font-size: 13px;
 }
 
 .login-message h1 {
@@ -1079,6 +1152,33 @@ a {
 .login-card > p {
   margin: 8px 0 30px;
   color: var(--muted);
+}
+
+.login-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+.login-kicker::before {
+  width: 18px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--brand);
+  content: "";
+}
+
+.login-card > .login-session-note {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+  text-align: center;
 }
 
 .purchase-form-grid,

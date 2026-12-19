@@ -48,10 +48,10 @@ export function LoginCard() {
     <div className="login-card">
       <div className="login-mobile-brand"><BrandIdentity subtitle="Gestión operativa" priority /></div>
       <div className="login-theme-toggle"><ThemeToggle /></div>
-      <span className="header-kicker">Acceso seguro</span>
+      <span className="login-kicker">Acceso seguro</span>
       <h2>Bienvenido</h2>
       <p>Ingresa tus credenciales para acceder al centro de operaciones.</p>
-      {error ? <Alert showIcon type="error" message={error} style={{ marginBottom: 24 }} /> : null}
+      {error ? <Alert showIcon type="error" message={error} style={{ marginBottom: 16 }} /> : null}
       <Form<LoginValues>
         layout="vertical"
         onFinish={handleSubmit}
@@ -61,19 +61,20 @@ export function LoginCard() {
           name="username"
           rules={[{ required: true, message: "Ingresa tu usuario" }]}
         >
-          <Input size="large" prefix={<UserOutlined />} placeholder="usuario" autoComplete="username" />
+          <Input size="large" prefix={<UserOutlined />} placeholder="Usuario" autoComplete="username" autoFocus />
         </Form.Item>
         <Form.Item
           label="Contraseña"
           name="password"
           rules={[{ required: true, message: "Ingresa tu contraseña" }]}
         >
-          <Input.Password size="large" prefix={<LockOutlined />} placeholder="••••••••••••" />
+          <Input.Password size="large" prefix={<LockOutlined />} placeholder="••••••••••••" autoComplete="current-password" />
         </Form.Item>
         <Button type="primary" htmlType="submit" size="large" block loading={submitting}>
           Ingresar
         </Button>
       </Form>
+      <p className="login-session-note">Las sesiones se cierran automáticamente a las 8 horas.</p>
     </div>
   );
 }
