@@ -77,7 +77,7 @@ Actualizado el 17/12/2026.
 - Edición de recetas: los borradores se corrigen en su versión actual y una receta activa genera una versión nueva que se publica al activarla, sin interrumpir la versión vigente.
 - Recetas archivables y reactivables; la eliminación solo procede cuando no tienen órdenes de producción ni transformaciones asociadas.
 - Formato PDF A5 apaisado descargable por receta con su última versión, ingredientes y notas.
-- En recetas con destino Almacén, el rendimiento se autocompleta con la suma de los pesos de los materiales cuando comparten la unidad del resultado, y queda editable; si las unidades difieren se muestra un aviso.
+- En recetas nuevas con destino Almacén, el rendimiento suma los ingredientes que comparten la unidad del resultado y excluye la esencia de vainilla de esa suma. La vainilla se conserva en el costeo y consumo. El rendimiento permanece editable.
 - Costo por versión de receta sin IGV: calculado automáticamente desde el precio neto de referencia de los materiales, en la moneda de los insumos (convertido a soles si hay monedas distintas), y costo manual opcional; visibles en tabla, fila expandible y PDF.
 - Módulo Estructura de costos: suma al costo material cuatro tarifas directas por lote (mano de obra, energía, agua y maquinaria) y calcula el costo por unidad según el rendimiento de la receta.
 - Los formularios permiten crear al vuelo el dato maestro faltante (ítem de almacén, producto, almacén, proveedor, cliente, moneda, unidad o máquina) y lo dejan seleccionado.

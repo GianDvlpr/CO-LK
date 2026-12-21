@@ -17,6 +17,7 @@ import { TableSearch, matchesSearch } from "@/components/common/table-search";
 import { ModuleHeadingIntro } from "@/components/common/module-heading-intro";
 import { ModuleImportButton } from "@/components/imports/module-import-button";
 import { calculateRecipeCost } from "@/modules/recipes/domain/recipe-cost";
+import { suggestInventoryRecipeYield } from "@/modules/recipes/domain/recipe-yield";
 import { CreatableSelect } from "@/components/common/quick-create/creatable-select";
 import { ItemQuickCreateModal } from "@/components/common/quick-create/item-quick-create";
 import { ProductCreateModal } from "@/components/common/quick-create/product-create-modal";
@@ -87,34 +88,34 @@ export function RecipesWorkspace({ permissions, canCreate, canActivate, canUpdat
     return calculateRecipeCost(priced, rates);
   }, [watchedIngredients, materialOptions, options.data?.exchangeRates]);
   const liveCostSymbol = liveCost.currency === "USD" ? "$" : liveCost.currency === "PEN" ? "S/" : `${liveCost.currency} `;
-  const watchedIngredientsRef = useRef("");
+  const manualYield = useRef(false);
+  const suggestedYield = useMemo(() => {
+    const ingredients = (watchedIngredients ?? []).flatMap((ingredient) => {
+      if (!ingredient?.itemId || !ingredient.quantity) return [];
+      const material = materialOptions.find((item) => item.id === ingredient.itemId);
+      return [{ name: material?.name, unit: material?.unit.symbol, quantity: ingredient.quantity }];
+    });
+    return suggestInventoryRecipeYield(ingredients, outputUnit);
+  }, [watchedIngredients, materialOptions, outputUnit]);
   useEffect(() => {
-    if (!open) { watchedIngredientsRef.current = ""; return; }
-    const signature = JSON.stringify(watchedIngredients ?? []);
-    const changedAfterOpen = watchedIngredientsRef.current !== "";
-    watchedIngredientsRef.current = signature;
-    if (!changedAfterOpen) return;
-    if (resultType !== "INVENTORY" || form.isFieldTouched("yieldQuantity")) return;
-    const selected = (watchedIngredients ?? []).filter((ingredient) => ingredient?.itemId && ingredient.quantity);
-    if (!selected.length) return;
-    const units = new Set(selected.map((ingredient) => materialOptions.find((material) => material.id === ingredient.itemId)?.unit.symbol ?? ""));
-    if (units.size !== 1) return;
-    if (outputUnit && !units.has(outputUnit)) return;
-    const total = selected.reduce((sum, ingredient) => sum.add(new Decimal(ingredient.quantity!)), new Decimal(0));
-    form.setFieldValue("yieldQuantity", total.toNumber());
-  }, [watchedIngredients, open, resultType, materialOptions, outputUnit, form]);
-  const selectedYieldUnits = [...new Set((watchedIngredients ?? []).filter((ingredient) => ingredient?.itemId && ingredient.quantity).map((ingredient) => materialOptions.find((material) => material.id === ingredient.itemId)?.unit.symbol).filter((unit): unit is string => Boolean(unit)))];
-  const yieldUnitMismatch = resultType === "INVENTORY" && (selectedYieldUnits.length > 1 || (selectedYieldUnits.length === 1 && Boolean(outputUnit) && outputUnit !== undefined && !selectedYieldUnits.includes(outputUnit)));
+    if (!open || resultType !== "INVENTORY" || manualYield.current || !suggestedYield.quantity) return;
+    form.setFieldValue("yieldQuantity", suggestedYield.quantity.toNumber());
+  }, [suggestedYield, open, resultType, form]);
+  const yieldHelp = resultType === "PRODUCT" ? "Pares que se obtienen usando las cantidades de materiales indicadas abajo."
+    : suggestedYield.hasUnitMismatch ? "Indica el rendimiento de la tanda. Las unidades de los ingredientes que se suman deben coincidir con la del resultado."
+      : suggestedYield.excludesVanilla ? "La esencia de vainilla se conserva en la receta y se excluye de la suma del rendimiento."
+        : "Se autocompleta con la suma de los materiales en la misma unidad del resultado. Puedes ajustarlo.";
   const refresh = async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ["recipes"] }), queryClient.invalidateQueries({ queryKey: ["inventory"] }), queryClient.invalidateQueries({ queryKey: ["kardex"] })]); };
   const create = useMutation({ mutationFn: (values: RecipeForm) => api("/api/v1/recipes", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...values, resultType: undefined }) }), onSuccess: async () => { toast.success("Receta creada como borrador; el stock no fue modificado."); setOpen(false); form.resetFields(); await refresh(); }, onError: (error) => toast.error(error.message) });
   const activate = useMutation({ mutationFn: (id: string) => api(`/api/v1/recipes/${id}/activate`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }), onSuccess: async () => { toast.success("Versión activada y disponible para su destino."); await refresh(); }, onError: (error) => toast.error(error.message) });
   const update = useMutation({ mutationFn: ({ id, values }: { id: string; values: RecipeForm }) => api(`/api/v1/recipes/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: values.name, yieldQuantity: values.yieldQuantity, notes: values.notes, manualCost: values.manualCost ?? null, ingredients: values.ingredients }) }), onSuccess: async () => { toast.success("Receta actualizada."); setOpen(false); setEditingRecipe(undefined); form.resetFields(); await refresh(); }, onError: (error) => toast.error(error.message) });
   const archive = useMutation({ mutationFn: (id: string) => api(`/api/v1/recipes/${id}/archive`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }), onSuccess: async () => { toast.success("Receta archivada."); await refresh(); }, onError: (error) => toast.error(error.message) });
   const remove = useMutation({ mutationFn: (id: string) => api(`/api/v1/recipes/${id}`, { method: "DELETE" }), onSuccess: async () => { toast.success("Receta eliminada."); await refresh(); }, onError: (error) => toast.error(error.message) });
-  const openCreate = () => { setEditingRecipe(undefined); form.resetFields(); form.setFieldsValue({ resultType: "PRODUCT", yieldQuantity: 1, ingredients: [{}] }); setOpen(true); };
+  const openCreate = () => { manualYield.current = false; setEditingRecipe(undefined); form.resetFields(); form.setFieldsValue({ resultType: "PRODUCT", yieldQuantity: 1, ingredients: [{}] }); setOpen(true); };
   const openEdit = (recipe: Recipe) => {
     const version = recipe.versions[0];
     if (!version) return;
+    manualYield.current = true;
     setEditingRecipe(recipe);
     form.resetFields();
     form.setFieldsValue({
@@ -162,7 +163,7 @@ export function RecipesWorkspace({ permissions, canCreate, canActivate, canUpdat
       {editingRecipe ? <Alert type="info" showIcon message={editingRecipe.status === "DRAFT" ? "Los cambios se aplican al borrador actual." : "Se guardará como una versión nueva; la versión activa seguirá disponible hasta que actives la nueva."} style={{ marginBottom: 16 }} /> : null}
       <Form form={form} layout="vertical" onFinish={(values) => editingRecipe ? update.mutate({ id: editingRecipe.id, values }) : create.mutate(values)} initialValues={{ resultType: "PRODUCT", yieldQuantity: 1, ingredients: [{}] }}>
         <Form.Item name="resultType" label="Destino del resultado"><Radio.Group optionType="button" buttonStyle="solid" disabled={Boolean(editingRecipe)} onChange={() => form.setFieldsValue({ productId: undefined, outputItemId: undefined })} options={[{ value: "PRODUCT", label: "Enviar a Producción" }, { value: "INVENTORY", label: "Ingresar a Almacén" }]} /></Form.Item>
-        <div className="modal-form-grid modal-form-grid-3"><Form.Item name="name" label="Nombre" rules={[{ required: true }]}><Input /></Form.Item>{resultType === "PRODUCT" ? <Form.Item name="productId" label="Producto final" rules={[{ required: true }]}><CreatableSelect createLabel="Nuevo producto" createDisabled={!permissions.includes("products.create")} onCreate={() => setQuickProductOpen(true)} disabled={Boolean(editingRecipe)} showSearch optionFilterProp="label" options={options.data?.products.map((product) => ({ value: product.id, label: `${product.code} · ${product.name}` }))} /></Form.Item> : <Form.Item name="outputItemId" label="Insumo resultante" tooltip="Debe existir previamente en Almacén como Insumo elaborado." rules={[{ required: true }]}><CreatableSelect createLabel="Nuevo insumo elaborado" createDisabled={!permissions.includes("inventory.create_item")} onCreate={() => setQuickOutputOpen(true)} disabled={Boolean(editingRecipe)} showSearch optionFilterProp="label" options={options.data?.outputItems.map((item) => ({ value: item.id, label: `${item.code} · ${item.name} (${item.unit.symbol})` }))} /></Form.Item>}<Form.Item name="yieldQuantity" label={resultType === "PRODUCT" ? "Rendimiento en pares" : `Rendimiento${outputUnit ? ` (${outputUnit})` : ""}`} extra={resultType === "PRODUCT" ? "Pares que se obtienen usando las cantidades de materiales indicadas abajo." : yieldUnitMismatch ? "Los materiales deben usar la misma unidad del resultado para calcular el rendimiento automáticamente." : "Se autocompleta con la suma de los pesos de los materiales mientras los agregas; puedes ajustarlo."} rules={[{ required: true }]}><InputNumber min={resultType === "PRODUCT" ? 1 : 0.001} precision={resultType === "PRODUCT" ? 0 : QUANTITY_PRECISION} addonAfter={resultType === "PRODUCT" ? "pares" : outputUnit ?? "unidad"} style={{ width: "100%" }} /></Form.Item></div>
+        <div className="modal-form-grid modal-form-grid-3"><Form.Item name="name" label="Nombre" rules={[{ required: true }]}><Input /></Form.Item>{resultType === "PRODUCT" ? <Form.Item name="productId" label="Producto final" rules={[{ required: true }]}><CreatableSelect createLabel="Nuevo producto" createDisabled={!permissions.includes("products.create")} onCreate={() => setQuickProductOpen(true)} disabled={Boolean(editingRecipe)} showSearch optionFilterProp="label" options={options.data?.products.map((product) => ({ value: product.id, label: `${product.code} · ${product.name}` }))} /></Form.Item> : <Form.Item name="outputItemId" label="Insumo resultante" tooltip="Debe existir previamente en Almacén como Insumo elaborado." rules={[{ required: true }]}><CreatableSelect createLabel="Nuevo insumo elaborado" createDisabled={!permissions.includes("inventory.create_item")} onCreate={() => setQuickOutputOpen(true)} disabled={Boolean(editingRecipe)} showSearch optionFilterProp="label" options={options.data?.outputItems.map((item) => ({ value: item.id, label: `${item.code} · ${item.name} (${item.unit.symbol})` }))} /></Form.Item>}<Form.Item name="yieldQuantity" label={resultType === "PRODUCT" ? "Rendimiento en pares" : `Rendimiento${outputUnit ? ` (${outputUnit})` : ""}`} extra={yieldHelp} rules={[{ required: true }]}><InputNumber onChange={() => { manualYield.current = true; }} min={resultType === "PRODUCT" ? 1 : 0.001} precision={resultType === "PRODUCT" ? 0 : QUANTITY_PRECISION} addonAfter={resultType === "PRODUCT" ? "pares" : outputUnit ?? "unidad"} style={{ width: "100%" }} /></Form.Item></div>
         <div className="modal-form-grid modal-form-grid-2">
           <Form.Item label="Costo calculado (sin IGV)" extra={liveCost.missingRates.length ? `Falta tipo de cambio para: ${liveCost.missingRates.join(", ")}.` : "Precio de referencia neto de cada material; con monedas distintas se convierte a soles."}><Tag color="blue" style={{ marginInlineEnd: 0, fontSize: 14 }}>{liveCostSymbol} {liveCost.amount.toFixed(2)}</Tag></Form.Item>
           <Form.Item name="manualCost" label="Costo manual (sin IGV, opcional)" extra="Si lo dejas vacío se usa solo el costo calculado."><InputNumber min={0} precision={2} addonBefore={liveCostSymbol} style={{ width: "100%" }} /></Form.Item>

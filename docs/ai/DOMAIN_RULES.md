@@ -185,7 +185,7 @@ El kardex es inmutable. Correcciones contables deben realizarse mediante movimie
 - La receta se descarga como PDF A5 apaisado generado por el servidor con su última versión, ingredientes y notas.
 - Cada versión registra un costo calculado no editable y sin IGV: suma de la cantidad estándar por el precio de referencia neto de cada ingrediente, en la moneda de los insumos. Si hay monedas distintas, se convierte a soles con el tipo de cambio vigente; los ítems sin precio de referencia aportan cero.
 - El costo manual es opcional, sin IGV y en la misma moneda de la receta; se muestra junto al calculado en la tabla y el PDF.
-- En recetas con destino Almacén, el rendimiento se autocompleta con la suma de los pesos de los materiales mientras se agregan (misma unidad) y permanece editable; si las unidades difieren, se avisa y no se calcula automáticamente.
+- En recetas nuevas con destino Almacén, el rendimiento se autocompleta con la suma de los ingredientes que comparten la unidad del resultado, excluida la esencia de vainilla. La vainilla conserva su cantidad en el costeo y el consumo. Si los demás ingredientes usan unidades distintas, el rendimiento se ingresa manualmente. El valor es editable y la edición de una receta guardada conserva su rendimiento hasta que el usuario lo ajuste.
 - Estructura de costos agrega por versión cuatro importes directos por lote: mano de obra, energía, agua y maquinaria. Son tarifas totales, no cantidades de horas, kWh o volumen. El costo unitario es `(materiales + tarifas) / rendimiento`.
 - Los formularios que requieren datos maestros permiten crearlos en el momento (ítem de almacén, producto, almacén, proveedor, cliente, moneda, unidad o máquina) respetando los permisos del módulo correspondiente.
 
