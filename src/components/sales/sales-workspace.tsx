@@ -2,7 +2,7 @@
 
 import { RowActions } from "@/components/common/row-actions";
 import { TableAction } from "@/components/common/table-action";
-import { SafetyCertificateOutlined, CodeOutlined, CheckOutlined, CloseCircleOutlined, DollarOutlined, EditOutlined, FilePdfOutlined, InfoCircleOutlined, PlusOutlined, ReloadOutlined } from "@ant-design/icons";
+import { SafetyCertificateOutlined, CodeOutlined, CheckOutlined, CloseCircleOutlined, DollarOutlined, EditOutlined, EyeOutlined, FilePdfOutlined, InfoCircleOutlined, PlusOutlined, ReloadOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, DatePicker, Descriptions, Empty, Form, Input, InputNumber, Select, Space, Tooltip, Typography } from "antd";
 import { AppModal as Modal } from "@/components/common/app-modal";
@@ -20,6 +20,7 @@ import { saleVoidOutcome } from "@/modules/electronic-billing/domain/status";
 import { paymentSummary, saleTotals } from "@/modules/sales/domain/sale-calculations";
 import { AdvancedFilterField, AdvancedFiltersDrawer } from "@/components/common/advanced-filters-drawer";
 import { PdfPreviewModal, type PdfPreviewTarget } from "@/components/common/pdf-preview-modal";
+import { ElectronicDocumentPdfModal, type ElectronicDocumentPdfTarget } from "@/components/electronic-billing/electronic-document-pdf-modal";
 
 type Variant = { id: string; sku: string; product: { code: string; name: string }; size: { name: string }; color: { name: string }; secondaryColor?: { name: string } | null };
 type Currency = { id: string; code: string; name: string; symbol: string; isBase: boolean; exchangeRates: { rate: string; rateDate: string }[] };
@@ -72,6 +73,7 @@ export function SalesWorkspace({ permissions }: { permissions: string[] }) {
   const [currencyFilter, setCurrencyFilter] = useState<string>();
   const [selectedSales, setSelectedSales] = useState<React.Key[]>([]);
   const [pdfPreview, setPdfPreview] = useState<PdfPreviewTarget | null>(null);
+  const [pdfTarget, setPdfTarget] = useState<ElectronicDocumentPdfTarget | null>(null);
   const [form] = Form.useForm<SaleForm>();
   const [paymentForm] = Form.useForm<PaymentForm>();
   const query = range ? `?from=${range[0].format("YYYY-MM-DD")}&to=${range[1].format("YYYY-MM-DD")}` : "";
@@ -202,7 +204,7 @@ export function SalesWorkspace({ permissions }: { permissions: string[] }) {
         {permissions.includes("sales.print") ? <TableAction label="Vista previa" icon={<FilePdfOutlined />} onClick={() => setPdfPreview({ title: `Venta ${sale.number}`, downloadUrl: `/api/v1/sales/${sale.id}/print` })} /> : null}
         {sale.status === "DRAFT" && permissions.includes("sales.issue") ? <TableAction label="Emitir" type="primary" icon={<CheckOutlined />} onClick={() => Modal.confirm({ title: `¿Emitir ${sale.number}?`, content: electronic ? "Se enviará directamente a la plataforma de facturación SUNAT y la venta quedará cerrada para edición." : "La venta quedará cerrada para edición. Esto no generará otro movimiento de stock.", okText: electronic ? "Emitir y enviar" : "Emitir", onOk: () => transition.mutateAsync({ id: sale.id, action: "issue" }) })} /> : null}
         {consult?.remoteId ? <TableAction label={request?.remoteId ? "Consultar anulación" : "SUNAT"} icon={<ReloadOutlined />} loading={refreshFiscal.isPending && refreshFiscal.variables === consult.id} onClick={() => refreshFiscal.mutate(consult.id)} /> : null}
-        {fiscal?.remoteId ? <TableAction label="PDF SUNAT" icon={<FilePdfOutlined />} href={`/api/v1/electronic-billing/documents/${fiscal.id}/pdf`} /> : null}
+        {fiscal?.remoteId ? <TableAction label="Ver comprobante" icon={<EyeOutlined />} onClick={() => setPdfTarget({ documentId: fiscal.id, documentNumber: fiscal.number ?? (sale.documentNumber ? `${sale.documentSeries}-${sale.documentNumber}` : undefined), documentKind: fiscal.kind })} /> : null}
         {fiscal?.remoteId ? <TableAction label="XML" icon={<CodeOutlined />} href={`/api/v1/electronic-billing/documents/${fiscal.id}/xml`} /> : null}
         {fiscal?.remoteId ? <TableAction label="CDR" icon={<SafetyCertificateOutlined />} href={`/api/v1/electronic-billing/documents/${fiscal.id}/cdr`} /> : null}
         {sale.status === "ISSUED" && displaySaleStatus(sale) === "ISSUED" && sale.paymentStatus !== "PAID" && permissions.includes("sales.payment") ? <TableAction label="Registrar pago" icon={<DollarOutlined />} onClick={() => openPayment(sale)} /> : null}
@@ -245,5 +247,6 @@ export function SalesWorkspace({ permissions }: { permissions: string[] }) {
       <Form form={paymentForm} layout="vertical" onFinish={(values) => addPayment.mutate(values)}><div className="sale-form-grid"><Form.Item name="amount" label="Importe" rules={[{ required: true }]}><InputNumber min={0.01} precision={2} max={paying ? Number(summary(paying).payments.balance) : undefined} style={{ width: "100%" }} /></Form.Item><Form.Item name="paymentDate" label="Fecha" rules={[{ required: true }]}><DatePicker style={{ width: "100%" }} /></Form.Item><Form.Item name="method" label="Medio de pago" rules={[{ required: true }]}><Select options={Object.entries(paymentLabels).map(([value, label]) => ({ value, label }))} /></Form.Item><Form.Item name="reference" label="Referencia"><Input /></Form.Item></div><Form.Item name="notes" label="Observaciones"><Input.TextArea rows={2} /></Form.Item></Form>
     </Modal>
     <PdfPreviewModal target={pdfPreview} onClose={() => setPdfPreview(null)} />
+    <ElectronicDocumentPdfModal {...(pdfTarget ?? { documentId: "" })} open={Boolean(pdfTarget)} onClose={() => setPdfTarget(null)} permissions={permissions} />
   </>;
 }

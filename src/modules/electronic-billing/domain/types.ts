@@ -214,6 +214,13 @@ export type StoredRemoteDocument = {
 
 export type BillingPdfFormat = "a4" | "a5" | "ticket-80" | "ticket-58";
 
+export type BillingPdfDesign = "corporativo" | "fiscal" | "comercial";
+
+export type RemoteCompany = {
+  diseno_pdf?: string | null;
+  [key: string]: unknown;
+};
+
 export type FiscalReportName =
   | "registro-ventas"
   | "ventas-consolidado"

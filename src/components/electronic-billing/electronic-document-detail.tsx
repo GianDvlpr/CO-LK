@@ -1,14 +1,16 @@
 "use client";
 
-import { DeleteOutlined, PlusOutlined, ReloadOutlined, SafetyCertificateOutlined } from "@ant-design/icons";
+import { DeleteOutlined, EyeOutlined, PlusOutlined, ReloadOutlined, SafetyCertificateOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, Descriptions, Drawer, Empty, Form, Input, InputNumber, Select, Space, Spin, Table, Typography } from "antd";
 import { AppModal as Modal } from "@/components/common/app-modal";
 import { SemanticTag as Tag } from "@/components/common/semantic-tag";
+import { ElectronicDocumentPdfModal, type ElectronicDocumentPdfTarget } from "@/components/electronic-billing/electronic-document-pdf-modal";
 import dayjs from "dayjs";
 import { useState } from "react";
 import { toast } from "sonner";
 import { formatUnitPrice } from "@/lib/format/number";
+import { supportsBillingPdf } from "@/modules/electronic-billing/domain/pdf";
 
 type Detail = { document: { id: string; kind: string; status: string; number?: string; series?: string; correlativo?: string; remoteId: string; createdAt: string; sale?: { number: string; customer: { name: string } } | null }; remote: Record<string, unknown> };
 type Payment = { id: number; metodo: string; monto: number; referencia?: string; monto_recibido?: number; vuelto?: number; notas?: string; creado_en?: string };
@@ -135,7 +137,8 @@ function OfficialCpeValidation({ documentId }: { documentId: string }) {
   </Card>;
 }
 
-export function ElectronicDocumentDetail({ documentId, open, onClose, canManagePayments }: { documentId?: string; open: boolean; onClose: () => void; canManagePayments: boolean }) {
+export function ElectronicDocumentDetail({ documentId, open, onClose, canManagePayments, permissions }: { documentId?: string; open: boolean; onClose: () => void; canManagePayments: boolean; permissions: string[] }) {
+  const [pdfTarget, setPdfTarget] = useState<ElectronicDocumentPdfTarget | null>(null);
   const detail = useQuery({ queryKey: ["electronic-document-detail", documentId], queryFn: () => api<Detail>(`/api/v1/electronic-billing/documents/${documentId}`), enabled: open && Boolean(documentId) });
   const remote = detail.data?.remote ?? {};
   const scalarEntries = Object.entries(remote).filter(([, value]) => value === null || ["string", "number", "boolean"].includes(typeof value));
@@ -146,10 +149,14 @@ export function ElectronicDocumentDetail({ documentId, open, onClose, canManageP
   return <Drawer title={detail.data?.document.number ?? "Detalle del documento"} width={920} open={open} onClose={onClose} extra={<Button icon={<ReloadOutlined />} onClick={() => detail.refetch()}>Actualizar</Button>}>
     {detail.isLoading ? <Spin /> : detail.error ? <Alert type="error" showIcon message={detail.error.message} /> : detail.data ? <Space direction="vertical" size="middle" style={{ width: "100%" }}>
       <Card size="small" title="Documento"><Descriptions bordered size="small" column={{ xs: 1, sm: 2 }} items={scalarEntries.map(([key, value]) => ({ key, label: title(key), children: scalar(value, key) }))} /></Card>
+      {detail.data.document.remoteId && supportsBillingPdf(detail.data.document.kind) ? <Card size="small" title="Representación impresa" extra={<Button type="primary" icon={<EyeOutlined />} onClick={() => setPdfTarget({ documentId: detail.data!.document.id, documentNumber: detail.data!.document.number, documentKind: detail.data!.document.kind })}>Ver comprobante</Button>}>
+        <Typography.Text type="secondary">Elige tamaño y diseño, y descarga o imprime la representación en PDF del comprobante.</Typography.Text>
+      </Card> : null}
       {objectEntries.map(([name, value]) => <ObjectSection key={name} name={name} value={value} />)}
       {arrayEntries.filter(([name]) => name !== "pagos").map(([name, value]) => <ArraySection key={name} name={name} value={value} />)}
       {officialCpeKinds.includes(detail.data.document.kind) ? <OfficialCpeValidation key={detail.data.document.id} documentId={detail.data.document.id} /> : null}
       {paymentKinds.includes(detail.data.document.kind) ? <PaymentManagement documentId={detail.data.document.id} canManage={canManagePayments} /> : null}
     </Space> : <Typography.Text>No se encontró información.</Typography.Text>}
+    <ElectronicDocumentPdfModal {...(pdfTarget ?? { documentId: "" })} open={Boolean(pdfTarget)} onClose={() => setPdfTarget(null)} permissions={permissions} />
   </Drawer>;
 }

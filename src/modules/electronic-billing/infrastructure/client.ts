@@ -5,6 +5,7 @@ import {
 import type {
   BillingApiFailure,
   BillingApiSuccess,
+  BillingPdfDesign,
   BillingPdfFormat,
   BinaryDocument,
   CreditOrDebitNotePayload,
@@ -14,6 +15,7 @@ import type {
   OrderImageReferencePayload,
   RemoteDocument,
   RemoteBranch,
+  RemoteCompany,
   RemotePaymentSummary,
   RemoteSeries,
   SunatServiceMonitor,
@@ -194,6 +196,10 @@ export class ElectronicBillingClient {
     return this.request<RemoteDocument>("reversiones", { method: "POST", body: payload, idempotencyKey });
   }
 
+  getCompany() {
+    return this.request<RemoteCompany>("empresa");
+  }
+
   getSeries() {
     return this.request<RemoteSeries[]>("series");
   }
@@ -291,9 +297,14 @@ export class ElectronicBillingClient {
     return this.getDocumentStatus(resource, remoteId);
   }
 
-  downloadArtifact(resource: string, remoteId: string, artifact: "pdf" | "xml" | "cdr", format?: BillingPdfFormat) {
-    const query = artifact === "pdf" && format ? `?format=${encodeURIComponent(format)}` : "";
-    return this.download(`${resource}/${encodeURIComponent(remoteId)}/${artifact}${query}`);
+  downloadArtifact(resource: string, remoteId: string, artifact: "pdf" | "xml" | "cdr", options?: { formato?: BillingPdfFormat; diseno?: BillingPdfDesign }) {
+    const params = new URLSearchParams();
+    if (artifact === "pdf") {
+      if (options?.formato) params.set("formato", options.formato);
+      if (options?.diseno) params.set("diseno", options.diseno);
+    }
+    const query = params.toString();
+    return this.download(`${resource}/${encodeURIComponent(remoteId)}/${artifact}${query ? `?${query}` : ""}`);
   }
 
   archiveDocument(input: {

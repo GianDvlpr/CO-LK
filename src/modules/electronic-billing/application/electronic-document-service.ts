@@ -4,7 +4,8 @@ import { ElectronicBillingError } from "@/modules/electronic-billing/application
 import type { CreateElectronicDocumentInput } from "@/modules/electronic-billing/application/schemas";
 import { mapSaleToBillingPayload } from "@/modules/electronic-billing/application/sale-mapper";
 import { saleVoidOutcome, isFinalElectronicStatus, nextPollingDate, normalizeRemoteStatus, remoteDocumentKind, remoteStatusValue } from "@/modules/electronic-billing/domain/status";
-import type { BillingPdfFormat, CreditOrDebitNotePayload, ElectronicDocumentKind, FiscalReportName, InvoicePayload, OfficialCpeResult, RemoteDocument, RemotePaymentSummary, RemoteSeries, StoredRemoteDocument, SunatServiceMonitor } from "@/modules/electronic-billing/domain/types";
+import { isBillingPdfDesign } from "@/modules/electronic-billing/domain/pdf";
+import type { BillingPdfDesign, BillingPdfFormat, CreditOrDebitNotePayload, ElectronicDocumentKind, FiscalReportName, InvoicePayload, OfficialCpeResult, RemoteDocument, RemotePaymentSummary, RemoteSeries, StoredRemoteDocument, SunatServiceMonitor } from "@/modules/electronic-billing/domain/types";
 import { ElectronicBillingClient } from "@/modules/electronic-billing/infrastructure/client";
 import { readElectronicBillingConfig } from "@/modules/electronic-billing/infrastructure/config";
 
@@ -947,14 +948,22 @@ export async function reconcileElectronicDocuments(database: PrismaClient, limit
   return { examined: pending.length, results };
 }
 
-export async function downloadElectronicArtifact(database: PrismaClient, companyId: string, documentId: string, artifact: "pdf" | "xml" | "cdr", format?: BillingPdfFormat) {
+export async function getPdfPreferences(database: PrismaClient, companyId: string) {
+  const client = await clientForCompany(database, companyId);
+  const company = await client.getCompany();
+  const value = company.diseno_pdf;
+  return { defaultDesign: isBillingPdfDesign(value) ? value : null };
+}
+
+export async function downloadElectronicArtifact(database: PrismaClient, companyId: string, documentId: string, artifact: "pdf" | "xml" | "cdr", options?: { formato?: BillingPdfFormat; diseno?: BillingPdfDesign }) {
   const document = await database.electronicDocument.findFirst({
     where: { id: documentId, companyId },
     include: { company: { select: { taxId: true } } },
   });
   if (!document?.remoteId) throw new ElectronicBillingError("BILLING_DOCUMENT_NOT_FOUND", "El archivo solicitado todavía no está disponible.", 404, false);
   const { client } = billingClient(document.company.taxId);
-  return client.downloadArtifact(resources[document.kind], document.remoteId, artifact, format);
+  const file = await client.downloadArtifact(resources[document.kind], document.remoteId, artifact, options);
+  return { ...file, kind: document.kind, number: document.number };
 }
 
 export async function archiveElectronicArtifact(database: PrismaClient, command: {

@@ -182,7 +182,7 @@ describe("ElectronicBillingClient", () => {
     expect(fetcher.mock.calls[0]?.[0]).toBe("http://127.0.0.1:8000/api/v1/sunat/estado");
   });
 
-  it("solicita el PDF con el formato de impresión indicado", async () => {
+  it("solicita el PDF con el formato y el diseño de impresión indicados", async () => {
     const fetcher = vi.fn<typeof fetch>(async () => new Response(new Uint8Array([1, 2, 3]), {
       status: 200,
       headers: {
@@ -192,11 +192,36 @@ describe("ElectronicBillingClient", () => {
     }));
     const client = new ElectronicBillingClient(config, fetcher as typeof fetch, async () => undefined);
 
-    const result = await client.downloadArtifact("facturas", "12", "pdf", "ticket-80");
+    const result = await client.downloadArtifact("facturas", "12", "pdf", { formato: "ticket-80", diseno: "comercial" });
 
     expect(result.contentType).toBe("application/pdf");
     expect(result.fileName).toBe("F004-12.pdf");
-    expect(fetcher.mock.calls[0]?.[0]).toBe("http://127.0.0.1:8000/api/v1/facturas/12/pdf?format=ticket-80");
+    expect(fetcher.mock.calls[0]?.[0]).toBe("http://127.0.0.1:8000/api/v1/facturas/12/pdf?formato=ticket-80&diseno=comercial");
+  });
+
+  it("omite diseno cuando no se indica y no agrega parámetros a XML o CDR", async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => new Response(new Uint8Array([1]), { status: 200, headers: { "content-type": "application/pdf" } }));
+    const client = new ElectronicBillingClient(config, fetcher as typeof fetch, async () => undefined);
+
+    await client.downloadArtifact("boletas", "7", "pdf", { formato: "a5" });
+    await client.downloadArtifact("facturas", "7", "xml");
+
+    expect(fetcher.mock.calls[0]?.[0]).toBe("http://127.0.0.1:8000/api/v1/boletas/7/pdf?formato=a5");
+    expect(fetcher.mock.calls[1]?.[0]).toBe("http://127.0.0.1:8000/api/v1/facturas/7/xml");
+  });
+
+  it("consulta la empresa para obtener el diseño de PDF predeterminado", async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({
+      estado: "exito",
+      mensaje: "OK",
+      datos: { diseno_pdf: "comercial" },
+    }), { status: 200, headers: { "content-type": "application/json" } }));
+    const client = new ElectronicBillingClient(config, fetcher as typeof fetch, async () => undefined);
+
+    const company = await client.getCompany();
+
+    expect(company.diseno_pdf).toBe("comercial");
+    expect(fetcher.mock.calls[0]?.[0]).toBe("http://127.0.0.1:8000/api/v1/empresa");
   });
 
   it("consulta y descarga reportes fiscales con los filtros indicados", async () => {

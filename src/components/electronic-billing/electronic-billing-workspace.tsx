@@ -15,6 +15,8 @@ import { ResponsiveTable as Table } from "@/components/common/responsive-table";
 import { TableSearch, matchesSearch } from "@/components/common/table-search";
 import { ElectronicDocumentFormFields, electronicDocumentInitialValues, type ElectronicDocumentKind } from "@/components/electronic-billing/electronic-document-form";
 import { ElectronicDocumentDetail } from "@/components/electronic-billing/electronic-document-detail";
+import { ElectronicDocumentPdfModal, type ElectronicDocumentPdfTarget } from "@/components/electronic-billing/electronic-document-pdf-modal";
+import { supportsBillingPdf } from "@/modules/electronic-billing/domain/pdf";
 import { FiscalAdministration } from "@/components/electronic-billing/fiscal-administration";
 import { FiscalAttentionInbox } from "@/components/electronic-billing/fiscal-attention-inbox";
 import { FiscalDashboard } from "@/components/electronic-billing/fiscal-dashboard";
@@ -44,13 +46,6 @@ const seriesTypeByKind: Partial<Record<Kind, string>> = {
   CREDIT_NOTE: "07", DEBIT_NOTE: "08", SENDER_GUIDE: "09", CARRIER_GUIDE: "31",
   RETENTION: "20", PERCEPTION: "40", PURCHASE_SETTLEMENT: "04",
 };
-const pdfFormats = [
-  { value: "a4", label: "A4 · Documento estándar" },
-  { value: "a5", label: "A5 · Formato compacto" },
-  { value: "ticket-80", label: "Ticket · 80 mm" },
-  { value: "ticket-58", label: "Ticket · 58 mm" },
-] as const;
-
 type View = "ALL" | "ATTENTION" | "CANCELLATIONS" | "SUMMARIES";
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
@@ -86,6 +81,7 @@ export function ElectronicBillingWorkspace({ permissions, isSuperadmin }: { perm
   const [kindFilter, setKindFilter] = useState<string>();
   const [creatorFilter, setCreatorFilter] = useState<string>();
   const [detailId, setDetailId] = useState<string>();
+  const [pdfTarget, setPdfTarget] = useState<ElectronicDocumentPdfTarget | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const [exportRange, setExportRange] = useState<[dayjs.Dayjs, dayjs.Dayjs] | null>(null);
   const [exportFormat, setExportFormat] = useState("ambos");
@@ -175,8 +171,8 @@ export function ElectronicBillingWorkspace({ permissions, isSuperadmin }: { perm
     { title: "Acciones", width: 150, render: (_, item) => {
       const moreItems: MenuProps["items"] = [];
       if (canCancel(item)) moreItems.push({ key: "cancel", danger: true, icon: <StopOutlined />, label: ["RETENTION", "PERCEPTION"].includes(item.kind) ? "Revertir" : "Dar de baja", onClick: () => cancellationAction(item) });
-      if (item.remoteId && !["DAILY_SUMMARY", "VOIDED_DOCUMENT", "REVERSION"].includes(item.kind)) {
-        moreItems.push({ key: "pdf", icon: <DownloadOutlined />, label: "Formatos PDF", children: pdfFormats.map((format) => ({ key: format.value, label: <a href={`/api/v1/electronic-billing/documents/${item.id}/pdf?format=${format.value}`}>{format.label}</a> })) });
+      if (item.remoteId && supportsBillingPdf(item.kind)) {
+        moreItems.push({ key: "pdf", icon: <EyeOutlined />, label: "Ver comprobante", onClick: () => setPdfTarget({ documentId: item.id, documentNumber: item.number ?? (item.series && item.correlativo ? `${item.series}-${item.correlativo}` : undefined), documentKind: item.kind }) });
       }
       if (item.remoteId) {
         moreItems.push({ key: "xml", icon: <CodeOutlined />, label: <a href={`/api/v1/electronic-billing/documents/${item.id}/xml`}>Descargar XML</a> });
@@ -237,6 +233,7 @@ export function ElectronicBillingWorkspace({ permissions, isSuperadmin }: { perm
     <Modal className="compact-form-modal" width={560} title="Exportar comprobantes" open={exportOpen} onCancel={() => setExportOpen(false)} footer={<Space><Button onClick={() => setExportOpen(false)}>Cancelar</Button><Button type="primary" icon={<DownloadOutlined />} disabled={!exportRange} href={exportRange ? `/api/v1/electronic-billing/export?from=${exportRange[0].format("YYYY-MM-DD")}&to=${exportRange[1].format("YYYY-MM-DD")}&format=${exportFormat}` : undefined} onClick={() => setExportOpen(false)}>Descargar ZIP</Button></Space>}>
       <Space direction="vertical" style={{ width: "100%" }}><Typography.Text>Selecciona un rango máximo de un año y el contenido del archivo.</Typography.Text><DatePicker.RangePicker value={exportRange} onChange={(value) => setExportRange(value ? [value[0]!, value[1]!] : null)} style={{ width: "100%" }} /><Select value={exportFormat} onChange={setExportFormat} options={[{ value: "xml", label: "Solo XML" }, { value: "pdf", label: "Solo PDF" }, { value: "ambos", label: "XML y PDF" }]} style={{ width: "100%" }} /></Space>
     </Modal>
-    <ElectronicDocumentDetail documentId={detailId} open={Boolean(detailId)} onClose={() => setDetailId(undefined)} canManagePayments={permissions.includes("sales.payment")} />
+    <ElectronicDocumentDetail documentId={detailId} open={Boolean(detailId)} onClose={() => setDetailId(undefined)} canManagePayments={permissions.includes("sales.payment")} permissions={permissions} />
+    <ElectronicDocumentPdfModal {...(pdfTarget ?? { documentId: "" })} open={Boolean(pdfTarget)} onClose={() => setPdfTarget(null)} permissions={permissions} />
   </>;
 }

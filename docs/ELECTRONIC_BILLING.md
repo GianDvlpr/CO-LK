@@ -11,6 +11,7 @@ Esta integración conecta LKINNOVA con la API de facturación mediante el servid
 - Liquidaciones de compra.
 - Resúmenes diarios, comunicaciones de baja y reversiones.
 - Consulta de estado y descarga de PDF, XML y CDR cuando la API los tenga disponibles.
+- Visor PDF con tamaño (A4, A5, ticket 80 mm o ticket 58 mm) y diseño (corporativo, fiscal o comercial) seleccionables, con vista previa, descarga e impresión del mismo PDF.
 - Archivo privado opcional de PDF, XML y CDR mediante **Guardar en servidor**. Los XML archivados pueden consultarse desde el Asistente IA.
 
 El repositorio documental vive en la API del Ubuntu y nunca expone rutas físicas al navegador. PDF y CDR se conservan como binarios; XML queda indexado textualmente. Hasta incorporar OCR/extracción de PDF, el asistente solo puede usar el título y metadatos de un PDF archivado.
@@ -97,8 +98,12 @@ El Asistente IA puede preparar guías desde una venta, pero mantiene dos flujos 
 1. En **Ventas**, crea una venta en borrador y elige `Factura` o `Boleta`.
 2. Revisa cliente, RUC/DNI, dirección, productos, moneda, precios y forma de pago.
 3. Presiona **Emitir**. La aplicación envía el comprobante directamente y guarda su identificador, numeración y estado.
-4. Usa **SUNAT** para actualizar el estado y los botones fiscales para descargar PDF, XML o CDR.
+4. Usa **SUNAT** para actualizar el estado, **Ver comprobante** para abrir el visor PDF y los botones XML/CDR para descargar esos archivos.
 5. Los demás documentos se gestionan en **Comprobantes SUNAT**.
+
+### Visor PDF
+
+En **Ventas**, **Comprobantes SUNAT** y el detalle del comprobante, la acción **Ver comprobante** abre el PDF servido por API-SUNAT (`GET /api/v1/{familia}/{id_remoto}/pdf?formato=…&diseno=…`). El tamaño (`a4`, `a5`, `ticket-80`, `ticket-58`) y el diseño (`corporativo`, `fiscal`, `comercial`) se eligen en el visor, que por defecto usa A4 y el `diseno_pdf` de la empresa devuelto por `GET /api/v1/empresa`; si esa preferencia no está disponible, ofrece «Diseño de la empresa» y omite `diseno` para que la API aplique su configuración. La ruta privada de LKINNOVA (`/api/v1/electronic-billing/documents/{id}/pdf?formato=…&diseno=…&disposition=inline|attachment`) valida los parámetros, resuelve la familia y el ID remoto en el servidor y mantiene las credenciales fuera del navegador. La selección es temporal y no modifica ni reemite el comprobante.
 
 Una factura requiere que el cliente tenga RUC válido de 11 dígitos. La boleta admite DNI u otros documentos soportados. El precio enviado a la API incluye IGV; LKINNOVA lo calcula desde el precio neto y la tasa de la venta.
 
