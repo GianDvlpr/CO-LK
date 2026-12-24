@@ -1,4 +1,5 @@
 import { AiChatError } from "@/modules/ai-chat/application/errors";
+import { isProductionPdfResult, productionPdfTool } from "@/modules/ai-chat/application/production-pdf";
 import type { AiChatMessage, AiChatResult, AiToolDefinition, AiToolExecutor } from "@/modules/ai-chat/domain/types";
 import type { AiProviderConfig } from "@/modules/ai-chat/infrastructure/config";
 
@@ -191,10 +192,13 @@ function preparationToolAnswer(name: string, result: unknown) {
   return `Preparé la vista previa ${isOrder ? "del pedido" : "de la cotización"} para ${customerName} con la matriz ${matrixCode}: ${lineCount} ${lineCount === 1 ? "talla" : "tallas"}${total ? `, total ${symbol} ${total}` : ""}. Todavía no se creó nada; revisa los datos y usa “Confirmar y crear ${isOrder ? "pedido" : "cotización"}”.`;
 }
 
-function terminalToolAnswer(executions: Array<{ name: string; result: unknown }>) {
-  for (const execution of executions) {
-    const answer = preparationToolAnswer(execution.name, execution.result);
-    if (answer) return answer;
+function terminalToolResponse(executions: Array<{ name: string; result: unknown }>): Pick<AiChatResult, "answer" | "productionPdf"> | null {
+  for (const { name, result } of executions) {
+    if (name === productionPdfTool.name && isProductionPdfResult(result)) {
+      return { answer: result.answer, ...(result.document ? { productionPdf: result.document } : {}) };
+    }
+    const answer = preparationToolAnswer(name, result);
+    if (answer) return { answer };
   }
   return null;
 }
@@ -243,8 +247,8 @@ export async function chatWithOpenAi(
       const result = await executeTool(call.name, call.arguments);
       return { name: call.name, callId: call.callId, result };
     }));
-    const terminalAnswer = terminalToolAnswer(executions);
-    if (terminalAnswer) return { answer: terminalAnswer, toolsUsed };
+    const terminalResponse = terminalToolResponse(executions);
+    if (terminalResponse) return { ...terminalResponse, toolsUsed };
     const toolOutputs = executions.map(({ callId, result }) => ({ type: "function_call_output", call_id: callId, output: JSON.stringify(result) }));
     input = [...input, ...output, ...toolOutputs];
   }
@@ -298,8 +302,8 @@ export async function chatWithAnthropic(
       const result = await executeTool(call.name, call.input);
       return { name: call.name, id: call.id, result };
     }));
-    const terminalAnswer = terminalToolAnswer(executions);
-    if (terminalAnswer) return { answer: terminalAnswer, toolsUsed };
+    const terminalResponse = terminalToolResponse(executions);
+    if (terminalResponse) return { ...terminalResponse, toolsUsed };
     const results = executions.map(({ id, result }) => ({ type: "tool_result", tool_use_id: id, content: JSON.stringify(result) }));
     messages.push({ role: "user", content: results });
   }
@@ -422,8 +426,8 @@ export async function chatWithOpenAiCompatible(
       const result = await executeTool(call.name, call.arguments);
       return { name: call.name, id: call.id, result };
     }));
-    const terminalAnswer = terminalToolAnswer(executions);
-    if (terminalAnswer) return { answer: terminalAnswer, toolsUsed };
+    const terminalResponse = terminalToolResponse(executions);
+    if (terminalResponse) return { ...terminalResponse, toolsUsed };
     const results = executions.map(({ name, id, result }) => ({ role: "tool", tool_call_id: id, name, content: JSON.stringify(result) }));
     messages.push(...results);
   }

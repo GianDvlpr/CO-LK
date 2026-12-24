@@ -9,6 +9,7 @@ import { prepareOrderConfirmation } from "@/modules/ai-chat/application/order-co
 import { prepareQuotationAction, quotationActionForTool } from "@/modules/ai-chat/application/quotation-action";
 import { inventoryActionTools, inventoryToolPermissions, prepareInventoryOperation } from "@/modules/ai-chat/application/inventory-actions";
 import { prepareProductionDraft } from "@/modules/ai-chat/application/production-draft";
+import { findProductionPdf, productionPdfTool } from "@/modules/ai-chat/application/production-pdf";
 import { prepareSaleDraft } from "@/modules/ai-chat/application/sale-draft";
 import { prepareInvoiceDraft } from "@/modules/ai-chat/application/invoice-draft";
 import { prepareGuideDraft } from "@/modules/ai-chat/application/guide-draft";
@@ -62,6 +63,7 @@ const commonDateProperties = {
 export const aiToolDefinitions: AiToolDefinition[] = [
   ...operationalSearchTools,
   ...inventoryActionTools,
+  productionPdfTool,
   ...[
     { name: "prepare_quotation_approval", description: "Prepara la vista previa de aprobación de una cotización existente vigente, en borrador o enviada. No la aprueba." },
     { name: "prepare_quotation_conversion", description: "Prepara la vista previa para convertir una cotización aprobada en un pedido en borrador. No crea ni confirma el pedido." },
@@ -374,6 +376,7 @@ export async function executeAiTool(database: PrismaClient, companyId: string, n
   if (name === "prepare_order") return prepareOrderDraft(database, companyId, input, userMessage);
   if (name === "prepare_order_confirmation") return prepareOrderConfirmation(database, companyId, input);
   if (name === "prepare_production") return prepareProductionDraft(database, companyId, input);
+  if (name === productionPdfTool.name) return findProductionPdf(database, companyId, input);
   if (name === "prepare_sale") return prepareSaleDraft(database, companyId, input);
   if (name === "prepare_invoice") return prepareInvoiceDraft(database, companyId, input);
   if (name === "prepare_sender_guide") return prepareGuideDraft(database, companyId, "SENDER_GUIDE", input);

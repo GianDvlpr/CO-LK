@@ -4,6 +4,7 @@ import {
   CheckOutlined,
   CloseOutlined,
   DeleteOutlined,
+  DownloadOutlined,
   FileTextOutlined,
   ExportOutlined,
   RobotOutlined,
@@ -42,6 +43,7 @@ type DisplayMessage = AiChatMessage & {
   orderSearch?: AiChatResult["orderSearch"];
   orderConfirmationStatus?: "confirming" | "confirmed" | "stale";
   productionDraft?: AiProductionDraft;
+  productionPdf?: AiChatResult["productionPdf"];
   productionStatus?: "ready" | "creating" | "created";
   productionNumber?: string;
   saleDraft?: AiSaleDraft;
@@ -266,6 +268,7 @@ function useAiConversation(availableModels: AiModelOption[]) {
           orderConfirmation: result.orderConfirmation,
           orderStatus: result.orderDraft ? "ready" : undefined,
           productionDraft: result.productionDraft,
+          productionPdf: result.productionPdf,
           orderSearch: result.orderSearch,
           productionStatus: result.productionDraft ? "ready" : undefined,
           saleDraft: result.saleDraft,
@@ -645,6 +648,11 @@ function ConversationMessages({
           icon={<ExportOutlined />}
           aria-label="Ver en Pedidos (abre otra pestaña)"
         >Ver en Pedidos</Button> : null}
+        {message.productionPdf ? <Button
+          href={`/api/v1/production/${encodeURIComponent(message.productionPdf.id)}/export?format=pdf`}
+          icon={<DownloadOutlined />}
+          aria-label={`Descargar hoja de producción (PDF) de ${message.productionPdf.number}`}
+        >Descargar hoja de producción (PDF)</Button> : null}
         {message.quotationDraft ? <QuotationDraftCard
           draft={message.quotationDraft}
           status={message.quotationStatus ?? "ready"}

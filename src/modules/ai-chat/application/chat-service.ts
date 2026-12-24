@@ -9,6 +9,7 @@ import { isReadyOrderConfirmation } from "@/modules/ai-chat/application/order-co
 import { isReadyQuotationAction, quotationActionForTool } from "@/modules/ai-chat/application/quotation-action";
 import { inventoryToolPermissions, isInventoryPreview } from "@/modules/ai-chat/application/inventory-actions";
 import { isReadyProductionPreparation } from "@/modules/ai-chat/application/production-draft";
+import { productionPdfTool } from "@/modules/ai-chat/application/production-pdf";
 import { isReadySalePreparation } from "@/modules/ai-chat/application/sale-draft";
 import { isReadyInvoicePreparation } from "@/modules/ai-chat/application/invoice-draft";
 import { isReadyGuidePreparation } from "@/modules/ai-chat/application/guide-draft";
@@ -65,7 +66,10 @@ export async function answerAiChat(
   let invoiceDraft: AiChatResult["invoiceDraft"];
   let guideDraft: AiChatResult["guideDraft"];
   const orderSearches = new Map<string, OrderListFilters>();
-  const canReadOperations = (name: string) => !isOperationalTool(name) || actor.permissions.includes(operationalReadPermissions[name]);
+  const canReadOperations = (name: string) => {
+    if (name === productionPdfTool.name) return actor.permissions.includes("production.read");
+    return !isOperationalTool(name) || actor.permissions.includes(operationalReadPermissions[name]);
+  };
   const canUseInventoryTool = (name: string) => inventoryToolPermissions(name).every((permission) => actor.permissions.includes(permission));
   const canActOnQuotation = (name: string) => {
     const action = quotationActionForTool(name);

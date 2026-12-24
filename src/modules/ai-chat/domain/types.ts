@@ -35,10 +35,13 @@ export type AiChatResult = {
   orderConfirmation?: AiOrderConfirmation;
   orderSearch?: OrderListFilters;
   productionDraft?: AiProductionDraft;
+  productionPdf?: AiProductionPdf;
   saleDraft?: AiSaleDraft;
   invoiceDraft?: AiInvoiceDraft;
   guideDraft?: AiGuideDraft;
 };
+
+export type AiProductionPdf = { id: string; number: string };
 
 export type AiInventoryActionKind = "release" | "start" | "complete" | "dispatch";
 export type AiInventoryAction = {
