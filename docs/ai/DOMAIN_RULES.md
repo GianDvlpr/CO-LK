@@ -47,6 +47,8 @@ Este documento resume el comportamiento que no debe cambiarse accidentalmente. A
 
 Incluyen proveedores, clientes, almacenes, unidades, monedas, tallas, colores y tipos de planta.
 
+- Vehículos y Conductores se administran por empresa desde Catálogos. Solo los registros activos se ofrecen para autocompletar una guía remitente en transporte privado o una guía transportista. Los campos de la guía se pueden ingresar o ajustar manualmente. El comprobante conserva los datos enviados en la emisión.
+
 - Proveedores y clientes aceptan DNI o RUC.
 - DNI exige 8 dígitos; RUC exige 11 y dígito verificador válido.
 - La consulta externa autocompleta lo disponible, pero todos los datos pueden corregirse antes de guardar.

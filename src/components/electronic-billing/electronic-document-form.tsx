@@ -3,6 +3,8 @@
 import { DeleteOutlined, PlusOutlined } from "@ant-design/icons";
 import { Alert, Button, Card, Divider, Form, Input, InputNumber, Select, Space, Typography } from "antd";
 import dayjs from "dayjs";
+import { useGuideTransportOptions } from "@/components/catalogs/guide-transport-catalog";
+import { guideDriverDocumentTypes } from "@/modules/catalogs/domain/guide-transport";
 
 export type ElectronicDocumentKind = "CREDIT_NOTE" | "DEBIT_NOTE" | "SENDER_GUIDE" | "CARRIER_GUIDE" | "RETENTION" | "PERCEPTION" | "PURCHASE_SETTLEMENT" | "DAILY_SUMMARY" | "VOIDED_DOCUMENT" | "REVERSION";
 
@@ -129,6 +131,58 @@ function NoteFields({ kind }: { kind: "CREDIT_NOTE" | "DEBIT_NOTE" }) {
   </>;
 }
 
+function GuideVehiclePicker({ includeCertificate = false }: { includeCertificate?: boolean }) {
+  const form = Form.useFormInstance();
+  const catalog = useGuideTransportOptions();
+  const vehicles = catalog.data?.vehicles ?? [];
+
+  return <Form.Item label="Vehículo registrado" extra="También puedes escribir la placa manualmente.">
+    <Select<string> aria-label="Vehículo registrado" showSearch optionFilterProp="label" value={undefined}
+      placeholder="Buscar por placa o descripción" loading={catalog.isFetching}
+      notFoundContent={catalog.error ? "No se pudo cargar el catálogo." : "No hay coincidencias."}
+      options={vehicles.map((vehicle) => ({ value: vehicle.id, label: [vehicle.plate, vehicle.description].filter(Boolean).join(" · ") }))}
+      onSelect={(id) => {
+        const vehicle = vehicles.find((item) => item.id === id);
+        if (!vehicle) return;
+        form.setFieldValue(["vehiculo", "placa"], vehicle.plate);
+        if (includeCertificate) form.setFieldValue(["vehiculo", "nro_circulacion"], vehicle.circulationCertificate ?? undefined);
+      }} />
+  </Form.Item>;
+}
+
+function GuideDriverFields({ index }: { index?: number }) {
+  const form = Form.useFormInstance();
+  const catalog = useGuideTransportOptions();
+  const drivers = catalog.data?.drivers ?? [];
+  const basePath = index === undefined ? ["conductor"] : ["conductor", index];
+  const fieldPath = index === undefined ? basePath : [index];
+
+  return <>
+    <Form.Item label="Conductor registrado" extra="Puedes completar o editar los datos manualmente.">
+      <Select<string> aria-label="Conductor registrado" showSearch optionFilterProp="label" value={undefined}
+        placeholder="Buscar por nombre o documento" loading={catalog.isFetching}
+        notFoundContent={catalog.error ? "No se pudo cargar el catálogo." : "No hay coincidencias."}
+        options={drivers.map((driver) => ({ value: driver.id, label: `${driver.names} ${driver.surnames} · ${driver.documentNumber}` }))}
+        onSelect={(id) => {
+          const driver = drivers.find((item) => item.id === id);
+          if (!driver) return;
+          form.setFieldValue(basePath, {
+            ...form.getFieldValue(basePath),
+            tipo_doc: driver.documentType, num_doc: driver.documentNumber,
+            nombres: driver.names, apellidos: driver.surnames, licencia: driver.license,
+          });
+        }} />
+    </Form.Item>
+    <div className="purchase-form-grid">
+      <Form.Item name={[...fieldPath, "tipo_doc"]} label="Tipo de documento" rules={required}><Select options={guideDriverDocumentTypes} /></Form.Item>
+      <Form.Item name={[...fieldPath, "num_doc"]} label="Documento" rules={required}><Input /></Form.Item>
+      <Form.Item name={[...fieldPath, "nombres"]} label="Nombres" rules={required}><Input /></Form.Item>
+      <Form.Item name={[...fieldPath, "apellidos"]} label="Apellidos" rules={required}><Input /></Form.Item>
+      <Form.Item name={[...fieldPath, "licencia"]} label="Licencia" rules={required}><Input /></Form.Item>
+    </div>
+  </>;
+}
+
 function SenderGuideFields() {
   const mode = Form.useWatch("mod_traslado");
   const form = Form.useFormInstance();
@@ -139,14 +193,8 @@ function SenderGuideFields() {
       else form.setFieldsValue({ transportista: undefined, vehiculo: {}, conductor: { tipo: "Principal", tipo_doc: "1" } });
     }} />
     {mode === "01" ? <PartyFields prefix="transportista" title="Empresa transportista" includeAddress={false} /> : <>
-      <Section title="Vehículo"><div className="purchase-form-grid"><Form.Item name={["vehiculo", "placa"]} label="Placa" rules={required}><Input /></Form.Item></div></Section>
-      <Section title="Conductor"><div className="purchase-form-grid">
-        <Form.Item name={["conductor", "tipo_doc"]} label="Tipo de documento" rules={required}><Select options={documentTypes.filter((item) => item.value !== "0")} /></Form.Item>
-        <Form.Item name={["conductor", "num_doc"]} label="Documento" rules={required}><Input /></Form.Item>
-        <Form.Item name={["conductor", "nombres"]} label="Nombres" rules={required}><Input /></Form.Item>
-        <Form.Item name={["conductor", "apellidos"]} label="Apellidos" rules={required}><Input /></Form.Item>
-        <Form.Item name={["conductor", "licencia"]} label="Licencia" rules={required}><Input /></Form.Item>
-      </div></Section>
+      <Section title="Vehículo"><GuideVehiclePicker /><div className="purchase-form-grid"><Form.Item name={["vehiculo", "placa"]} label="Placa" rules={required}><Input /></Form.Item></div></Section>
+      <Section title="Conductor"><GuideDriverFields /></Section>
     </>}
     <GuideItems />
   </>;
@@ -162,18 +210,14 @@ function CarrierGuideFields() {
       <Form.Item name={["doc_relacionado", "ruc_emisor"]} label="RUC del emisor"><Input maxLength={11} /></Form.Item>
     </div></Section>
     <RouteFields />
-    <Section title="Vehículo"><div className="purchase-form-grid">
+    <Section title="Vehículo"><GuideVehiclePicker includeCertificate /><div className="purchase-form-grid">
       <Form.Item name={["vehiculo", "placa"]} label="Placa" rules={required}><Input /></Form.Item>
       <Form.Item name={["vehiculo", "nro_circulacion"]} label="Certificado de circulación"><Input /></Form.Item>
     </div></Section>
     <Section title="Conductores"><Form.List name="conductor">{(fields, { add, remove }) => <Space direction="vertical" style={{ width: "100%" }}>
-      {fields.map((field, index) => <Card size="small" key={field.key} title={`Conductor ${index + 1}`} extra={fields.length > 1 ? <Button danger type="text" icon={<DeleteOutlined />} onClick={() => remove(field.name)}>Quitar</Button> : null}><div className="purchase-form-grid">
-        <Form.Item name={[field.name, "tipo_doc"]} label="Tipo de documento" rules={required}><Select options={documentTypes.filter((item) => item.value !== "0")} /></Form.Item>
-        <Form.Item name={[field.name, "num_doc"]} label="Documento" rules={required}><Input /></Form.Item>
-        <Form.Item name={[field.name, "nombres"]} label="Nombres" rules={required}><Input /></Form.Item>
-        <Form.Item name={[field.name, "apellidos"]} label="Apellidos" rules={required}><Input /></Form.Item>
-        <Form.Item name={[field.name, "licencia"]} label="Licencia" rules={required}><Input /></Form.Item>
-      </div></Card>)}
+      {fields.map((field, index) => <Card size="small" key={field.key} title={`Conductor ${index + 1}`} extra={fields.length > 1 ? <Button danger type="text" icon={<DeleteOutlined />} onClick={() => remove(field.name)}>Quitar</Button> : null}>
+        <GuideDriverFields index={field.name} />
+      </Card>)}
       <Button icon={<PlusOutlined />} onClick={() => add({ tipo_doc: "1" })}>Agregar conductor</Button>
     </Space>}</Form.List></Section>
     <GuideItems />

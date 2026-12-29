@@ -287,6 +287,8 @@ model Company {
   productCostStructures    ProductCostStructure[]
   productionOrders         ProductionOrder[]
   productionOperators      ProductionOperator[]
+  guideVehicles            GuideVehicle[]
+  guideDrivers             GuideDriver[]
   aiModelConfigurations    AiModelConfiguration[]
   aiPromptTemplates        AiPromptTemplate[]
   customers                Customer[]
@@ -309,6 +311,34 @@ model Company {
 
   @@unique([taxId])
   @@map("companies")
+}
+
+model GuideVehicle {
+  id                     String   @id @default(uuid()) @db.Uuid
+  companyId              String   @map("company_id") @db.Uuid
+  plate                  String
+  description            String?
+  circulationCertificate String?  @map("circulation_certificate")
+  active                 Boolean  @default(true)
+  company                Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, plate])
+  @@map("guide_vehicles")
+}
+
+model GuideDriver {
+  id             String  @id @default(uuid()) @db.Uuid
+  companyId      String  @map("company_id") @db.Uuid
+  documentType   String  @map("document_type")
+  documentNumber String  @map("document_number")
+  names          String
+  surnames       String
+  license        String
+  active         Boolean @default(true)
+  company        Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, documentType, documentNumber])
+  @@map("guide_drivers")
 }
 
 model User {

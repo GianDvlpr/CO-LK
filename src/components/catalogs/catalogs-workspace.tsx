@@ -17,9 +17,10 @@ import { AdvancedFilterField, AdvancedFiltersDrawer } from "@/components/common/
 
 import { TaxpayerFields } from "./taxpayer-fields";
 import { ProductOptionsCatalog } from "./product-options-catalog";
+import { GuideTransportCatalogTab } from "./guide-transport-catalog";
 import { defaultCustomerTier, tierLabels, tierOptions, type CustomerTier } from "@/modules/products/domain/customer-pricing";
 
-type CatalogType = "SUPPLIER" | "CUSTOMER" | "WAREHOUSE" | "UNIT" | "CURRENCY" | "OPERATOR" | "SIZE" | "COLOR" | "PLANT_TYPE";
+type CatalogType = "SUPPLIER" | "CUSTOMER" | "WAREHOUSE" | "UNIT" | "CURRENCY" | "OPERATOR" | "SIZE" | "COLOR" | "PLANT_TYPE" | "VEHICLE" | "DRIVER";
 type DocumentType = "DNI" | "RUC";
 type Common = {
   priceTier?: CustomerTier | null;
@@ -81,6 +82,8 @@ const labels: Record<CatalogType, { singular: string; plural: string }> = {
   SIZE: { singular: "talla", plural: "Tallas" },
   COLOR: { singular: "color", plural: "Colores" },
   PLANT_TYPE: { singular: "tipo de planta", plural: "Tipos de planta" },
+  VEHICLE: { singular: "vehículo", plural: "Vehículos" },
+  DRIVER: { singular: "conductor", plural: "Conductores" },
 };
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
@@ -284,9 +287,12 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
     { key: "SIZE", label: "Tallas", children: <ProductOptionsCatalog type="SIZE" canManage={canManage} search={search} /> },
     { key: "COLOR", label: "Colores", children: <ProductOptionsCatalog type="COLOR" canManage={canManage} search={search} /> },
     { key: "PLANT_TYPE", label: "Tipos de planta", children: <ProductOptionsCatalog type="PLANT_TYPE" canManage={canManage} search={search} /> },
+    { key: "VEHICLE", label: "Vehículos", children: <GuideTransportCatalogTab kind="vehicle" canManage={canManage} search={search} status={activeFilter} /> },
+    { key: "DRIVER", label: "Conductores", children: <GuideTransportCatalogTab kind="driver" canManage={canManage} search={search} status={activeFilter} /> },
   ];
   const contactCatalog = active === "SUPPLIER" || active === "CUSTOMER";
-  const statusCatalog = contactCatalog || active === "WAREHOUSE" || active === "OPERATOR";
+  const transportCatalog = active === "VEHICLE" || active === "DRIVER";
+  const statusCatalog = contactCatalog || active === "WAREHOUSE" || active === "OPERATOR" || transportCatalog;
   const operatorCatalog = active === "OPERATOR";
   const productCatalog = active === "SIZE" || active === "COLOR" || active === "PLANT_TYPE";
   const brandList = catalogs.data?.customers.find((item) => item.id === brandCustomer?.id)?.brands ?? [];
@@ -300,7 +306,7 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
     <div className="page-heading">
       <ModuleHeadingIntro title="Catálogos" eyebrow="Maestros" description="Administra los datos base usados por compras, almacén, productos, producción y pedidos." />
       <Space wrap className="module-actions">
-        <TableSearch value={search} onChange={setSearch} placeholder={productCatalog ? "Buscar código o nombre" : "Buscar código, nombre o documento"} />
+        <TableSearch value={search} onChange={setSearch} placeholder={active === "VEHICLE" ? "Buscar placa o descripción" : active === "DRIVER" ? "Buscar nombre, documento o licencia" : productCatalog ? "Buscar código o nombre" : "Buscar código, nombre o documento"} />
         {statusCatalog ? <AdvancedFiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} activeCount={documentFilter ? 2 : 1}
           onClear={() => { setActiveFilter("ACTIVE"); setDocumentFilter(undefined); }}>
           <AdvancedFilterField label="Estado del registro">
@@ -317,12 +323,12 @@ export function CatalogsWorkspace({ canManage }: { canManage: boolean }) {
           onClick={() => syncSunatClients.mutate()}>Sincronizar clientes SUNAT</Button> : null}
         <Tooltip title="Actualizar">
           <Button icon={<ReloadOutlined />} aria-label="Actualizar"
-            onClick={() => productCatalog ? queryClient.invalidateQueries({ queryKey: ["product-options", "catalog"] }) : catalogs.refetch()} />
+            onClick={() => transportCatalog ? queryClient.invalidateQueries({ queryKey: ["guide-transport", "catalog"] }) : productCatalog ? queryClient.invalidateQueries({ queryKey: ["product-options", "catalog"] }) : catalogs.refetch()} />
         </Tooltip>
       </Space>
     </div>
-    <Card className="section-card" title={labels[active].plural} extra={canManage && !productCatalog ? <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>Nuevo {labels[active].singular}</Button> : null}>
-      {!productCatalog && catalogs.error ? <Alert type="error" showIcon message={catalogs.error.message} style={{ marginBottom: 16 }} /> : null}
+    <Card className="section-card" title={labels[active].plural} extra={canManage && !productCatalog && !transportCatalog ? <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>Nuevo {labels[active].singular}</Button> : null}>
+      {!productCatalog && !transportCatalog && catalogs.error ? <Alert type="error" showIcon message={catalogs.error.message} style={{ marginBottom: 16 }} /> : null}
       <Select className="catalogs-tab-selector" aria-label="Catálogo" value={active} onChange={selectCatalog}
         options={tabs.map(({ key, label }) => ({ value: key, label }))} />
       <Tabs className="catalogs-tabs" activeKey={active} onChange={(key) => selectCatalog(key as CatalogType)} items={tabs} />
