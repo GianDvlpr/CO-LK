@@ -18,7 +18,7 @@ import { plantTypeIdsSchema, plantTypeReferences, plantTypeSelect } from "@/modu
 
 const createSchema = z.object({
   ...productPriceFields,
-  matrixCode: z.string().trim().min(1).max(50), name: z.string().trim().min(1).max(150), description: z.string().trim().max(500).optional(),
+  matrixCode: z.string().trim().min(1).max(50), name: z.string().trim().min(1).max(150), description: z.string().trim().max(500).nullish(),
   material: productMaterialSchema.nullable().optional(),
   plantTypeIds: plantTypeIdsSchema,
   sizeGroup: z.enum(footwearSizeGroups).optional(),
