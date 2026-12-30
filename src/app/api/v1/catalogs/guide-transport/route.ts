@@ -44,9 +44,12 @@ async function save(request: Request, editing: boolean) {
         const data = { documentType, documentNumber, names, surnames, license, active };
         record = where ? await tx.guideDriver.update({ where, data }) : await tx.guideDriver.create({ data: { ...data, companyId } });
       }
+      const afterData = fields.kind === "vehicle"
+        ? { plate: fields.plate, description: fields.description, circulationCertificate: fields.circulationCertificate, active: fields.active }
+        : { documentType: fields.documentType, documentNumber: fields.documentNumber, names: fields.names, surnames: fields.surnames, license: fields.license, active: fields.active };
       await tx.auditLog.create({ data: {
         companyId, userId, module: "catalogs", entity: kind === "vehicle" ? "GuideVehicle" : "GuideDriver",
-        entityId: record.id, action: editing ? "UPDATE" : "CREATE", afterData: { active: record.active },
+        entityId: record.id, action: editing ? "UPDATE" : "CREATE", afterData,
       } });
       return { id: record.id };
     });

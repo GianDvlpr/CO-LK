@@ -58,7 +58,10 @@ describe("catálogos de transporte para guías", () => {
   it("limita la edición a la empresa y audita la inactivación", async () => {
     expect((await PATCH(write("PATCH", { ...driver, id }))).status).toBe(200);
     expect(mocks.updateDriver).toHaveBeenCalledWith({ where: { companyId: "company-a", id }, data: expect.objectContaining({ license: "B12345678", active: false }) });
-    expect(mocks.audit).toHaveBeenCalledWith({ data: expect.objectContaining({ companyId: "company-a", userId: "user-a", entityId: id, action: "UPDATE", afterData: { active: false } }) });
+    expect(mocks.audit).toHaveBeenCalledWith({ data: expect.objectContaining({
+      companyId: "company-a", userId: "user-a", entityId: id, action: "UPDATE",
+      afterData: { documentType: "1", documentNumber: "12345678", names: "Ana", surnames: "Pérez", license: "B12345678", active: false },
+    }) });
   });
 
   it("rechaza tanto una escritura sin permiso como un DNI inválido", async () => {
