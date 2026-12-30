@@ -64,23 +64,28 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         : [];
       if (sizeGroupChanged && targetSizes.length !== numericSizes.length) throw new Error("PRODUCT_SIZE_GROUP_INCOMPLETE");
       const targetSizeByNumber = new Map(targetSizes.map((size) => [size.numericValue, size]));
+      const material = parsed.data.material ?? null;
       const value = await tx.product.update({ where: { id }, data: {
-        ...details, ...(sizeGroupChanged ? { sizeGroup } : {}), material: details.material ?? null,
+        ...details, ...(sizeGroupChanged ? { sizeGroup } : {}), material,
         matrixCode, description: details.description || null, ...(types ? { plantTypes: { set: types } } : {}),
       } });
+      const nextActive = activeChanged ? parsed.data.active : undefined;
       for (const variant of product.variants) {
         const effectiveSize = sizeGroupChanged ? targetSizeByNumber.get(variant.size.numericValue) : variant.size;
         if (!effectiveSize) throw new Error("PRODUCT_SIZE_GROUP_INCOMPLETE");
         const sku = buildProductSku({ matrixCode, primaryColorCode: variant.color.code, secondaryColorCode: variant.secondaryColor?.code, sizeCode: effectiveSize.code, insertCode: variant.insertCode, heelPolished: variant.heelPolished, presentationCode: variant.presentationCode });
         const colorLabel = productVariantColorLabel(variant.color.name, variant.secondaryColor?.name);
         if (variant.inventoryItem.type === "FINISHED_PRODUCT") {
-          await tx.inventoryItem.update({ where: { id: variant.inventoryItemId }, data: { code: sku, name: variant.displayName ?? `${parsed.data.name} · ${effectiveSize.name} · ${colorLabel}`, componentMaterial: parsed.data.material ?? null, ...(activeChanged ? { active: parsed.data.active } : {}) } });
+          const inventoryName = variant.displayName ?? `${parsed.data.name} · ${effectiveSize.name} · ${colorLabel}`;
+          const inventoryChanged = variant.inventoryItem.code !== sku || variant.inventoryItem.name !== inventoryName || variant.inventoryItem.componentMaterial !== material || (nextActive !== undefined && variant.inventoryItem.active !== nextActive);
+          if (inventoryChanged) await tx.inventoryItem.update({ where: { id: variant.inventoryItemId }, data: { code: sku, name: inventoryName, componentMaterial: material, ...(nextActive !== undefined ? { active: nextActive } : {}) } });
         }
-        await tx.productVariant.update({ where: { id: variant.id }, data: { sizeId: effectiveSize.id, sku, ...(activeChanged ? { active: parsed.data.active } : {}) } });
+        const variantChanged = variant.sizeId !== effectiveSize.id || variant.sku !== sku || (nextActive !== undefined && variant.active !== nextActive);
+        if (variantChanged) await tx.productVariant.update({ where: { id: variant.id }, data: { sizeId: effectiveSize.id, sku, ...(nextActive !== undefined ? { active: nextActive } : {}) } });
       }
       await tx.auditLog.create({ data: { companyId: user.companyId, userId: user.id, entity: "Product", entityId: id, action: "UPDATE", beforeData: { wholesalePrice: product.wholesalePrice?.toString(), semiWholesalePrice: product.semiWholesalePrice?.toString(), retailPrice: product.retailPrice?.toString(), name: product.name, matrixCode: product.matrixCode, description: product.description, material: product.material, plantTypeIds: product.plantTypes.map(({ id }) => id), sizeGroup: product.sizeGroup, active: product.active }, afterData: { ...parsed.data, material: parsed.data.material ?? null, matrixCode } } });
       return value;
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, maxWait: 10_000, timeout: 60_000 });
     if (!updated) return apiError("PRODUCT_NOT_FOUND", "El producto no existe.", 404);
     return apiSuccess(updated);
   } catch (error) {
