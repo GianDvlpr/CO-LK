@@ -74,7 +74,6 @@ export function LoginCard() {
           Ingresar
         </Button>
       </Form>
-      <p className="login-session-note">Las sesiones se cierran automáticamente a las 8 horas.</p>
     </div>
   );
 }
